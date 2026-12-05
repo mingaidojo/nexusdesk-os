@@ -243,7 +243,27 @@ if _plugins_dir.is_dir():
         except Exception as _pe:
             print(f"[PLUGINS] Failed to load plugin {_pf.name}: {_pe}")
 
-# ----------------- Static Frontend Mount -----------------
+# ----------------- Static Frontend Auto-Build & Mount -----------------
+
+def _ensure_frontend_built():
+    index_html = FRONTEND_DIST / "index.html"
+    build_script = BACKEND_DIR.parent / "frontend" / "build.py"
+    src_dir = BACKEND_DIR.parent / "frontend" / "src"
+    if not build_script.exists():
+        return
+    needs_build = not index_html.exists()
+    if not needs_build and src_dir.exists():
+        dist_mtime = index_html.stat().st_mtime
+        for p in src_dir.rglob("*"):
+            if p.is_file() and p.stat().st_mtime > dist_mtime:
+                needs_build = True
+                break
+    if needs_build:
+        import subprocess
+        print("🔨 Frontend bundle missing or outdated — running frontend/build.py...")
+        subprocess.run([sys.executable, str(build_script)], check=False)
+
+_ensure_frontend_built()
 
 if FRONTEND_DIST.exists():
     @app.get("/")
