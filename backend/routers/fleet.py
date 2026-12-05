@@ -199,22 +199,22 @@ def get_fleet_status():
         cron_file = home / "cron" / "jobs.json"
         
         cfg = {}
-        if cfg_file.exists():
-            try:
+        try:
+            if cfg_file.exists():
                 with open(cfg_file, "r") as f:
                     cfg = yaml.safe_load(f) or {}
-            except Exception:
-                pass
+        except Exception:
+            pass
                 
         cron_count = 0
-        if cron_file.exists():
-            try:
+        try:
+            if cron_file.exists():
                 with open(cron_file, "r") as f:
                     import json
                     crons = json.load(f).get("jobs", [])
                     cron_count = len(crons)
-            except Exception:
-                pass
+        except Exception:
+            pass
                 
         primary_eng, _, _ = resolve_fleet_primary_engine(ctx["user"])
         overrides = get_specialist_overrides()
@@ -289,6 +289,55 @@ def get_fleet_status():
                     "workspace_dir": str(ctx["workspace"]),
                     "engine": eng_id
                 })
+
+        # BL-EVO-45: Merge registered Native Endpoint Agents & CLI Registry Agents so /api/fleet matches /api/config/models
+        try:
+            from routers.agents import load_cli_agents
+            existing_names = {str(a.get("name", "")).lower() for a in agents}
+            for ca in load_cli_agents(instance_key=key):
+                ca_name = str(ca.get("name") or "").strip()
+                if not ca_name or ca_name.lower() in existing_names:
+                    continue
+                existing_names.add(ca_name.lower())
+                agents.append({
+                    "id": ca.get("id") or ca_name.lower(),
+                    "name": ca_name,
+                    "role": ca.get("role") or "Autonomous Specialist",
+                    "model": ca.get("model") or "",
+                    "fallback_model": ca.get("fallback_model"),
+                    "workspace_dir": ca.get("workspace_dir") or "",
+                    "engine": (ca.get("engine") or "opencode").lower().strip(),
+                    "color": ca.get("color") or "#a855f7",
+                    "theme": ca.get("theme") or "developer",
+                    "voice": ca.get("voice") or {},
+                    "is_cli_registry": True,
+                })
+        except Exception as _ce:
+            print(f"[FLEET] Warning merging cli_agents: {_ce}")
+
+        try:
+            from services.native_agent.spawner import list_native_agents
+            existing_names = {str(a.get("name", "")).lower() for a in agents}
+            for na in list_native_agents(include_secrets=False, fleet_key=key):
+                na_name = str(na.get("name") or "").strip()
+                if not na_name or na_name.lower() in existing_names:
+                    continue
+                existing_names.add(na_name.lower())
+                agents.append({
+                    "id": na.get("id"),
+                    "name": na_name,
+                    "role": na.get("role") or "Autonomous Endpoint Specialist",
+                    "model": na.get("model") or "",
+                    "fallback_model": (na.get("smart_router") or {}).get("fast_model") or None,
+                    "workspace_dir": na.get("workspace_dir") or "",
+                    "engine": "native",
+                    "color": na.get("color") or "#06b6d4",
+                    "theme": na.get("theme") or "native",
+                    "voice": na.get("voice") or {},
+                    "is_native_agent": True,
+                })
+        except Exception as _ne:
+            print(f"[FLEET] Warning merging native agents: {_ne}")
 
         resolved_model = cfg.get("model", {}).get("default") or cfg.get("default_model")
         if not resolved_model and is_online:
