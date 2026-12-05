@@ -364,6 +364,8 @@ def resolve_native_api_key(
     hermes_sec = _get_hermes_secrets()
     env_name = (override_env if override_env is not None else agent_cfg.get("api_key_env") or "").strip()
     if env_name:
+        if env_name.startswith(("nvapi-", "sk-", "AIza", "gsk_", "xai-", "csk-")) or ("-" in env_name and len(env_name) > 24 and not env_name.isupper()):
+            return env_name
         val = get_env_value(env_name, "")
         if val:
             return val
