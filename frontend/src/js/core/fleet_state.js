@@ -360,35 +360,13 @@
           loadWarRoomParticipants();
         }
 
+        if (typeof updateEmptyAgentsNotice === 'function') {
+          updateEmptyAgentsNotice(agents);
+        }
         if (agents && agents.length > 0) {
           selectAgent(agents[0]);
         } else {
-          selectedAgent = null;
-          const chatAvatar = document.getElementById('chat-agent-avatar');
-          const chatTitle = document.getElementById('chat-agent-name');
-          const chatEngine = document.getElementById('chat-agent-engine');
-          const chatState = document.getElementById('chat-agent-state');
-          const chatRole = document.getElementById('chat-agent-role');
-          const chatCards = document.getElementById('console-agent-cards');
-          const chatConv = document.getElementById('chat-conversation');
-          if (chatAvatar) chatAvatar.innerText = '?';
-          if (chatTitle) chatTitle.innerText = 'No Active Agent';
-          if (chatEngine) chatEngine.innerText = '[NONE]';
-          if (chatState) chatState.innerText = 'STANDBY';
-          if (chatRole) chatRole.innerText = '0 agents in this fleet';
-          if (chatCards) chatCards.innerHTML = '<div class="p-4 text-xs text-slate-500 font-mono text-center">No agents registered in fleet</div>';
-          if (chatConv) {
-            chatConv.innerHTML = `
-              <div class="p-8 text-center flex flex-col items-center justify-center gap-3">
-                <div class="text-2xl">🤖</div>
-                <div class="text-xs text-slate-300 font-mono font-bold">No agents deployed in this fleet yet</div>
-                <div class="text-[11px] text-slate-500 font-mono max-w-sm">Spawn a Native Agent (works with free inference APIs) or deploy a CLI specialist from the Roster tab.</div>
-                <button type="button" onclick="if(typeof openSpawnNativeAgentModal==='function') openSpawnNativeAgentModal();" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
-                  ⚡ Spawn Native Agent
-                </button>
-              </div>
-            `;
-          }
+          resetConsoleToEmptyState();
         }
       } catch (e) {
         console.error('Error refreshing fleet instance:', e);
@@ -545,12 +523,17 @@
       agents.push(...updated);
 
       // Ensure selectedAgent is active in current fleet
+      if (typeof updateEmptyAgentsNotice === 'function') {
+        updateEmptyAgentsNotice(agents);
+      }
       if (agents.length > 0) {
         if (!selectedAgent || !agents.some(a => a.id === selectedAgent.id)) {
           selectAgent(agents[0]);
         } else if (typeof populateDirectChatModelSelector === 'function') {
           populateDirectChatModelSelector(selectedAgent);
         }
+      } else {
+        resetConsoleToEmptyState();
       }
 
       if (typeof renderFleetRoster === 'function') renderFleetRoster();
@@ -558,5 +541,53 @@
       if (typeof renderWarRoomParticipantsRibbon === 'function') renderWarRoomParticipantsRibbon();
       if (typeof renderWarRoomMentionHelpers === 'function') renderWarRoomMentionHelpers();
       if (typeof populateRoundTablePanelists === 'function') populateRoundTablePanelists();
+    }
+
+    function updateEmptyAgentsNotice(agentList) {
+      const hasAgents = Array.isArray(agentList) && agentList.length > 0;
+      const floorBanner = document.getElementById('floor-empty-agents-banner');
+      const consoleBanner = document.getElementById('console-empty-agents-banner');
+      const floorStatus = document.getElementById('floor-activity-status');
+      if (floorBanner) floorBanner.classList.toggle('hidden', hasAgents);
+      if (consoleBanner) consoleBanner.classList.toggle('hidden', hasAgents);
+      if (floorStatus) {
+        floorStatus.textContent = hasAgents
+          ? `Normal operations • ${agentList.length} agent${agentList.length === 1 ? '' : 's'} on duty`
+          : 'No active agents set';
+      }
+    }
+
+    function resetConsoleToEmptyState() {
+      selectedAgent = null;
+      const chatAvatar = document.getElementById('chat-agent-avatar');
+      const chatTitle = document.getElementById('chat-agent-name');
+      const chatEngine = document.getElementById('chat-agent-engine');
+      const chatState = document.getElementById('chat-agent-state');
+      const chatRole = document.getElementById('chat-agent-role');
+      const chatCards = document.getElementById('console-agent-cards');
+      const chatConv = document.getElementById('chat-conversation');
+      if (chatAvatar) chatAvatar.innerText = '?';
+      if (chatTitle) chatTitle.innerText = 'No Active Agent';
+      if (chatEngine) chatEngine.innerText = '[NONE]';
+      if (chatState) chatState.innerText = 'STANDBY';
+      if (chatRole) chatRole.innerText = '0 agents in this fleet';
+      if (chatCards) chatCards.innerHTML = '<div class="p-4 text-xs text-slate-500 font-mono text-center">No agents registered in fleet</div>';
+      if (chatConv) {
+        chatConv.innerHTML = `
+          <div class="p-8 text-center flex flex-col items-center justify-center gap-3">
+            <div class="text-2xl">🤖</div>
+            <div class="text-xs text-slate-300 font-mono font-bold">No active agents set</div>
+            <div class="text-[11px] text-slate-500 font-mono max-w-sm">Set up a Native Agent or CLI specialist in Agent Roster before starting a conversation.</div>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" onclick="switchMainTab('roster')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
+                🤖 Go to Agent Roster →
+              </button>
+              <button type="button" onclick="if(typeof openSpawnNativeAgentModal==='function') openSpawnNativeAgentModal();" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
+                ⚡ Spawn Native Agent
+              </button>
+            </div>
+          </div>
+        `;
+      }
     }
 

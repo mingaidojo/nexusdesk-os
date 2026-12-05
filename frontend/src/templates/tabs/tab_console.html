@@ -1,4 +1,15 @@
 <div id="tab-console" class="hidden flex flex-col gap-2.5 flex-1 min-h-0 h-full overflow-hidden transition-all duration-200">
+
+      <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
+      <div id="console-empty-agents-banner" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-md">
+        <div class="flex items-center gap-2 text-xs font-mono text-amber-200">
+          <span>⚠️</span>
+          <span><strong>No active agents set.</strong> Set up an agent first to chat or run War Room turns.</span>
+        </div>
+        <button type="button" onclick="switchMainTab('roster')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-mono font-bold transition cursor-pointer shadow-sm shrink-0">
+          🤖 Go to Agent Roster →
+        </button>
+      </div>
       
       <!-- Console Sub-Navigation: Dynamic Multi-Tab Chat Room Bar (BL-CHAT-28) -->
       <div class="flex items-center justify-between bg-[#161b22] border border-slate-800 rounded-xl px-3 py-1.5 shrink-0 shadow-lg gap-2 overflow-hidden">

@@ -7,7 +7,7 @@
           <span class="text-[10px] bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded font-mono hidden sm:inline-block">
             VIRTUAL OFFICE • AUTONOMOUS AGENT SIMULATION
           </span>
-          <span id="floor-activity-status" class="text-xs text-slate-400 font-mono w-full sm:w-auto">Normal operations • All 6 agents on duty</span>
+          <span id="floor-activity-status" class="text-xs text-slate-400 font-mono w-full sm:w-auto">Checking fleet status...</span>
         </div>
 
         <!-- Safe-Spaced Grouped Toolbar: [1. View & Theme] | [2. Simulation Commands] | [3. Voice & Audio] -->
@@ -86,6 +86,17 @@
         <div id="runtime-active-badge" class="flex items-center gap-1.5 text-[11px] text-cyan-400">
           <span class="text-slate-500 text-[10px]">Scanning turns...</span>
         </div>
+      </div>
+
+      <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
+      <div id="floor-empty-agents-banner" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+        <div class="flex items-center gap-2.5 text-xs font-mono text-amber-200">
+          <span class="text-base">⚠️</span>
+          <span><strong>No active agents set.</strong> Deploy a Native Agent or CLI specialist to populate AgentFloor.</span>
+        </div>
+        <button type="button" onclick="switchMainTab('roster')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold transition cursor-pointer shadow-sm shrink-0">
+          🤖 Go to Agent Roster →
+        </button>
       </div>
 
       <!-- AgentFloor Pixel Office Canvas -->

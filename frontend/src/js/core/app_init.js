@@ -197,8 +197,13 @@
       updateLiveClocks();
       setInterval(updateLiveClocks, 1000);
       renderOfficeCanvas();
+      if (typeof updateEmptyAgentsNotice === 'function') {
+        updateEmptyAgentsNotice(agents);
+      }
       if (agents && agents.length > 0) {
         selectAgent(agents[0]);
+      } else if (typeof resetConsoleToEmptyState === 'function') {
+        resetConsoleToEmptyState();
       }
       if (typeof renderConsoleTabs === 'function') renderConsoleTabs();
       if (typeof loadWarRoomRooms === 'function') loadWarRoomRooms();
