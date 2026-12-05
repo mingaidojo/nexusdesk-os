@@ -1074,9 +1074,11 @@
             </h2>
             <p class="text-xs text-slate-400 mt-0.5 font-mono">Workstation assignments, active roles, workspace isolation, and model pairings.</p>
           </div>
-          <button onclick="openCreateAgentModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0 shadow-sm">
-            <span>➕</span> <span>Deploy New Agent</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="roster-native-capacity-pill" class="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-cyan-800/60 text-[11px] font-mono text-slate-300 shadow-sm">
+              <span class="text-cyan-300">⚡ Native Engine:</span> <span class="text-white font-bold">0</span>
+            </span>
+          </div>
         </div>
 
         <!-- Dynamic Grid of All Workstations (5 Active + 1 Standby) -->
@@ -3717,6 +3719,260 @@
       </div>
     </div>
   </div>
+
+<!-- ============================================================== -->
+<!-- MODAL: ⚡ SPAWN / EDIT NATIVE ENDPOINT AGENT (BL-EVO-45)        -->
+<!-- ============================================================== -->
+<div id="native-agent-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+  <div class="bg-[#0d1323] border border-cyan-500/40 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-[0_25px_70px_rgba(0,0,0,0.85)] overflow-hidden">
+    <!-- Header -->
+    <div class="px-5 py-4 bg-gradient-to-r from-cyan-950/70 via-indigo-950/40 to-transparent border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+        <span class="text-lg">⚡</span>
+        <h3 id="native-modal-title" class="text-sm sm:text-base font-bold text-slate-100 font-pixel tracking-wide">SPAWN NATIVE AUTONOMOUS AGENT</h3>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-700/60">ENGINE: "NATIVE"</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">ZERO EXTERNAL CLI</span>
+      </div>
+      <button type="button" onclick="closeNativeAgentModal()" class="text-slate-400 hover:text-white text-lg px-2 py-0.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">✕</button>
+    </div>
+
+    <input type="hidden" id="native-modal-mode" value="create" />
+    <input type="hidden" id="native-modal-orig-id" value="" />
+    <input type="hidden" id="native-modal-provider" value="nvidia" />
+    <input type="hidden" id="native-agent-id" value="" />
+
+    <!-- Scrollable Body -->
+    <div class="p-5 overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- LEFT COLUMN: Identity + Endpoint -->
+      <div class="space-y-4">
+        <!-- Section 1: Identity -->
+        <div class="bg-[#090e1a] border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">1. Agent Identity &amp; Floor Presence</span>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-700/50">OSS CORE</span>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] font-mono text-slate-400">Agent Name *</label>
+              <span id="native-handle-preview" class="text-[10px] font-mono text-cyan-400 bg-cyan-950/50 border border-cyan-800/50 px-2 py-0.5 rounded">War Room @mention: @vortex_coder</span>
+            </div>
+            <input id="native-agent-name" type="text" oninput="updateNativeHandlePreview(this.value)" placeholder="e.g. Vortex-Coder" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 focus:border-cyan-500 text-xs text-slate-100 font-mono outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-mono text-slate-400 mb-1">Specialization Role *</label>
+            <input id="native-agent-role" type="text" placeholder="Full-Stack & Refactor Specialist" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 focus:border-cyan-500 text-xs text-slate-100 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-mono text-slate-400 mb-1">Fleet Visibility Scope</label>
+            <select id="native-agent-fleet" class="w-full px-2.5 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs text-cyan-200 font-mono outline-none">
+              <option value="current">Current Active Fleet Only</option>
+              <option value="all">All Fleets (Global)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">Edge-TTS Neural Voice</label>
+              <select id="native-agent-voice" class="w-full px-2.5 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none">
+                <option value="en-US-GuyNeural">Guy (US Male - Technical)</option>
+                <option value="en-US-JennyNeural">Jenny (US Female - Clear)</option>
+                <option value="en-US-AriaNeural">Aria (US Female - Fast)</option>
+                <option value="en-US-ChristopherNeural">Christopher (US Male - Deep)</option>
+                <option value="en-US-SteffanNeural">Steffan (US Male - Direct)</option>
+                <option value="en-US-AnaNeural">Ana (US Female - Friendly)</option>
+                <option value="en-GB-RyanNeural">Ryan (UK Male)</option>
+                <option value="en-GB-SoniaNeural">Sonia (UK Female)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">Accent Color</label>
+              <div class="flex items-center gap-2 pt-1">
+                <input id="native-agent-color" type="color" value="#06b6d4" class="w-9 h-8 rounded cursor-pointer bg-transparent border border-slate-700" />
+                <span class="text-[11px] font-mono text-slate-400">AgentFloor Desk &amp; Badge</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Bring-Your-Own LLM Endpoint -->
+        <div class="bg-[#090e1a] border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">2. Bring-Your-Own LLM Endpoint</span>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-700/50">OSS CORE</span>
+          </div>
+
+          <!-- Provider Preset Pills -->
+          <div id="native-provider-pills" class="flex flex-wrap gap-1.5">
+            <!-- Populated by native_agents.js -->
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">Endpoint Base URL * <span class="text-[10px] text-slate-500">(auto-strips /chat/completions)</span></label>
+              <input id="native-base-url" type="text" onblur="this.value = sanitizeNativeBaseUrlClient(this.value)" placeholder="https://integrate.api.nvidia.com/v1" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-cyan-700/70 focus:border-cyan-400 text-xs text-cyan-200 font-mono outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono text-slate-400 mb-1">API Protocol</label>
+              <select id="native-protocol" class="w-full px-2.5 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none">
+                <option value="openai">OpenAI-Compatible</option>
+                <option value="anthropic">Anthropic Messages</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] font-mono text-slate-400">Model Identifier *</label>
+              <button type="button" onclick="discoverNativeEndpointModels()" class="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/60 text-[10px] font-mono font-semibold text-cyan-300 hover:text-cyan-100 transition cursor-pointer flex items-center gap-1">
+                <span>🔍</span> <span>Fetch Live /models</span>
+              </button>
+            </div>
+            <input id="native-model-id" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 focus:border-cyan-500 text-xs text-slate-100 font-mono outline-none" />
+
+            <!-- Interactive Live Models Drawer (Replaces invisible HTML datalist) -->
+            <div id="native-models-drawer" class="hidden mt-2 p-2.5 rounded-xl bg-[#070b14] border border-cyan-700/60 shadow-inner space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <input id="native-models-filter" type="text" oninput="filterDiscoveredNativeModels(this.value)" placeholder="Filter discovered models (e.g. deepseek, qwen, nemotron, llama)..." class="flex-1 px-2.5 py-1 rounded bg-[#111827] border border-slate-700 text-[11px] text-slate-100 font-mono outline-none" />
+                <span id="native-models-count-badge" class="text-[10px] font-mono text-cyan-300 shrink-0">0 models</span>
+                <button type="button" onclick="document.getElementById('native-models-drawer').classList.add('hidden')" class="text-[10px] font-mono text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800 cursor-pointer">Close</button>
+              </div>
+              <div id="native-models-list" class="max-h-40 overflow-y-auto custom-scrollbar flex flex-wrap gap-1.5 pt-1">
+                <!-- Populated dynamically by renderDiscoveredNativeModels() -->
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-mono text-slate-400">Authentication</span>
+              <span id="native-key-detected-badge" class="text-[10px] font-mono text-emerald-400"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">API Key Env Var (Auto-Inherits Hermes)</label>
+                <input id="native-api-key-env" type="text" placeholder="NVIDIA_API_KEY" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-mono text-slate-400 mb-1">Or Direct API Key Override (Optional)</label>
+                <input id="native-api-key" type="password" placeholder="Leave blank to use Hermes / Env key" class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-mono text-slate-400 mb-1">Context Tokens</label>
+              <input id="native-max-context" type="number" value="128000" min="4096" step="4096" class="w-full px-2.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-mono text-slate-400 mb-1">Max ReAct Steps</label>
+              <input id="native-max-steps" type="number" value="30" min="1" max="100" class="w-full px-2.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-mono text-slate-400 mb-1">Temperature</label>
+              <input id="native-temperature" type="number" value="0.2" min="0" max="2" step="0.1" class="w-full px-2.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs text-slate-200 font-mono outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Tools + System Prompt + Pro Swarm/Router/Docker -->
+      <div class="space-y-4">
+        <!-- Section 3: Native ReAct Tools -->
+        <div class="bg-[#090e1a] border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">3. Native ReAct Toolset &amp; Persona</span>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-700/50">OSS CORE</span>
+          </div>
+
+          <div id="native-tools-grid" class="grid grid-cols-2 gap-2">
+            <!-- Populated by native_agents.js -->
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-mono text-slate-400 mb-1">System Prompt / Persona Directive</label>
+            <textarea id="native-system-prompt" rows="3" placeholder="You are an autonomous software engineer. Inspect files before editing, verify commands, and report verified facts." class="w-full px-3 py-2 rounded-lg bg-[#111827] border border-slate-700 focus:border-cyan-500 text-xs text-slate-200 font-mono outline-none resize-y"></textarea>
+          </div>
+        </div>
+
+        <!-- Section 4: Pro Controls -->
+        <div id="native-pro-section" class="bg-gradient-to-b from-purple-950/25 to-[#090e1a] border border-purple-500/40 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-fuchsia-300">4. Autonomous Swarm &amp; Enterprise Controls</span>
+            <span id="native-pro-badge" class="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-fuchsia-950/80 text-fuchsia-300 border border-fuchsia-500/50">✦ PREMIUM / PRO</span>
+          </div>
+
+          <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg bg-purple-950/25 border border-purple-700/40 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-purple-100">Dynamic Sub-Agent Spawning (<code class="text-fuchsia-300">spawn_subagent</code>)</div>
+              <div class="text-[10.5px] text-slate-400 mt-0.5">Allow this agent to spin up &amp; tear down parallel ephemeral worker agents in War Rooms.</div>
+            </div>
+            <input id="native-allow-subagents" type="checkbox" class="mt-1 accent-fuchsia-500 w-4 h-4 shrink-0" />
+          </label>
+
+          <div class="p-2.5 rounded-lg bg-purple-950/25 border border-purple-700/40 space-y-2.5">
+            <label class="flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-semibold text-purple-100">Smart Cost-Tier &amp; Failover Model Router</div>
+                <div class="text-[10.5px] text-slate-400 mt-0.5">Route read/grep steps to fast/cheap endpoint &amp; auto-failover on rate limits.</div>
+              </div>
+              <input id="native-smart-router-enabled" type="checkbox" onchange="toggleNativeSmartRouterFields()" class="mt-1 accent-fuchsia-500 w-4 h-4 shrink-0" />
+            </label>
+            <div id="native-smart-router-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-purple-800/40">
+              <div>
+                <label class="block text-[10px] font-mono text-purple-200/80 mb-1">Fast/Cheap Model ID</label>
+                <input id="native-fast-model" type="text" placeholder="e.g. qwen2.5-coder:14b" class="w-full px-2.5 py-1.5 rounded bg-[#111827] border border-purple-800/60 text-[11px] text-slate-100 font-mono outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-mono text-purple-200/80 mb-1">Fast Endpoint URL (optional)</label>
+                <input id="native-fast-url" type="text" placeholder="http://127.0.0.1:11434/v1" class="w-full px-2.5 py-1.5 rounded bg-[#111827] border border-purple-800/60 text-[11px] text-slate-100 font-mono outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-mono text-purple-200/80 mb-1">Auto-Failover Models (comma-separated)</label>
+                <input id="native-fallback-models" type="text" placeholder="deepseek/deepseek-chat-v3, openai/gpt-4.1-mini" class="w-full px-2.5 py-1.5 rounded bg-[#111827] border border-purple-800/60 text-[11px] text-slate-100 font-mono outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-purple-950/25 border border-purple-700/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-purple-100">Execution Sandbox Mode</div>
+              <div class="text-[10.5px] text-slate-400">Run <code class="text-cyan-300">run_bash</code> on host sandbox or isolated Docker container (Pro).</div>
+            </div>
+            <select id="native-sandbox-mode" class="px-2.5 py-1.5 rounded-lg bg-[#111827] border border-purple-700/60 text-xs text-purple-200 font-mono outline-none shrink-0">
+              <option value="host_sandbox">Host Workspace Sandbox (OSS)</option>
+              <option value="docker">Docker Container Isolation (PRO)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Endpoint Probe Status Box -->
+        <div id="native-probe-status" class="hidden p-3 rounded-xl border text-xs font-mono"></div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="px-5 py-3.5 bg-[#090d18] border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <button id="native-delete-btn" type="button" onclick="deleteCurrentNativeAgent()" class="hidden px-3 py-2 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/70 text-rose-200 text-xs font-mono font-semibold transition cursor-pointer">
+          🗑️ Decommission
+        </button>
+        <span id="native-edition-footer-note" class="text-[11px] font-mono text-slate-400">Saved to backend/data/native_agents.json</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="testNativeEndpointConnection()" id="native-test-btn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-semibold transition cursor-pointer">
+          🔌 Test Endpoint &amp; Tool Call
+        </button>
+        <button type="button" onclick="submitNativeAgentForm()" id="native-submit-btn" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold transition shadow-lg cursor-pointer">
+          ⚡ Spawn Agent Onto Floor &amp; War Room
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- MCP Server Configuration Modal -->
   <div id="mcp-config-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-hidden">

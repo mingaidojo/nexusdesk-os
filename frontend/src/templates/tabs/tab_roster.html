@@ -7,9 +7,11 @@
             </h2>
             <p class="text-xs text-slate-400 mt-0.5 font-mono">Workstation assignments, active roles, workspace isolation, and model pairings.</p>
           </div>
-          <button onclick="openCreateAgentModal()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0 shadow-sm">
-            <span>➕</span> <span>Deploy New Agent</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="roster-native-capacity-pill" class="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-cyan-800/60 text-[11px] font-mono text-slate-300 shadow-sm">
+              <span class="text-cyan-300">⚡ Native Engine:</span> <span class="text-white font-bold">0</span>
+            </span>
+          </div>
         </div>
 
         <!-- Dynamic Grid of All Workstations (5 Active + 1 Standby) -->

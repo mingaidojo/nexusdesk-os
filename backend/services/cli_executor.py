@@ -52,7 +52,7 @@ def _terminate_proc(proc: asyncio.subprocess.Process) -> bool:
 
 def kill_room_agent_proc(room_or_session_key: str) -> bool:
     """
-    Terminates EVERY active child subprocess registered under the given room/session key.
+    Terminates EVERY active child subprocess (and native ReAct loop task) registered under the given room/session key.
     (Multiple agents can run concurrently in one room, e.g. a chain turn plus a background return turn.)
     """
     killed = False
@@ -61,15 +61,27 @@ def kill_room_agent_proc(room_or_session_key: str) -> bool:
         if reg_key == room_or_session_key or reg_key.startswith(prefix):
             if _terminate_proc(proc):
                 killed = True
+    try:
+        from services.native_agent.loop import cancel_native_tasks
+        if cancel_native_tasks(room_or_session_key):
+            killed = True
+    except Exception:
+        pass
     return killed
 
 def has_active_room_proc(room_or_session_key: str) -> bool:
-    """True if any child subprocess is still running for this room/session key."""
+    """True if any child subprocess or native agent loop task is still running for this room/session key."""
     prefix = f"{room_or_session_key}#"
-    return any(
+    if any(
         (k == room_or_session_key or k.startswith(prefix)) and p.returncode is None
         for k, p in ACTIVE_AGENT_PROCS.items()
-    )
+    ):
+        return True
+    try:
+        from services.native_agent.loop import has_active_native_task
+        return has_active_native_task(room_or_session_key)
+    except Exception:
+        return False
 
 def list_active_room_procs() -> List[Dict[str, Any]]:
     """Returns metadata for all live agent subprocesses across all rooms for concurrency monitoring."""
@@ -93,16 +105,25 @@ def _inspect_proc_group_activity(pgid: int, room_id: Optional[str], start_ts: fl
     Returns: (human_readable_activity, has_real_activity)
     """
     latest_file_activity = None
+    latest_file_mtime = 0.0
     if room_id:
         for sub in ("deliverables", "scratch"):
             sdir = Path(f"/home/nexus_shared/sandboxes/{room_id}/{sub}")
             if sdir.exists():
                 try:
                     for fp in sdir.iterdir():
-                        if fp.name in ("search_web.py", "fuzzy_match_helper.py") or fp.name.startswith("error_"):
+                        if not fp.is_file():
+                            continue
+                        if (
+                            fp.name in ("search_web.py", "fuzzy_match_helper.py")
+                            or fp.name.startswith("error_")
+                            or fp.name.startswith(".")
+                            or fp.suffix.lower() in (".pyc", ".tmp", ".lock")
+                        ):
                             continue
                         mtime = fp.stat().st_mtime
-                        if mtime >= start_ts - 0.5:
+                        if mtime >= start_ts - 0.5 and mtime >= latest_file_mtime:
+                            latest_file_mtime = mtime
                             latest_file_activity = f"Writing {sub}/{fp.name}"
                 except Exception:
                     pass
@@ -426,6 +447,36 @@ def find_engine_binary(engine: str, user: str) -> Optional[str]:
         return "/home/freecoder/.opencode/bin/opencode"
     return None
 
+
+def _resolve_engine_exec_user(engine: str, requested_user: str) -> str:
+    """
+    Ensure cross-fleet CLI agents (e.g. an opencode agent deployed in the thecodexer fleet)
+    execute under the Linux user that actually owns that engine's binary & auth credentials
+    when `requested_user` does not have the engine installed locally.
+    """
+    eng = (engine or "").lower().strip()
+    req_u = (requested_user or "agents_bs").strip()
+    user_home = Path(f"/home/{req_u}")
+
+    local_markers = {
+        "opencode": [user_home / ".opencode/bin/opencode", user_home / ".local/bin/opencode"],
+        "claude": [user_home / ".claude/.credentials.json"],
+        "agy": [user_home / ".local/bin/agy", user_home / ".gemini/antigravity-cli"],
+        "codex": [user_home / ".codex/config.toml", user_home / ".local/bin/codex"],
+        "hermes": [user_home / ".hermes/config.yaml"],
+    }
+    if any(safe_path_exists(p) for p in local_markers.get(eng, [])):
+        return req_u
+
+    canonical_owners = {
+        "opencode": "freecoder",
+        "claude": "freecoder",
+        "agy": "myvirtualcoder",
+        "codex": "thecodexer",
+        "hermes": "agents_bs",
+    }
+    return canonical_owners.get(eng, req_u)
+
 def sanitize_engine_output(raw_output: str, engine: str, agent_name: str) -> str:
     """Strip CLI banners, telemetry lines, session IDs, and extract true assistant replies."""
     lines: List[str] = []
@@ -519,32 +570,54 @@ async def run_agent_cli(
     timeout_seconds: float = AGENT_SUBPROCESS_TIMEOUT,
     fallback_claude_model: Optional[str] = "claude-sonnet-5-5",
     room_id: Optional[str] = None,
-    soft_timeout_seconds: Optional[float] = 1800.0
+    soft_timeout_seconds: Optional[float] = 1800.0,
+    disallowed_tools: Optional[List[str]] = None,
 ) -> Tuple[str, Optional[str]]:
     """
-    Executes an agent CLI invocation under the target Linux user context with timeout and fallbacks.
+    Executes an agent CLI invocation under the target Linux user context with timeout and fallbacks,
+    or dispatches directly to the native endpoint ReAct loop when `agent_engine == "native"` (BL-EVO-45).
     Returns: (sanitized_reply, error_message_if_any)
     """
     exec_cwd = str(workspace_dir)
     extra_env = extra_env or {}
+
+    if (agent_engine or "").lower().strip() == "native":
+        from services.native_agent.loop import run_native_turn
+        return await run_native_turn(
+            agent_name=agent_name,
+            prompt=prompt,
+            workspace_dir=exec_cwd,
+            agent_model=agent_model,
+            session_name=session_name,
+            extra_env=extra_env,
+            timeout_seconds=timeout_seconds,
+            soft_timeout_seconds=soft_timeout_seconds,
+            room_id=room_id,
+        )
+
     env_args = [f"{k}={v}" for k, v in extra_env.items()]
+    exec_user = _resolve_engine_exec_user(agent_engine, ctx["user"])
 
     if agent_engine == "claude":
-        claude_bin = find_engine_binary("claude", ctx["user"])
-        cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
+        claude_bin = find_engine_binary("claude", exec_user)
+        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
             "--",
             claude_bin,
             "-p", prompt,
             "--dangerously-skip-permissions",
             "--output-format", "text"
         ]
+        if disallowed_tools:
+            clean_disallowed = [str(t).strip() for t in disallowed_tools if str(t).strip()]
+            if clean_disallowed:
+                cmd.extend(["--disallowedTools", ",".join(clean_disallowed)])
         if agent_model and agent_model not in ("default", "none"):
             cmd.extend(["--model", agent_model])
 
     elif agent_engine == "agy":
         from core.config import normalize_agy_model_slug
-        agy_bin = find_engine_binary("agy", ctx["user"])
-        cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
+        agy_bin = find_engine_binary("agy", exec_user)
+        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
             "--",
             agy_bin,
             "-p", prompt,
@@ -556,8 +629,8 @@ async def run_agent_cli(
         cmd.extend(["--model", chosen_m])
 
     elif agent_engine == "opencode":
-        opencode_bin = find_engine_binary("opencode", ctx["user"])
-        cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
+        opencode_bin = find_engine_binary("opencode", exec_user)
+        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
             "--",
             opencode_bin,
             "run",
@@ -568,10 +641,10 @@ async def run_agent_cli(
             cmd.extend(["-m", agent_model])
 
     elif agent_engine == "codex":
-        codex_bin = find_engine_binary("codex", ctx["user"])
+        codex_bin = find_engine_binary("codex", exec_user)
         if not codex_bin:
             return "", f"⚠️ [CODEX] Engine binary not currently installed for {agent_name}."
-        cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
+        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
             "--",
             codex_bin,
             "exec",
@@ -580,6 +653,8 @@ async def run_agent_cli(
             "--color", "never",
             "--add-dir", "/home/nexus_shared"
         ]
+        if exec_cwd and not exec_cwd.startswith("/home/nexus_shared"):
+            cmd.extend(["--add-dir", exec_cwd])
         # Only pass explicit -m if not default or placeholder
         if agent_model and agent_model not in ("default", "none", "gpt-5.3-codex"):
             cmd.extend(["-m", agent_model])
@@ -589,7 +664,7 @@ async def run_agent_cli(
         is_stateless = (session_name == "__stateless__")
         s_name = session_name or f"nexusdesk_{re.sub(r'[^a-zA-Z0-9_-]', '_', agent_name.lower())}"
         cmd = [
-            "sudo", "-u", ctx["user"], "-H",
+            "sudo", "-u", exec_user, "-H",
             f"XDG_RUNTIME_DIR={ctx['xdg_runtime']}"
         ] + env_args + [
             "hermes", "chat",
@@ -728,14 +803,18 @@ async def run_agent_cli(
         # Resilient fallback retry if Claude CLI reports model access or existence error
         if agent_engine == "claude" and ("issue with the selected model" in raw_output or "may not exist or you may not have access" in raw_output):
             fb_model = "sonnet" if agent_model == "claude-sonnet-5-5" else (fallback_claude_model or "claude-sonnet-5-5")
-            fb_cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
+            fb_cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
                 "--",
-                find_engine_binary("claude", ctx["user"]),
+                find_engine_binary("claude", exec_user),
                 "-p", prompt,
                 "--dangerously-skip-permissions",
                 "--output-format", "text",
                 "--model", fb_model
             ]
+            if disallowed_tools:
+                clean_disallowed = [str(t).strip() for t in disallowed_tools if str(t).strip()]
+                if clean_disallowed:
+                    fb_cmd.extend(["--disallowedTools", ",".join(clean_disallowed)])
             try:
                 stdout_bytes_c, stderr_bytes_c, _ = await _run_tracked_proc(
                     fb_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout
@@ -743,6 +822,9 @@ async def run_agent_cli(
                 raw_output = stdout_bytes_c.decode("utf-8", errors="replace").strip() or stderr_bytes_c.decode("utf-8", errors="replace").strip()
             except (asyncio.TimeoutError, subprocess.TimeoutExpired):
                 pass
+
+        if agent_engine == "claude" and "not logged in" in raw_output.lower() and "/login" in raw_output.lower():
+            return "", f"AUTH_ERROR: {agent_name} [CLAUDE] is not logged in under Linux user '{exec_user}' ({raw_output[:200]})"
 
         if is_token_or_quota_exhausted(raw_output) or is_token_or_quota_exhausted(stderr_text):
             return "", f"TOKEN_EXHAUSTED: {agent_name} [{agent_engine.upper()}] hit AI token/quota/rate limit: {(raw_output or stderr_text)[:300]}"

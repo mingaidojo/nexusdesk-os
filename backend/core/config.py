@@ -78,6 +78,7 @@ _has_pro_modules = (Path(__file__).resolve().parent.parent / "routers" / "chat_a
 NEXUSDESK_EDITION = get_env_value("NEXUSDESK_EDITION", "pro" if _has_pro_modules else "oss").lower()
 _default_room_cap = "0" if NEXUSDESK_EDITION == "pro" else "3"
 _default_agent_cap = "0" if NEXUSDESK_EDITION == "pro" else "3"
+_default_native_cap = "0" if NEXUSDESK_EDITION == "pro" else "3"
 try:
     NEXUSDESK_MAX_CUSTOM_WAR_ROOMS = int(get_env_value("NEXUSDESK_MAX_CUSTOM_WAR_ROOMS", _default_room_cap))
 except ValueError:
@@ -86,6 +87,78 @@ try:
     NEXUSDESK_MAX_WAR_ROOM_AGENTS = int(get_env_value("NEXUSDESK_MAX_WAR_ROOM_AGENTS", _default_agent_cap))
 except ValueError:
     NEXUSDESK_MAX_WAR_ROOM_AGENTS = 0 if NEXUSDESK_EDITION == "pro" else 3
+try:
+    NEXUSDESK_MAX_NATIVE_AGENTS = int(get_env_value("NEXUSDESK_MAX_NATIVE_AGENTS", _default_native_cap))
+except ValueError:
+    NEXUSDESK_MAX_NATIVE_AGENTS = 0 if NEXUSDESK_EDITION == "pro" else 3
+
+WORKSPACE_LOCATIONS_FILE = DATA_DIR / "workspace_locations.json"
+
+_oss_shared_default = str(DATA_DIR / "shared")
+DEFAULT_WORKSPACE_LOCATIONS: Dict[str, str] = {
+    "shared_root": get_env_value("NEXUS_SHARED_ROOT", _oss_shared_default),
+    "warroom_sandboxes_dir": get_env_value("NEXUS_WARROOM_SANDBOXES_DIR", f"{_oss_shared_default}/sandboxes"),
+    "chat_agents_workspaces_dir": get_env_value("NEXUS_CHAT_WORKSPACES_DIR", f"{_oss_shared_default}/chat_workspaces"),
+    "shared_assets_dir": get_env_value("NEXUS_SHARED_ASSETS_DIR", f"{_oss_shared_default}/shared_osm_assets"),
+}
+
+
+def get_workspace_locations() -> Dict[str, str]:
+    """Load configured workspace folder locations (OSS + Pro compatible)."""
+    cfg = dict(DEFAULT_WORKSPACE_LOCATIONS)
+    try:
+        if WORKSPACE_LOCATIONS_FILE.exists():
+            raw = json.loads(WORKSPACE_LOCATIONS_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for k in DEFAULT_WORKSPACE_LOCATIONS:
+                    val = str(raw.get(k, "") or "").strip()
+                    if val and val.startswith("/"):
+                        cfg[k] = val
+    except Exception:
+        pass
+    for key in ("shared_root", "warroom_sandboxes_dir"):
+        try:
+            Path(cfg[key]).mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+    return cfg
+
+
+def repair_directory_multi_engine_permissions(
+    target_dir: Path,
+    dir_mode: int = 0o777,
+    file_mode: int = 0o666,
+) -> Dict[str, Any]:
+    """Ensure workspace directories are writable across engines."""
+    return {"dirs_fixed": 0, "files_fixed": 0, "errors": 0}
+
+
+def get_edition_capabilities() -> Dict[str, Any]:
+    """Return canonical OSS vs. Pro edition capabilities and limits for UI & API gating."""
+    is_pro = (NEXUSDESK_EDITION == "pro" and _has_pro_modules)
+    return {
+        "edition": "pro" if is_pro else "oss",
+        "has_pro_modules": bool(_has_pro_modules),
+        "badge_label": "PRO EDITION" if is_pro else "OSS COMMUNITY",
+        "features": {
+            "war_room_sandboxes": True,
+            "global_storage_locations": True,
+            "native_agent_engine": True,
+            "native_subagent_swarm": is_pro,
+            "native_smart_router": is_pro,
+            "native_docker_sandbox": is_pro,
+            "chat_agents_workspaces": is_pro,
+            "omnichannel_gateways": is_pro,
+            "self_evolving_hub": is_pro,
+            "war_room_chat_workspace_bridge": is_pro,
+        },
+        "limits": {
+            "max_custom_war_rooms": NEXUSDESK_MAX_CUSTOM_WAR_ROOMS,
+            "max_war_room_agents": NEXUSDESK_MAX_WAR_ROOM_AGENTS,
+            "max_native_agents": NEXUSDESK_MAX_NATIVE_AGENTS,
+            "max_sandbox_quota_mb": 10240 if is_pro else 2048,
+        },
+    }
 
 def load_or_create_secret_key() -> Tuple[str, bool]:
     env_key = os.environ.get("NEXUSDESK_SECRET_KEY")

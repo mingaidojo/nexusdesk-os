@@ -340,6 +340,17 @@ async def stream_speech(
                 if p_val != 1.0:
                     pitch_hz = round((p_val - 1.0) * 50)
                     pitch = f"{'+' if pitch_hz > 0 else ''}{pitch_hz}Hz"
+        else:
+            # BL-EVO-45: Check registered Native Endpoint Agent voice profile
+            try:
+                from services.native_agent.spawner import get_native_agent
+                na = get_native_agent(agent_key, include_secrets=False)
+                if na and isinstance(na.get("voice"), dict) and active_engine == "edge":
+                    v_name = na["voice"].get("voiceName")
+                    if v_name:
+                        matched_voice = v_name
+            except Exception:
+                pass
 
     # 2. Secondary Resolution: Role-Based Persona
     if not matched_voice and agent_role:

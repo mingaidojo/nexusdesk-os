@@ -80,6 +80,7 @@ MODAL_PARTIALS = [
     "security_settings_modal.html",
     "auth_unlock_modal.html",
     "agent_crud_modal.html",
+    "modal_native_agent.html",
     "mcp_config_modal.html",
     "modal_new_room_picker.html",
     "modal_export_transcript.html",
@@ -134,6 +135,7 @@ JS_MODULES = [
     "modules/memory_vault.js",
     "modules/models_reasoning.js",
     "modules/agent_crud.js",
+    "modules/native_agents.js",
     "modules/tools_mcp.js",
     "modules/model_library.js",
     # Chat Agents Studio Subsystem

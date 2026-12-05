@@ -493,6 +493,13 @@ except Exception:
         except Exception as e:
             print(f"[CHAT] Error hard purging session for {agent_name}: {e}")
 
+        try:
+            from services.native_agent.loop import clear_native_session
+            if clear_native_session(agent_name):
+                purged_sessions.append(f"native:{agent_name}")
+        except Exception:
+            pass
+
     return {
         "status": "cleared",
         "agent": agent_name,
@@ -531,7 +538,33 @@ async def chat_with_agent(req: ChatRequest, request: Request):
     agent_role = ""
     agent_model = ""
     agent_engine = None
-    if cfg_file.exists():
+
+    # BL-EVO-45: Check registered Native Endpoint Agents first
+    try:
+        from services.native_agent.spawner import get_native_agent
+        native_ag = get_native_agent(agent_name, include_secrets=False)
+        if native_ag:
+            workspace_dir = native_ag.get("workspace_dir")
+            agent_role = native_ag.get("role", "Autonomous Endpoint Specialist")
+            agent_model = native_ag.get("model", "")
+            agent_engine = "native"
+    except Exception:
+        pass
+
+    # Check non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
+    if not agent_engine:
+        try:
+            from routers.agents import get_cli_agent
+            cli_ag = get_cli_agent(agent_name, instance_key=inst_key)
+            if cli_ag:
+                workspace_dir = cli_ag.get("workspace_dir")
+                agent_role = cli_ag.get("role", "Autonomous Specialist")
+                agent_model = cli_ag.get("model", "")
+                agent_engine = (cli_ag.get("engine") or "opencode").lower().strip()
+        except Exception:
+            pass
+
+    if not agent_engine and cfg_file.exists():
         try:
             with open(cfg_file, "r") as f:
                 cfg = yaml.safe_load(f) or {}

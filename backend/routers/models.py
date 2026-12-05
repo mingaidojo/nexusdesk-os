@@ -127,7 +127,68 @@ def get_model_config(request: Request, instance: Optional[str] = Query(None)):
                     "system_prompt": "",
                     "voice": {}
                 })
-            
+
+        # Merge non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
+        try:
+            from routers.agents import load_cli_agents
+            existing_names = {str(a.get("name", "")).lower() for a in agent_configs}
+            for ca in load_cli_agents(instance_key=inst_key):
+                ca_name = str(ca.get("name") or "").strip()
+                if not ca_name or ca_name.lower() in existing_names:
+                    continue
+                existing_names.add(ca_name.lower())
+                available_agents.append(ca_name)
+                agent_configs.append({
+                    "id": ca.get("id") or ca_name.lower(),
+                    "name": ca_name,
+                    "role": ca.get("role") or "Autonomous Specialist",
+                    "model": ca.get("model") or "",
+                    "fallback_model": ca.get("fallback_model"),
+                    "fallback_models": ca.get("fallback_models") or [],
+                    "workspace_dir": ca.get("workspace_dir") or "",
+                    "engine": (ca.get("engine") or "opencode").lower().strip(),
+                    "theme": ca.get("theme") or "developer",
+                    "color": ca.get("color") or "#a855f7",
+                    "system_prompt": ca.get("system_prompt") or "",
+                    "voice": ca.get("voice") or {},
+                    "is_cli_registry": True,
+                })
+        except Exception as _ce:
+            print(f"[MODELS] Warning merging cli_agents: {_ce}")
+
+        # BL-EVO-45: Merge registered Native Endpoint Agents so AgentFloor & Roster display them
+        try:
+            from services.native_agent.spawner import list_native_agents
+            existing_names = {str(a.get("name", "")).lower() for a in agent_configs}
+            for na in list_native_agents(include_secrets=False, fleet_key=inst_key):
+                na_name = str(na.get("name") or "").strip()
+                if not na_name or na_name.lower() in existing_names:
+                    continue
+                existing_names.add(na_name.lower())
+                available_agents.append(na_name)
+                agent_configs.append({
+                    "id": na.get("id"),
+                    "name": na_name,
+                    "role": na.get("role") or "Autonomous Endpoint Specialist",
+                    "model": na.get("model") or "",
+                    "fallback_model": (na.get("smart_router") or {}).get("fast_model") or None,
+                    "fallback_models": (na.get("smart_router") or {}).get("fallback_models") or [],
+                    "workspace_dir": na.get("workspace_dir") or "",
+                    "engine": "native",
+                    "theme": na.get("theme") or "native",
+                    "color": na.get("color") or "#06b6d4",
+                    "system_prompt": na.get("system_prompt") or "",
+                    "voice": na.get("voice") or {},
+                    "provider": na.get("provider") or "custom",
+                    "protocol": na.get("protocol") or "openai",
+                    "base_url": na.get("base_url") or "",
+                    "allow_subagents": bool(na.get("allow_subagents", False)),
+                    "sandbox_mode": na.get("sandbox_mode") or "host_sandbox",
+                    "is_native_agent": True,
+                })
+        except Exception as _ne:
+            print(f"[MODELS] Warning merging native agents: {_ne}")
+
         providers = []
         for p_name, p_val in cfg.get("providers", {}).items():
             providers.append({

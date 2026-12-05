@@ -10,6 +10,7 @@
 **NexusDesk OS** is a self-hosted control plane and visual operations center for multi-agent autonomous AI fleets across **5 CLI engines**: `hermes`, `claude`, `opencode`, `codex`, and `agy`.
 
 ### Key Capabilities (Open-Source Edition)
+- **Native Agents (Zero-CLI Inference):** Spawn built-in ReAct agents directly from the UI using free or custom OpenAI-compatible / Gemini / OpenRouter / Groq / Ollama inference APIs—no local CLI setup required.
 - **AgentFloor (2D Blueprint & HD Isometric Pixel Loft):** Interactive virtual office canvas where agents work at desks, walk collision-free corridors, and emit real-time activity shouts.
 - **1-on-1 Direct Chat & Neural TTS/STT:** Direct console chat per agent with dynamic model selection, artifact quick-view modal, Edge-TTS neural voices, and browser Web Speech recognition.
 - **War Rooms (OSS Edition):** Persistent conference rooms (**`#general` + up to 3 custom rooms**, up to 3 agents per room) with participant management, speaker stage, and roundtable deliberation.
@@ -80,7 +81,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for topology and WebSocket co
 
 | Feature | NexusDesk OS (MIT) | NexusDesk Cloud / Pro |
 | :--- | :---: | :---: |
-| **5 CLI Engines** (`hermes`, `claude`, `opencode`, `codex`, `agy`) | ✅ | ✅ |
+| **5 CLI Engines** (`hermes`, `claude`, `opencode`, `codex`, `agy`) + **Native Agents** (Free/API inference) | ✅ | ✅ |
 | **AgentFloor** (2D Blueprint & Isometric Pixel Loft) | ✅ | ✅ |
 | **1-on-1 Direct Chat & Neural TTS/STT** | ✅ | ✅ |
 | **Workflows DAG, Crons & Memory/Wiki** | ✅ | ✅ |

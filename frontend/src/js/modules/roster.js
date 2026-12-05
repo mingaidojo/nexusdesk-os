@@ -38,9 +38,14 @@
             <span class="text-3xl block mb-3">🏢</span>
             <h3 class="font-bold text-base text-slate-100 font-pixel mb-1">NO AGENTS REGISTERED IN ${(currentInstanceKey || 'CURRENT').toUpperCase()} FLEET</h3>
             <p class="text-xs text-slate-400 font-mono mb-5 max-w-md mx-auto">This instance is active and connected, but has 0 agents in config.yaml. 12 Bullpen workstations are ready for immediate onboarding.</p>
-            <button onclick="openCreateAgentModal()" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold font-mono transition shadow-md inline-flex items-center gap-2">
-              <span>➕</span> <span>Deploy First Agent to Cluster</span>
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <button onclick="openSpawnNativeAgentModal()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold font-mono transition shadow-md inline-flex items-center gap-2 cursor-pointer">
+                <span>⚡</span> <span>Spawn Native Agent</span>
+              </button>
+              <button onclick="openCreateAgentModal()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold font-mono transition shadow-md inline-flex items-center gap-2 cursor-pointer">
+                <span>➕</span> <span>Deploy Host CLI Specialist</span>
+              </button>
+            </div>
           </div>
         `;
         return;
@@ -102,14 +107,17 @@
                     <span class="text-slate-300 text-[10px]">${standbySlot?.wing || 'Main Operations'}</span>
                   </div>
                   <div class="flex justify-between items-center text-slate-400">
-                    <span class="text-slate-500 text-[10px] uppercase tracking-wider">Capacity</span>
-                    <span class="text-slate-300 text-[10px]">1 Autonomous Hermes Agent</span>
+                    <span class="text-slate-500 text-[10px] uppercase tracking-wider">Supported</span>
+                    <span class="text-cyan-300 text-[10px]">Native LLM Endpoint / CLI</span>
                   </div>
                 </div>
               </div>
-              <div class="pt-3 border-t border-slate-800/80">
-                <button type="button" onclick="openCreateAgentModal()" class="w-full py-2.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-mono font-bold transition flex items-center justify-center gap-2 shadow-md cursor-pointer whitespace-nowrap">
-                  <span>➕</span> <span>Deploy Agent to Desk #${standbyIndex + 1}</span>
+              <div class="pt-3 border-t border-slate-800/80 flex flex-col gap-2">
+                <button type="button" onclick="openSpawnNativeAgentModal()" class="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold transition flex items-center justify-center gap-2 shadow-md cursor-pointer whitespace-nowrap">
+                  <span>⚡</span> <span>Spawn Native Agent to Desk #${standbyIndex + 1}</span>
+                </button>
+                <button type="button" onclick="openCreateAgentModal()" class="w-full py-2 px-3 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-500/60 text-slate-300 hover:text-amber-300 text-[11px] font-mono font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <span>➕</span> <span>Or Deploy Host CLI Specialist</span>
                 </button>
               </div>
             </div>
@@ -129,8 +137,13 @@
           claude: 'bg-amber-950/80 text-amber-300 border-amber-700/60 shadow-[0_0_8px_rgba(245,158,11,0.15)]',
           agy: 'bg-sky-950/80 text-sky-300 border-sky-700/60 shadow-[0_0_8px_rgba(56,189,248,0.15)]',
           opencode: 'bg-purple-950/80 text-purple-300 border-purple-700/60 shadow-[0_0_8px_rgba(168,85,247,0.15)]',
-          codex: 'bg-teal-950/80 text-teal-300 border-teal-700/60 shadow-[0_0_8px_rgba(20,184,166,0.15)]'
+          codex: 'bg-teal-950/80 text-teal-300 border-teal-700/60 shadow-[0_0_8px_rgba(20,184,166,0.15)]',
+          native: 'bg-cyan-950/90 text-cyan-200 border-cyan-500/70 shadow-[0_0_10px_rgba(6,182,212,0.28)]'
         };
+        const isNativeAgent = engKey === 'native';
+        const configAction = isNativeAgent
+          ? `openEditNativeAgentModal('${(agent.id || safeName).replace(/'/g, "\\'")}')`
+          : `openEditAgentModal('${safeName}')`;
         const engBadge = `<span class="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border ${engineStyles[engKey] || engineStyles.hermes}">[${engKey.toUpperCase()}]</span>`;
 
         let statusDotClass = 'bg-emerald-400 shadow-[0_0_6px_#10b981]';
@@ -217,7 +230,7 @@
                 <button type="button" onclick="openAgentMemory('${agent.id}')" class="py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap" title="View workspace memory & notes">
                   <span>🧠</span> <span>Memory</span>
                 </button>
-                <button type="button" onclick="openEditAgentModal('${agent.name}')" title="Configure agent prompt, model & workstation settings" class="py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-cyan-300 text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap">
+                <button type="button" onclick="${configAction}" title="Configure agent prompt, endpoint, model &amp; workstation settings" class="py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-cyan-300 text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap">
                   <span>⚙️</span> <span>Configure</span>
                 </button>
               </div>

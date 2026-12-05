@@ -204,6 +204,70 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
             })
             seen_names.add(lower_name)
 
+    # Include non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
+    try:
+        from routers.agents import load_cli_agents
+        for ca in load_cli_agents(instance_key=None):
+            ca_name = str(ca.get("name") or "").strip()
+            ca_id = str(ca.get("id") or ca_name.lower()).strip().lower()
+            if not ca_name or ca_id in seen_names or ca_name.lower() in seen_names:
+                continue
+            seen_names.add(ca_id)
+            seen_names.add(ca_name.lower())
+            ca_eng = (ca.get("engine") or "opencode").lower().strip()
+            ca_model = ca.get("model") or ""
+            ov = overrides.get(f"{str(ca.get('instance') or '').lower()}:{ca_name.lower()}") or overrides.get(ca_name.lower())
+            if isinstance(ov, dict) and ov.get("model"):
+                ca_model = ov["model"]
+            participants.append({
+                "id": ca_id,
+                "name": ca_name,
+                "role": ca.get("role") or "Autonomous Specialist",
+                "engine": ca_eng,
+                "model": ca_model,
+                "fleet": ca.get("instance") or "cli_registry",
+                "user": "freecoder" if ca_eng in ("opencode", "claude") else ("myvirtualcoder" if ca_eng == "agy" else ("thecodexer" if ca_eng == "codex" else "agents_bs")),
+                "color": ca.get("color") or "#a855f7",
+                "theme": ca.get("theme") or "developer",
+                "voice": ca.get("voice") or {"pitch": 1.0, "rate": 1.0, "gender": "female"},
+                "workspace_dir": ca.get("workspace_dir") or "/home/nexus_shared/cli_agents",
+            })
+    except Exception as e:
+        print(f"[WAR_ROOM_PARTICIPANTS] Warning loading cli_agents: {e}")
+
+    # BL-EVO-45: Include registered Native Endpoint Agents (engine: "native")
+    try:
+        from services.native_agent.spawner import list_native_agents
+        for na in list_native_agents(include_secrets=False):
+            na_name = str(na.get("name") or "").strip()
+            na_id = str(na.get("id") or na_name.lower()).strip().lower()
+            if not na_name or na_id in seen_names or na_name.lower() in seen_names:
+                continue
+            seen_names.add(na_id)
+            seen_names.add(na_name.lower())
+            na_model = na.get("model") or ""
+            ov = overrides.get(f"native:{na_id}") or overrides.get(na_id) or overrides.get(na_name.lower())
+            if isinstance(ov, dict) and ov.get("model"):
+                na_model = ov["model"]
+            participants.append({
+                "id": na_id,
+                "name": na_name,
+                "role": na.get("role") or "Autonomous Endpoint Specialist",
+                "engine": "native",
+                "model": na_model,
+                "fleet": na.get("fleet") or "native",
+                "user": "native",
+                "color": na.get("color") or "#06b6d4",
+                "theme": na.get("theme") or "native",
+                "voice": na.get("voice") or {"voiceName": "en-US-GuyNeural", "pitch": 1.0, "rate": 1.0, "gender": "male"},
+                "workspace_dir": na.get("workspace_dir") or "/home/nexus_shared/native_agents",
+                "base_url": na.get("base_url") or "",
+                "provider": na.get("provider") or "custom",
+                "allow_subagents": bool(na.get("allow_subagents", False)),
+            })
+    except Exception as e:
+        print(f"[WAR_ROOM_PARTICIPANTS] Warning loading native agents: {e}")
+
     return participants
 
 def get_room_participants(room_id: str) -> List[Dict[str, Any]]:

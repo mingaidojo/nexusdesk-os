@@ -35,6 +35,7 @@ from routers import (
     fleet,
     models,
     agents,
+    native_agents,
     tools_mcp,
     memory_wiki,
     workflows,
@@ -211,6 +212,7 @@ app.include_router(auth.router)
 app.include_router(fleet.router)
 app.include_router(models.router)
 app.include_router(agents.router)
+app.include_router(native_agents.router)
 app.include_router(tools_mcp.router)
 app.include_router(memory_wiki.router)
 app.include_router(workflows.router)
