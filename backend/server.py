@@ -192,7 +192,7 @@ async def auth_and_cache_middleware(request: Request, call_next):
                 content={
                     "detail": "Unauthorized: Invalid or missing NexusDesk secret key",
                     "auth_required": True,
-                    "recovery_hint": "cat /home/myvirtualcoder/nexusdesk/.env | grep NEXUSDESK_SECRET_KEY"
+                    "recovery_hint": f"cat {BACKEND_DIR.parent / '.env'} | grep NEXUSDESK_SECRET_KEY"
                 }
             )
 

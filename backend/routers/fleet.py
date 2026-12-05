@@ -186,7 +186,8 @@ def list_instances():
             "engines": engines,
             "active_engine_count": active_engine_count
         })
-    return {"instances": result, "default": "agents_bs"}
+    default_key = "agents_bs" if any(r.get("key") == "agents_bs" for r in result) else (result[0]["key"] if result else "default")
+    return {"instances": result, "default": default_key}
 
 @router.get("/api/fleet")
 def get_fleet_status():

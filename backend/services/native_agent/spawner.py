@@ -39,7 +39,7 @@ NATIVE_AGENTS_FILE = DATA_DIR / "native_agents.json"
 NATIVE_SESSIONS_DIR = DATA_DIR / "native_sessions"
 NATIVE_SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
 
-HERMES_HOME_DIR = Path("/home/agents_bs/.hermes")
+HERMES_HOME_DIR = Path("/home/agents_bs/.hermes") if Path("/home/agents_bs/.hermes").is_dir() else (Path.home() / ".hermes")
 HERMES_ENV_FILE = HERMES_HOME_DIR / ".env"
 HERMES_CONFIG_FILE = HERMES_HOME_DIR / "config.yaml"
 HERMES_MODELS_CACHE_FILE = HERMES_HOME_DIR / "provider_models_cache.json"
