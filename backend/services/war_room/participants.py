@@ -134,75 +134,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "workspace_dir": a.get("workspace_dir") or str(ctx["workspace"])
             })
 
-    specialists = [
-        {
-            "name": "Claude",
-            "role": "Architect & Systems Engineering Specialist",
-            "engine": "claude",
-            "fleet": "freecoder",
-            "user": "freecoder",
-            "model": get_engine_active_model("claude", "freecoder", agent_name="claude")
-        },
-        {
-            "name": "Agy",
-            "role": "Research & Antigravity Autonomy Specialist",
-            "engine": "agy",
-            "fleet": "myvirtualcoder",
-            "user": "myvirtualcoder",
-            "model": get_engine_active_model("agy", "myvirtualcoder", agent_name="agy")
-        },
-        {
-            "name": "OpenCode",
-            "role": "Open-Source Multi-Model Code Specialist",
-            "engine": "opencode",
-            "fleet": "freecoder",
-            "user": "freecoder",
-            "model": get_engine_active_model("opencode", "freecoder", agent_name="opencode")
-        },
-        {
-            "name": "Codex",
-            "role": "OpenAI Codex Autonomous Engineering Specialist",
-            "engine": "codex",
-            "fleet": "thecodexer",
-            "user": "thecodexer",
-            "model": get_engine_active_model("codex", "thecodexer", agent_name="codex")
-        },
-        {
-            "name": "Desktop",
-            "role": "Local Workstation & GUI Automation Specialist",
-            "engine": "hermes",
-            "fleet": "desktop",
-            "user": "desktop",
-            "model": get_engine_active_model("hermes", "desktop", agent_name="desktop")
-        }
-    ]
-
-    for sp in specialists:
-        lower_name = sp["name"].lower()
-        if lower_name in overrides and isinstance(overrides[lower_name], dict):
-            sp.update({k: v for k, v in overrides[lower_name].items() if v})
-
-        if lower_name not in seen_names:
-            palette = AGENT_PALETTE.get(lower_name, {
-                "color": "#38bdf8",
-                "theme": "sky",
-                "voice": {"pitch": 1.0, "rate": 1.0, "gender": "neutral"}
-            })
-            ctx = get_instance_user_context(sp["fleet"])
-            participants.append({
-                "id": lower_name,
-                "name": sp["name"],
-                "role": sp["role"],
-                "engine": sp["engine"],
-                "model": sp.get("model") or get_engine_active_model(sp["engine"], sp["user"], agent_name=sp["name"]),
-                "fleet": sp["fleet"],
-                "user": sp["user"],
-                "color": palette["color"],
-                "theme": palette["theme"],
-                "voice": palette["voice"],
-                "workspace_dir": str(ctx["workspace"])
-            })
-            seen_names.add(lower_name)
+    # In OSS edition, only list actually registered/active fleet, CLI, and Native agents (no hardcoded local specialists).
 
     # Include non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
     try:
@@ -226,7 +158,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "engine": ca_eng,
                 "model": ca_model,
                 "fleet": ca.get("instance") or "cli_registry",
-                "user": "freecoder" if ca_eng in ("opencode", "claude") else ("myvirtualcoder" if ca_eng == "agy" else ("thecodexer" if ca_eng == "codex" else "agents_bs")),
+                "user": next(iter(instances.keys()), "default"),
                 "color": ca.get("color") or "#a855f7",
                 "theme": ca.get("theme") or "developer",
                 "voice": ca.get("voice") or {"pitch": 1.0, "rate": 1.0, "gender": "female"},

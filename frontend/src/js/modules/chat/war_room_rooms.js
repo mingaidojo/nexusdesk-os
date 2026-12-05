@@ -105,7 +105,8 @@ async function createNewWarRoomTabPrompt() {
   }
 
   const pool = await fetchGlobalConferencePool(true);
-  renderCreateWarRoomParticipantsList(pool, ['solaris', 'claude', 'agy']);
+  const defaultIds = pool.slice(0, 3).map(p => (p.id || p.name || '').toLowerCase()).filter(Boolean);
+  renderCreateWarRoomParticipantsList(pool, defaultIds);
 }
 
 window.closeCreateWarRoomModal = function() {
@@ -115,18 +116,22 @@ window.closeCreateWarRoomModal = function() {
 
 let cachedCreateWarRoomPool = [];
 
-function renderCreateWarRoomParticipantsList(pool, defaultSelectedIds = ['solaris', 'claude', 'agy']) {
+function renderCreateWarRoomParticipantsList(pool, defaultSelectedIds = null) {
   const container = document.getElementById('create-warroom-participants-list');
   if (!container) return;
   container.innerHTML = '';
   cachedCreateWarRoomPool = Array.isArray(pool) ? pool : [];
 
   if (!cachedCreateWarRoomPool.length) {
-    container.innerHTML = '<p class="text-xs text-slate-400 font-mono py-4 col-span-2 text-center">No specialists discovered.</p>';
+    container.innerHTML = '<p class="text-xs text-slate-400 font-mono py-4 col-span-2 text-center">No active agents deployed yet. Spawn a Native Agent or CLI specialist in Agent Roster first.</p>';
+    updateCreateWarRoomSelectionCount();
     return;
   }
 
-  const selSet = new Set((defaultSelectedIds || []).map(x => x.toLowerCase()));
+  const effectiveIds = Array.isArray(defaultSelectedIds)
+    ? defaultSelectedIds
+    : cachedCreateWarRoomPool.slice(0, 3).map(p => (p.id || p.name || '').toLowerCase());
+  const selSet = new Set(effectiveIds.map(x => x.toLowerCase()));
 
   cachedCreateWarRoomPool.forEach(p => {
     const pid = (p.id || p.name || '').toLowerCase();
@@ -197,22 +202,16 @@ window.updateCreateWarRoomSelectionCount = function() {
 
 window.selectCreateWarRoomPreset = function(preset) {
   const cbs = Array.from(document.querySelectorAll('.create-warroom-cb'));
-  const coreIds = ['solaris', 'claude', 'agy'];
-  const codingIds = ['claude', 'agy', 'opencode', 'codex'];
-
-  cbs.forEach(cb => {
-    const val = (cb.value || '').toLowerCase();
-    const fleet = (cb.getAttribute('data-fleet') || '').toLowerCase();
+  cbs.forEach((cb, idx) => {
     const eng = (cb.getAttribute('data-engine') || '').toLowerCase();
-
     if (preset === 'core') {
-      cb.checked = coreIds.includes(val);
-    } else if (preset === 'coding') {
-      cb.checked = codingIds.includes(val) || ['claude', 'agy', 'opencode', 'codex'].includes(eng);
-    } else if (preset === 'biblestory') {
-      cb.checked = fleet === 'agents_bs';
+      cb.checked = idx < 3;
+    } else if (preset === 'native') {
+      cb.checked = eng === 'native';
     } else if (preset === 'all') {
       cb.checked = true;
+    } else if (preset === 'none') {
+      cb.checked = false;
     }
   });
   updateCreateWarRoomSelectionCount();
@@ -360,12 +359,7 @@ function getEffectiveWarRoomParticipants() {
         : [];
       if (subset.length > 0) return subset;
     }
-    // Return default boardroom panel while loading to prevent 12-agent flash
-    return [
-      { id: 'solaris', name: 'Solaris', role: 'Executive Chief of Staff & Strategic Orchestrator', engine: 'hermes', color: '#10b981', fleet: 'agents_bs' },
-      { id: 'claude', name: 'Claude', role: 'Architect & Systems Engineering Specialist', engine: 'claude', color: '#f59e0b', fleet: 'freecoder' },
-      { id: 'agy', name: 'Agy', role: 'Research & Antigravity Autonomy Specialist', engine: 'agy', color: '#0284c7', fleet: 'myvirtualcoder' }
-    ];
+    return (typeof agents !== 'undefined' && Array.isArray(agents)) ? agents.slice(0, 3) : [];
   }
 
   const merged = [];
@@ -381,19 +375,6 @@ function getEffectiveWarRoomParticipants() {
       }
     });
   }
-
-  // 2. Default fallback core boardroom panel (only used if room participants not yet loaded)
-  const defaultSpecialists = [
-    { id: 'solaris', name: 'Solaris', role: 'Executive Chief of Staff & Strategic Orchestrator', engine: 'hermes', color: '#10b981', fleet: 'agents_bs' },
-    { id: 'claude', name: 'Claude', role: 'Architect & Systems Engineering Specialist', engine: 'claude', color: '#f59e0b', fleet: 'freecoder' },
-    { id: 'agy', name: 'Agy', role: 'Research & Antigravity Autonomy Specialist', engine: 'agy', color: '#0284c7', fleet: 'myvirtualcoder' }
-  ];
-  defaultSpecialists.forEach(sp => {
-    if (!seen.has(sp.id)) {
-      seen.add(sp.id);
-      merged.push(sp);
-    }
-  });
 
   return merged;
 }
