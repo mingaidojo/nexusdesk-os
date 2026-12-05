@@ -234,44 +234,22 @@ def verify_token(raw_token: Optional[str]) -> bool:
         return False
     return secrets.compare_digest(raw_token.strip(), NEXUSDESK_SECRET_KEY.strip())
 
-# Multi-instance discovery - Locked strictly to approved fleets
-APPROVED_FLEETS = ["agents_bs", "myvirtualcoder", "freecoder", "desktop"]
+# Multi-instance discovery - Generic default fleet for OSS users
+_CURRENT_USER = pwd.getpwuid(os.getuid()).pw_name
+_CURRENT_HOME = Path.home()
+APPROVED_FLEETS = [_CURRENT_USER]
 
 # Subprocess execution timeout ceiling for agent directives in War Room & Chat (seconds) - 2700s (45 mins)
 AGENT_SUBPROCESS_TIMEOUT = int(os.environ.get("AGENT_SUBPROCESS_TIMEOUT", 2700))
 
 BASE_INSTANCES = {
-    "agents_bs": {
-        "user": "agents_bs",
-        "home": Path("/home/agents_bs/.hermes"),
-        "workspace": Path("/home/agents_bs/workspace"),
-        "label": "biblestoryapp",
-        "badge": "PROD",
-        "color": "emerald"
-    },
-    "myvirtualcoder": {
-        "user": "myvirtualcoder",
-        "home": Path("/home/myvirtualcoder/.hermes"),
-        "workspace": Path("/home/myvirtualcoder"),
-        "label": "Developer",
-        "badge": "DEV",
-        "color": "sky"
-    },
-    "freecoder": {
-        "user": "freecoder",
-        "home": Path("/home/freecoder/.hermes"),
-        "workspace": Path("/home/freecoder"),
-        "label": "Autonomous",
-        "badge": "ACTIVE",
-        "color": "purple"
-    },
-    "desktop": {
-        "user": "desktop",
-        "home": Path("/home/desktop/.hermes"),
-        "workspace": Path("/home/desktop"),
-        "label": "Desktop",
+    _CURRENT_USER: {
+        "user": _CURRENT_USER,
+        "home": _CURRENT_HOME / ".hermes",
+        "workspace": BASE_DIR,
+        "label": "Default Fleet",
         "badge": "LOCAL",
-        "color": "amber"
+        "color": "emerald"
     }
 }
 
