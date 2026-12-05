@@ -364,14 +364,31 @@
           selectAgent(agents[0]);
         } else {
           selectedAgent = null;
+          const chatAvatar = document.getElementById('chat-agent-avatar');
           const chatTitle = document.getElementById('chat-agent-name');
+          const chatEngine = document.getElementById('chat-agent-engine');
+          const chatState = document.getElementById('chat-agent-state');
           const chatRole = document.getElementById('chat-agent-role');
           const chatCards = document.getElementById('console-agent-cards');
-          const chatFeed = document.getElementById('chat-messages');
+          const chatConv = document.getElementById('chat-conversation');
+          if (chatAvatar) chatAvatar.innerText = '?';
           if (chatTitle) chatTitle.innerText = 'No Active Agent';
+          if (chatEngine) chatEngine.innerText = '[NONE]';
+          if (chatState) chatState.innerText = 'STANDBY';
           if (chatRole) chatRole.innerText = '0 agents in this fleet';
           if (chatCards) chatCards.innerHTML = '<div class="p-4 text-xs text-slate-500 font-mono text-center">No agents registered in fleet</div>';
-          if (chatFeed) chatFeed.innerHTML = '<div class="p-8 text-xs text-slate-500 font-mono text-center">Select or deploy an agent to begin chatting.</div>';
+          if (chatConv) {
+            chatConv.innerHTML = `
+              <div class="p-8 text-center flex flex-col items-center justify-center gap-3">
+                <div class="text-2xl">🤖</div>
+                <div class="text-xs text-slate-300 font-mono font-bold">No agents deployed in this fleet yet</div>
+                <div class="text-[11px] text-slate-500 font-mono max-w-sm">Spawn a Native Agent (works with free inference APIs) or deploy a CLI specialist from the Roster tab.</div>
+                <button type="button" onclick="if(typeof openSpawnNativeAgentModal==='function') openSpawnNativeAgentModal();" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
+                  ⚡ Spawn Native Agent
+                </button>
+              </div>
+            `;
+          }
         }
       } catch (e) {
         console.error('Error refreshing fleet instance:', e);

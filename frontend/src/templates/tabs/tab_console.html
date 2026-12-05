@@ -59,10 +59,10 @@
               <!-- BL-UI-51: Unified Agent Capsule with Dropdown Switcher (Zero Redundancy) -->
               <div class="relative shrink-0" id="direct-agent-dropdown-wrapper">
                 <button type="button" onclick="toggleDirectAgentDropdown(event)" id="direct-agent-dropdown-btn" class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 hover:border-emerald-500 text-slate-100 font-mono text-xs transition cursor-pointer shadow-sm group">
-                  <div id="chat-agent-avatar" class="w-6 h-6 rounded-md bg-emerald-500/20 border border-emerald-500 flex items-center justify-center font-bold text-emerald-400 text-xs shrink-0 font-sans">S</div>
+                  <div id="chat-agent-avatar" class="w-6 h-6 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-400 text-xs shrink-0 font-sans">?</div>
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span id="chat-agent-name" class="font-bold text-xs sm:text-sm text-white truncate max-w-[90px] sm:max-w-[140px]">Solaris</span>
-                    <span id="chat-agent-engine" class="text-[8.5px] sm:text-[9px] font-mono px-1 py-0.5 rounded font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-800 shrink-0">[HERMES]</span>
+                    <span id="chat-agent-name" class="font-bold text-xs sm:text-sm text-white truncate max-w-[90px] sm:max-w-[140px]">No Active Agent</span>
+                    <span id="chat-agent-engine" class="text-[8.5px] sm:text-[9px] font-mono px-1 py-0.5 rounded font-bold uppercase bg-slate-900 text-slate-400 border border-slate-700 shrink-0">[NONE]</span>
                   </div>
                   <span class="text-[9px] text-emerald-400 group-hover:text-emerald-300 transition-transform">▾</span>
                 </button>
@@ -87,8 +87,8 @@
                 </select>
               </div>
 
-              <span id="chat-agent-state" class="text-[8px] sm:text-[9px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 shrink-0">READY</span>
-              <span id="chat-agent-role" class="text-[10px] text-slate-400 font-mono hidden 2xl:inline truncate max-w-[140px]" title="Agent Role">Orchestrator</span>
+              <span id="chat-agent-state" class="text-[8px] sm:text-[9px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700 shrink-0">STANDBY</span>
+              <span id="chat-agent-role" class="text-[10px] text-slate-400 font-mono hidden 2xl:inline truncate max-w-[140px]" title="Agent Role">0 agents</span>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
