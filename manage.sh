@@ -37,9 +37,10 @@ print_banner() {
 
 usage() {
   print_banner
-  echo -e "${YELLOW}Usage:${NC} $0 {start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
+  echo -e "${YELLOW}Usage:${NC} $0 {install|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
   echo ""
   echo "Commands:"
+  echo -e "  ${GREEN}install${NC}         - Create .venv (if needed), install requirements.txt, init .env & build frontend"
   echo -e "  ${GREEN}start${NC}           - Start the systemd service"
   echo -e "  ${GREEN}stop${NC}            - Stop the systemd service"
   echo -e "  ${GREEN}restart${NC}         - Reload daemon configuration and restart the service"
@@ -54,6 +55,23 @@ usage() {
 }
 
 case "$1" in
+  install)
+    echo -e "${CYAN}Setting up NexusDesk environment in $PROJECT_DIR...${NC}"
+    cd "$PROJECT_DIR"
+    if [ ! -d "$PROJECT_DIR/.venv" ] && [ ! -x "/usr/local/lib/hermes-agent/venv/bin/python" ]; then
+      python3 -m venv "$PROJECT_DIR/.venv"
+      PYTHON_BIN="$PROJECT_DIR/.venv/bin/python"
+    fi
+    "$PYTHON_BIN" -m pip install -q --upgrade pip
+    "$PYTHON_BIN" -m pip install -q -r "$PROJECT_DIR/requirements.txt"
+    if [ ! -f "$PROJECT_DIR/.env" ] && [ -f "$PROJECT_DIR/.env.example" ]; then
+      cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
+      echo -e "${GREEN}✓ Created .env from .env.example${NC}"
+    fi
+    "$PYTHON_BIN" frontend/build.py
+    echo -e "${GREEN}✓ Dependencies installed and frontend built.${NC}"
+    ;;
+
   start)
     echo -e "${CYAN}Starting $SERVICE_NAME service...${NC}"
     sudo systemctl start "$SERVICE_NAME"

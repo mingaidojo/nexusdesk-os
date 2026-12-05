@@ -13,5 +13,6 @@
     }
   },
   "postCreateCommand": "pip install --no-cache-dir -r requirements.txt && python3 frontend/build.py && (test -f .env || cp .env.example .env)",
+  "postStartCommand": "pip install -q --no-cache-dir -r requirements.txt && python3 frontend/build.py",
   "postAttachCommand": "echo '🚀 Run: python3 backend/server.py'"
 }

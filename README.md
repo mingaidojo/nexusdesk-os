@@ -36,16 +36,12 @@ docker compose up -d --build
 ```
 Open `http://127.0.0.1:9200` in Chrome or Edge.
 
-### Option 3: Local Python
+### Option 3: Local Python (1-Command Setup)
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-cp .env.example .env
-python3 frontend/build.py
-python3 backend/server.py
+./manage.sh install
+./.venv/bin/python backend/server.py
 ```
+*(Or manually: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && cp .env.example .env && python3 frontend/build.py && python3 backend/server.py`)*
 Open `http://127.0.0.1:9200` in Chrome or Edge.
 
 ### Managing as a Systemd Service
