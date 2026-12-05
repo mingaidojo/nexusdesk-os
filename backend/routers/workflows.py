@@ -19,41 +19,7 @@ from schemas.models import CronUpdateRequest, CronCreateRequest
 
 router = APIRouter(tags=["workflows_crons"])
 
-DEFAULT_WORKFLOWS = [
-    {
-        "id": "content_pipeline",
-        "name": "BibleStoryApp Daily Content Pipeline",
-        "description": "Autonomous multi-agent research, storyboard crafting, and community publishing pipeline",
-        "steps": [
-            {"order": 1, "agent": "Solaris", "action": "Initiate daily pipeline, establish devotional theme, target scripture passage & audience"},
-            {"order": 2, "agent": "Lore", "action": "Research scripture accuracy, theological cross-references & historical context"},
-            {"order": 3, "agent": "Chroma", "action": "Generate 4-step story script, character cast locking & visual prompt boards"},
-            {"order": 4, "agent": "Chorusius", "action": "Draft community discussion questions, Instagram carousel copy & engagement challenges"},
-            {"order": 5, "agent": "Solaris", "action": "Quality assurance check, synthesize output & approve publishing payload"}
-        ]
-    },
-    {
-        "id": "support_escalation",
-        "name": "Customer Support & Triage Escalation",
-        "description": "Email inbox polling, ticket triage, and automated routing to target specialists",
-        "steps": [
-            {"order": 1, "agent": "Scribe", "action": "Fetch new incoming support emails and categorize (Vendor, Tech, Faith, Feedback)"},
-            {"order": 2, "agent": "Pylon", "action": "Investigate server uptime / database logs if ticket relates to login or sync issues"},
-            {"order": 3, "agent": "Lore", "action": "Verify theological accuracy if ticket disputes scripture interpretation"},
-            {"order": 4, "agent": "Scribe", "action": "Compose empathetic bilingual response and dispatch Telegram alert to Min"}
-        ]
-    },
-    {
-        "id": "sysadmin_patrol",
-        "name": "VPS Infrastructure Health Patrol",
-        "description": "Continuous health monitoring of Docker containers, RAM RSS, mailcow & Supabase",
-        "steps": [
-            {"order": 1, "agent": "Pylon", "action": "Check docker service status (mailcow, supabase, postgres)"},
-            {"order": 2, "agent": "Pylon", "action": "Monitor system RAM and disk consumption thresholds"},
-            {"order": 3, "agent": "Solaris", "action": "Synthesize infrastructure report and alert Telegram on anomalies"}
-        ]
-    }
-]
+DEFAULT_WORKFLOWS = []
 
 def _load_merged_cron_jobs(ctx: Dict[str, Any]):
     """Load and merge Hermes native crons (jobs.json) and NexusDesk DAG crons (dag_crons.json)."""
@@ -540,7 +506,8 @@ async def trigger_workflow(wf_id: str, request: Request, instance: Optional[str]
     target_wf = next((w for w in workflows if w.get("id") == wf_id), None)
     if not target_wf:
         # Fallback check across all fleet instances before failing with 404
-        for other_key in ["agents_bs", "myvirtualcoder", "freecoder", "thecodexer", "desktop"]:
+        from core.config import discover_instances
+        for other_key in discover_instances().keys():
             if other_key == inst_key:
                 continue
             try:
