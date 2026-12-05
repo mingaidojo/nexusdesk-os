@@ -5,6 +5,9 @@ venv/
 .env
 *.log
 dist/
+!frontend/dist/favicon.svg
+!frontend/dist/favicon.png
+!frontend/dist/apple-touch-icon.png
 node_modules/
 .DS_Store
 backend/data/*
