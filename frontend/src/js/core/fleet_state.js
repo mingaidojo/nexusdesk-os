@@ -303,6 +303,14 @@
         } else {
           agents = [];
         }
+        if (typeof updateEmptyAgentsNotice === 'function') updateEmptyAgentsNotice(agents);
+        if (agents.length > 0 && (!selectedAgent || !agents.some(a => a.id === selectedAgent.id)) && typeof selectAgent === 'function') {
+          selectAgent(agents[0]);
+        } else if (agents.length === 0 && typeof resetConsoleToEmptyState === 'function') {
+          resetConsoleToEmptyState();
+        }
+        if (typeof renderFleetRoster === 'function') renderFleetRoster();
+        if (typeof renderConsoleAgentCards === 'function') renderConsoleAgentCards();
       } catch (err) {
         console.error('Failed to load fleet agents:', err);
       }
