@@ -46,7 +46,16 @@ async def get_system_health():
 
 @router.get("/api/system/daemon/status")
 def get_daemon_status():
-    """Retrieve live systemd daemon status for nexusdesk."""
+    """Retrieve live systemd daemon status for nexusdesk (or container status)."""
+    if Path("/.dockerenv").exists() or os.environ.get("CODESPACES") == "true":
+        return {
+            "service": "nexusdesk (container)",
+            "active": True,
+            "status": "active (container)",
+            "pid": str(os.getpid()),
+            "started_at": None,
+            "memory_mb": None,
+        }
     try:
         proc = subprocess.run(
             ["systemctl", "is-active", "nexusdesk"],
