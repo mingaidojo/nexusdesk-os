@@ -9,6 +9,7 @@ dist/
 !frontend/dist/favicon.png
 !frontend/dist/apple-touch-icon.png
 frontend/.build_version.json
+frontend/src/templates/body.html
 node_modules/
 .DS_Store
 backend/data/*
