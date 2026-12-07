@@ -1225,6 +1225,18 @@
           currentWarRoomHistory = data.messages;
           data.messages.forEach(m => appendWarRoomMessage(m));
         } else {
+          const panel = (typeof getCurrentWarRoomPanel === 'function' ? getCurrentWarRoomPanel() : []) || [];
+          const p0 = panel[0]?.name || '';
+          const p1 = panel[1]?.name || '';
+          let panelMentionBtn = '';
+          if (p0 && p1) {
+            const e0 = p0.replace(/'/g, "\\'");
+            const e1 = p1.replace(/'/g, "\\'");
+            panelMentionBtn = `<button onclick="insertWarRoomMention('${e0}'); insertWarRoomMention('${e1}');" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-mono transition cursor-pointer">➕ Mention @${p0} &amp; @${p1}</button>`;
+          } else if (p0) {
+            const e0 = p0.replace(/'/g, "\\'");
+            panelMentionBtn = `<button onclick="insertWarRoomMention('${e0}');" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-mono transition cursor-pointer">➕ Mention @${p0}</button>`;
+          }
           container.innerHTML = `
             <div class="p-5 rounded-2xl bg-slate-950/70 border border-slate-800/80 text-center max-w-lg mx-auto my-auto space-y-3">
               <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500 flex items-center justify-center text-xl mx-auto">👥</div>
@@ -1238,9 +1250,7 @@
                 <button onclick="insertWarRoomMention('everyone')" class="px-3 py-1.5 rounded-lg bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-700 text-indigo-300 text-[11px] font-mono font-bold transition cursor-pointer">
                   👥 Mention @everyone
                 </button>
-                <button onclick="insertWarRoomMention('Solaris'); insertWarRoomMention('Claude');" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-mono transition cursor-pointer">
-                  ➕ Mention @Solaris & @Claude
-                </button>
+                ${panelMentionBtn}
               </div>
             </div>
           `;
