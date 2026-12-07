@@ -1,5 +1,8 @@
+<!-- FULLSCREEN BACKDROP FOR WAR ROOM SANDBOX EXPLORER POP-OUT -->
+  <div id="warroom-files-fullscreen-backdrop" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[69]" onclick="toggleWarRoomFilesFullscreen(false)"></div>
+
 <!-- MODAL: SHARED WAR ROOM SANDBOX & STORAGE (BL-WAR-13) -->
-  <div id="modal-warroom-sandbox" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 overflow-hidden" onclick="if(event.target===this) closeWarRoomSandboxModal()">
+  <div id="modal-warroom-sandbox" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[90] flex items-center justify-center p-3 overflow-hidden" onclick="if(event.target===this) closeWarRoomSandboxModal()">
     <div class="bg-[#161b22] border border-cyan-700/80 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0 bg-[#0d1117]">
         <div class="flex items-center gap-2">
@@ -11,9 +14,15 @@
 
       <div class="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar font-mono text-xs">
         <div>
-          <span class="text-slate-400 text-[10px] uppercase tracking-wider block mb-1">Sandbox Filesystem Path</span>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-slate-400 text-[10px] uppercase tracking-wider">Sandbox Filesystem Path</span>
+            <button type="button" onclick="repairActiveWarRoomSandboxPermissions()" class="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/70 text-cyan-200 text-[10px] font-bold transition cursor-pointer">🔧 Repair Multi-Engine Permissions</button>
+          </div>
           <div id="sandbox-path-text" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sky-300 break-all select-all text-[11px]">/home/nexus_shared/sandboxes/...</div>
-          <span class="text-[10px] text-slate-500 mt-1 block font-sans">All fleet engines and agents share read/write access via <code class="text-slate-300">$WARROOM_SANDBOX</code>.</span>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 font-sans">
+            <span>All 4 Linux engine users share access via <code class="text-slate-300">$WARROOM_SANDBOX</code>.</span>
+            <span id="sandbox-shared-assets-label" class="text-slate-400 font-mono truncate max-w-[200px]" title="Shared Read-Only Datasets">Datasets: /home/nexus_shared/shared_osm_assets</span>
+          </div>
         </div>
 
         <div>
@@ -26,7 +35,58 @@
           </div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 font-sans">
             <span id="sandbox-usage-percent">0% used</span>
-            <span>2 GB room limit</span>
+            <span id="sandbox-quota-limit-label">2 GB room limit</span>
+          </div>
+        </div>
+
+        <!-- War Room Workspace Location, Quota & Multi-Engine Access Settings -->
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-cyan-300">⚙️ Workspace Location, Quota &amp; Multi-Engine Access</span>
+            <span id="sandbox-settings-edition-pill" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
+          </div>
+          <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+            <span>Custom Sandbox Folder Location (leave blank for default <code id="sandbox-default-path-hint" class="text-slate-300">/home/nexus_shared/sandboxes/...</code>)</span>
+            <input id="sandbox-cfg-custom-path" type="text" placeholder="/home/nexus_shared/sandboxes/general" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[10px]">
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Disk Quota</span>
+              <select id="sandbox-cfg-quota-mb" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="1024">1 GB (1024 MB)</option>
+                <option value="2048" selected>2 GB (2048 MB)</option>
+                <option value="5120" data-pro-tier="true">5 GB (5120 MB) ✨ PRO</option>
+                <option value="10240" data-pro-tier="true">10 GB (10240 MB) ✨ PRO</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Scratch Auto-Prune TTL</span>
+              <select id="sandbox-cfg-scratch-ttl" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="3">3 Days</option>
+                <option value="7" selected>7 Days</option>
+                <option value="14">14 Days</option>
+                <option value="30">30 Days</option>
+                <option value="0">Never Auto-Prune</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Scratch Prune Basis</span>
+              <select id="sandbox-cfg-scratch-prune-mode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="accessed" selected>Last Read / Accessed</option>
+                <option value="modified">Last Modified</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Multi-Engine Access Mode</span>
+              <select id="sandbox-cfg-access-mode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="multi_engine_rw" selected>All 4 Engines R/W (0777)</option>
+                <option value="lock_deliverables">Lock Deliverables Read-Only</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="sandbox-cfg-status-msg" class="text-[10px] text-slate-400 truncate"></span>
+            <button type="button" onclick="saveActiveWarRoomSandboxSettings()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-bold transition cursor-pointer shrink-0">💾 Save Workspace Settings</button>
           </div>
         </div>
 
@@ -44,7 +104,7 @@
               <span>🧹</span> <span>Scratch (Temp)</span>
             </div>
             <div id="sandbox-scratch-text" class="text-slate-200 text-sm font-bold">0 MB (0 files)</div>
-            <p class="text-[10px] text-slate-400 font-sans mt-1">Raw scraping dumps, logs. Auto-pruned after 7 days.</p>
+            <p id="sandbox-scratch-prune-hint" class="text-[10px] text-slate-400 font-sans mt-1">Raw scraping dumps, logs. Auto-pruned when unread/unaccessed for 7 days.</p>
           </div>
         </div>
 

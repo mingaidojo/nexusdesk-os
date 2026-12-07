@@ -154,10 +154,12 @@ class WarRoomChatRequest(BaseModel):
     lead_agent: Optional[str] = None
     synthesize_swarm: Optional[bool] = True
     pause_before_swarm: Optional[bool] = False
+    preflight_mode: Optional[str] = "instant"  # "instant" (0s) | "countdown" (10s) | "hold" (manual approval)
     model: Optional[str] = None
     instance: Optional[str] = None
     room_id: Optional[str] = "general"
     skip_user_echo: Optional[bool] = False  # set when the directive is already on the transcript (drained queue)
+    async_dispatch: Optional[bool] = False  # persist user message immediately and execute turns in background task
     origin_channel: Optional[str] = None  # None/web for UI, or 'whatsapp', 'telegram', 'email', 'webhook'
 
 class WarRoomSwarmLaunchRequest(BaseModel):
@@ -250,11 +252,21 @@ class WarRoomReminderCancelRequest(BaseModel):
     room_id: str = "general"
     reminder_id: str = "all"
 
+class WarRoomReminderUpdateRequest(BaseModel):
+    room_id: str = "general"
+    text: Optional[str] = None
+    trigger_type: Optional[str] = None  # "relative_time", "next_hop", "after_agent"
+    target_agent: Optional[str] = None
+    delay_minutes: Optional[float] = None
+    fire_at: Optional[float] = None
+    label: Optional[str] = None
+
 class WarRoomScheduleSaveRequest(BaseModel):
     id: Optional[str] = None
     room_id: str = "general"
     title: Optional[str] = None
     prompt: str
+    command: Optional[str] = None
     frequency: str = "daily"  # "once" | "daily" | "weekdays" | "weekly" | "interval"
     days_of_week: Optional[List[int]] = None  # Mon=0..Sun=6 for weekly
     time_hhmm: Optional[str] = "08:30"
@@ -262,7 +274,7 @@ class WarRoomScheduleSaveRequest(BaseModel):
     interval_minutes: Optional[int] = None
     fire_at: Optional[float] = None
     tz_offset_hours: Optional[float] = 7.0
-    mode: str = "agent_dispatch"  # "static_notice" | "agent_dispatch" | "roundtable"
+    mode: str = "agent_dispatch"  # "static_notice" | "agent_dispatch" | "roundtable" | "command"
     targets: Optional[List[str]] = None
     roundtable_rounds: Optional[int] = 2
     push_to_owner_channel: Optional[bool] = False
@@ -275,6 +287,10 @@ class WarRoomSandboxArchiveRequest(BaseModel):
 
 class WarRoomSandboxPruneRequest(BaseModel):
     room_id: Optional[str] = "general"
+
+class WarRoomSandboxDeleteFileRequest(BaseModel):
+    room_id: str = "general"
+    path: str
 
 
 class SessionSaveRequest(BaseModel):

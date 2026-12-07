@@ -6,8 +6,11 @@
       <div class="flex items-center gap-3">
         <span class="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/80 flex items-center justify-center text-lg text-amber-400">🗄️</span>
         <div>
-          <h2 class="text-xs font-bold text-slate-200 font-pixel">STORAGE &amp; ARCHIVAL</h2>
-          <p class="text-xs text-slate-400 mt-0.5 font-mono">Retention cleanup, War Room sandbox archives and disk watermark alerts.</p>
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-bold text-slate-200 font-pixel">STORAGE &amp; ARCHIVAL</h2>
+            <span id="stor-edition-badge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/80">✨ PRO EDITION</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5 font-mono">Workspace folder locations, multi-engine permissions, retention cleanup, and sandbox archives.</p>
         </div>
       </div>
       <button onclick="loadSystemStorage()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-xs font-mono transition cursor-pointer">🔄 Refresh</button>
@@ -21,6 +24,49 @@
         <div id="stor-disk-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
       </div>
       <div id="stor-disk-warn" class="hidden mt-2 text-[11px] font-mono text-amber-300">⚠️ Disk usage is above your warning threshold.</div>
+    </div>
+  </div>
+
+  <!-- Global Workspace Folder Locations & Multi-Engine Permissions -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-4">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-200 font-mono">📂 GLOBAL WORKSPACE FOLDER LOCATIONS &amp; MULTI-ENGINE PERMISSIONS</span>
+        <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/70 text-[9px] font-mono text-emerald-300">4 Engine Users Shared R/W</span>
+      </div>
+      <button onclick="repairGlobalStoragePermissions()" class="px-2.5 py-1 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/80 text-cyan-200 text-[11px] font-mono font-bold transition cursor-pointer">🔧 Repair All Multi-Engine Permissions (0777/0666)</button>
+    </div>
+    <p class="text-[11px] text-slate-400 font-mono leading-relaxed">
+      Configure neutral OS folder locations outside individual Linux user home directories so all 4 engine accounts (<code class="text-cyan-300">myvirtualcoder</code>, <code class="text-cyan-300">freecoder</code>, <code class="text-cyan-300">thecodexer</code>, <code class="text-cyan-300">agents_bs</code>) can read, write, and create HTML dashboards &amp; deliverables without <code class="text-rose-300">Permission denied</code> errors.
+    </p>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[11px] font-mono">
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>Shared Storage Root (<code class="text-slate-500">shared_root</code>)</span>
+        <input id="loc-shared-root" type="text" placeholder="/home/nexus_shared" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>War Room Sandboxes Root (<code class="text-slate-500">warroom_sandboxes_dir</code>)</span>
+        <input id="loc-warroom-sandboxes" type="text" placeholder="/home/nexus_shared/sandboxes" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>Shared Read-Only Datasets Directory (<code class="text-slate-500">shared_assets_dir</code>)</span>
+        <input id="loc-shared-assets" type="text" placeholder="/home/nexus_shared/shared_osm_assets" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label id="loc-chat-workspaces-wrap" class="flex flex-col gap-1 text-slate-300">
+        <div class="flex items-center justify-between">
+          <span>Chat Agents Workspaces Root (<code class="text-slate-500">chat_agents_workspaces_dir</code>)</span>
+          <span id="loc-chat-pro-pill" class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
+        </div>
+        <input id="loc-chat-workspaces" type="text" placeholder="/home/nexus_shared/chat_workspaces" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+    </div>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer">
+      <input id="loc-migrate-existing" type="checkbox" checked class="accent-cyan-500" />
+      Automatically migrate existing workspaces/sandboxes and maintain transparent backwards-compatible symlink bridge
+    </label>
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="saveStorageLocations()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-bold transition cursor-pointer">💾 Save Folder Locations</button>
+      <span id="stor-locations-msg" class="text-[11px] font-mono text-slate-400"></span>
     </div>
   </div>
 
@@ -48,6 +94,11 @@
         <input id="pol-disk-warn" type="number" min="50" max="99" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
       <label class="flex flex-col gap-1 text-slate-400">Auto-clean interval (hours)
         <input id="pol-interval" type="number" min="1" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400">Scratch prune age basis
+        <select id="pol-scratch-prune-mode" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500">
+          <option value="accessed" selected>Last Read / Accessed</option>
+          <option value="modified">Last Modified</option>
+        </select></label>
     </div>
     <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer">
       <input id="pol-auto" type="checkbox" class="accent-emerald-500" />

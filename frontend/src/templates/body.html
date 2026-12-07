@@ -425,7 +425,7 @@
           <span class="text-[10px] bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded font-mono hidden sm:inline-block">
             VIRTUAL OFFICE • AUTONOMOUS AGENT SIMULATION
           </span>
-          <span id="floor-activity-status" class="text-xs text-slate-400 font-mono w-full sm:w-auto">Normal operations • All 6 agents on duty</span>
+          <span id="floor-activity-status" class="text-xs text-slate-400 font-mono w-full sm:w-auto">Checking fleet status...</span>
         </div>
 
         <!-- Safe-Spaced Grouped Toolbar: [1. View & Theme] | [2. Simulation Commands] | [3. Voice & Audio] -->
@@ -506,6 +506,17 @@
         </div>
       </div>
 
+      <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
+      <div id="floor-empty-agents-banner" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+        <div class="flex items-center gap-2.5 text-xs font-mono text-amber-200">
+          <span class="text-base">⚠️</span>
+          <span><strong>No active agents set.</strong> Deploy a Native Agent or CLI specialist to populate AgentFloor.</span>
+        </div>
+        <button type="button" onclick="switchMainTab('roster')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold transition cursor-pointer shadow-sm shrink-0">
+          🤖 Go to Agent Roster →
+        </button>
+      </div>
+
       <!-- AgentFloor Pixel Office Canvas -->
       <div class="relative bg-[#161b22] rounded-2xl overflow-hidden border border-slate-700 shadow-2xl flex justify-center items-center max-w-full overflow-x-auto select-none">
         <canvas id="officeCanvas" width="1040" height="540" class="w-full max-w-full h-auto cursor-pointer block"></canvas>
@@ -559,6 +570,17 @@
     <!-- ============================================================== -->
 
 <div id="tab-console" class="hidden flex flex-col gap-2.5 flex-1 min-h-0 h-full overflow-hidden transition-all duration-200">
+
+      <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
+      <div id="console-empty-agents-banner" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 shrink-0 shadow-md">
+        <div class="flex items-center gap-2 text-xs font-mono text-amber-200">
+          <span>⚠️</span>
+          <span><strong>No active agents set.</strong> Set up an agent first to chat or run War Room turns.</span>
+        </div>
+        <button type="button" onclick="switchMainTab('roster')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-mono font-bold transition cursor-pointer shadow-sm shrink-0">
+          🤖 Go to Agent Roster →
+        </button>
+      </div>
       
       <!-- Console Sub-Navigation: Dynamic Multi-Tab Chat Room Bar (BL-CHAT-28) -->
       <div class="flex items-center justify-between bg-[#161b22] border border-slate-800 rounded-xl px-3 py-1.5 shrink-0 shadow-lg gap-2 overflow-hidden">
@@ -619,10 +641,10 @@
               <!-- BL-UI-51: Unified Agent Capsule with Dropdown Switcher (Zero Redundancy) -->
               <div class="relative shrink-0" id="direct-agent-dropdown-wrapper">
                 <button type="button" onclick="toggleDirectAgentDropdown(event)" id="direct-agent-dropdown-btn" class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 hover:border-emerald-500 text-slate-100 font-mono text-xs transition cursor-pointer shadow-sm group">
-                  <div id="chat-agent-avatar" class="w-6 h-6 rounded-md bg-emerald-500/20 border border-emerald-500 flex items-center justify-center font-bold text-emerald-400 text-xs shrink-0 font-sans">S</div>
+                  <div id="chat-agent-avatar" class="w-6 h-6 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-400 text-xs shrink-0 font-sans">?</div>
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <span id="chat-agent-name" class="font-bold text-xs sm:text-sm text-white truncate max-w-[90px] sm:max-w-[140px]">Solaris</span>
-                    <span id="chat-agent-engine" class="text-[8.5px] sm:text-[9px] font-mono px-1 py-0.5 rounded font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-800 shrink-0">[HERMES]</span>
+                    <span id="chat-agent-name" class="font-bold text-xs sm:text-sm text-white truncate max-w-[90px] sm:max-w-[140px]">No Active Agent</span>
+                    <span id="chat-agent-engine" class="text-[8.5px] sm:text-[9px] font-mono px-1 py-0.5 rounded font-bold uppercase bg-slate-900 text-slate-400 border border-slate-700 shrink-0">[NONE]</span>
                   </div>
                   <span class="text-[9px] text-emerald-400 group-hover:text-emerald-300 transition-transform">▾</span>
                 </button>
@@ -647,8 +669,8 @@
                 </select>
               </div>
 
-              <span id="chat-agent-state" class="text-[8px] sm:text-[9px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 shrink-0">READY</span>
-              <span id="chat-agent-role" class="text-[10px] text-slate-400 font-mono hidden 2xl:inline truncate max-w-[140px]" title="Agent Role">Orchestrator</span>
+              <span id="chat-agent-state" class="text-[8px] sm:text-[9px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700 shrink-0">STANDBY</span>
+              <span id="chat-agent-role" class="text-[10px] text-slate-400 font-mono hidden 2xl:inline truncate max-w-[140px]" title="Agent Role">0 agents</span>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -2374,8 +2396,11 @@
       <div class="flex items-center gap-3">
         <span class="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/80 flex items-center justify-center text-lg text-amber-400">🗄️</span>
         <div>
-          <h2 class="text-xs font-bold text-slate-200 font-pixel">STORAGE &amp; ARCHIVAL</h2>
-          <p class="text-xs text-slate-400 mt-0.5 font-mono">Retention cleanup, War Room sandbox archives and disk watermark alerts.</p>
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-bold text-slate-200 font-pixel">STORAGE &amp; ARCHIVAL</h2>
+            <span id="stor-edition-badge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/80">✨ PRO EDITION</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5 font-mono">Workspace folder locations, multi-engine permissions, retention cleanup, and sandbox archives.</p>
         </div>
       </div>
       <button onclick="loadSystemStorage()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-xs font-mono transition cursor-pointer">🔄 Refresh</button>
@@ -2389,6 +2414,49 @@
         <div id="stor-disk-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
       </div>
       <div id="stor-disk-warn" class="hidden mt-2 text-[11px] font-mono text-amber-300">⚠️ Disk usage is above your warning threshold.</div>
+    </div>
+  </div>
+
+  <!-- Global Workspace Folder Locations & Multi-Engine Permissions -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-4">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-200 font-mono">📂 GLOBAL WORKSPACE FOLDER LOCATIONS &amp; MULTI-ENGINE PERMISSIONS</span>
+        <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/70 text-[9px] font-mono text-emerald-300">4 Engine Users Shared R/W</span>
+      </div>
+      <button onclick="repairGlobalStoragePermissions()" class="px-2.5 py-1 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/80 text-cyan-200 text-[11px] font-mono font-bold transition cursor-pointer">🔧 Repair All Multi-Engine Permissions (0777/0666)</button>
+    </div>
+    <p class="text-[11px] text-slate-400 font-mono leading-relaxed">
+      Configure neutral OS folder locations outside individual Linux user home directories so all 4 engine accounts (<code class="text-cyan-300">myvirtualcoder</code>, <code class="text-cyan-300">freecoder</code>, <code class="text-cyan-300">thecodexer</code>, <code class="text-cyan-300">agents_bs</code>) can read, write, and create HTML dashboards &amp; deliverables without <code class="text-rose-300">Permission denied</code> errors.
+    </p>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[11px] font-mono">
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>Shared Storage Root (<code class="text-slate-500">shared_root</code>)</span>
+        <input id="loc-shared-root" type="text" placeholder="/home/nexus_shared" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>War Room Sandboxes Root (<code class="text-slate-500">warroom_sandboxes_dir</code>)</span>
+        <input id="loc-warroom-sandboxes" type="text" placeholder="/home/nexus_shared/sandboxes" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label class="flex flex-col gap-1 text-slate-300">
+        <span>Shared Read-Only Datasets Directory (<code class="text-slate-500">shared_assets_dir</code>)</span>
+        <input id="loc-shared-assets" type="text" placeholder="/home/nexus_shared/shared_osm_assets" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+      <label id="loc-chat-workspaces-wrap" class="flex flex-col gap-1 text-slate-300">
+        <div class="flex items-center justify-between">
+          <span>Chat Agents Workspaces Root (<code class="text-slate-500">chat_agents_workspaces_dir</code>)</span>
+          <span id="loc-chat-pro-pill" class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
+        </div>
+        <input id="loc-chat-workspaces" type="text" placeholder="/home/nexus_shared/chat_workspaces" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </label>
+    </div>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer">
+      <input id="loc-migrate-existing" type="checkbox" checked class="accent-cyan-500" />
+      Automatically migrate existing workspaces/sandboxes and maintain transparent backwards-compatible symlink bridge
+    </label>
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="saveStorageLocations()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-bold transition cursor-pointer">💾 Save Folder Locations</button>
+      <span id="stor-locations-msg" class="text-[11px] font-mono text-slate-400"></span>
     </div>
   </div>
 
@@ -2416,6 +2484,11 @@
         <input id="pol-disk-warn" type="number" min="50" max="99" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
       <label class="flex flex-col gap-1 text-slate-400">Auto-clean interval (hours)
         <input id="pol-interval" type="number" min="1" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400">Scratch prune age basis
+        <select id="pol-scratch-prune-mode" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500">
+          <option value="accessed" selected>Last Read / Accessed</option>
+          <option value="modified">Last Modified</option>
+        </select></label>
     </div>
     <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer">
       <input id="pol-auto" type="checkbox" class="accent-emerald-500" />
@@ -4403,10 +4476,10 @@
             <span id="create-warroom-selected-count" class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono font-bold">3 selected</span>
           </div>
           <div class="flex flex-wrap gap-1.5 mb-2.5">
-            <button type="button" onclick="selectCreateWarRoomPreset('core')" class="px-2 py-1 rounded bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-700 text-cyan-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Solaris (Hermes) + Claude + Agy">🌐 Core Triad (Default)</button>
-            <button type="button" onclick="selectCreateWarRoomPreset('coding')" class="px-2 py-1 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Claude + Agy + OpenCode + Codex">⚡ Coding Engines (4)</button>
-            <button type="button" onclick="selectCreateWarRoomPreset('biblestory')" class="px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="All agents_bs Hermes specialists">📖 BibleStory Fleet</button>
-            <button type="button" onclick="selectCreateWarRoomPreset('all')" class="px-2 py-1 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700 text-purple-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Every specialist across all fleets">🚀 Universal All</button>
+            <button type="button" onclick="selectCreateWarRoomPreset('core')" class="px-2 py-1 rounded bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-700 text-cyan-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Select first 3 active agents">⚡ Top 3 Active</button>
+            <button type="button" onclick="selectCreateWarRoomPreset('native')" class="px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Select all Native Endpoint Agents">🤖 Native Agents</button>
+            <button type="button" onclick="selectCreateWarRoomPreset('all')" class="px-2 py-1 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700 text-purple-200 text-[10px] font-mono font-semibold transition cursor-pointer" title="Select all active specialists">🚀 Select All</button>
+            <button type="button" onclick="selectCreateWarRoomPreset('none')" class="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-mono font-semibold transition cursor-pointer" title="Clear selection">🧹 Clear</button>
           </div>
 
           <div class="mb-2">
@@ -4502,8 +4575,11 @@
   </div>
 </div>
 
+<!-- FULLSCREEN BACKDROP FOR WAR ROOM SANDBOX EXPLORER POP-OUT -->
+  <div id="warroom-files-fullscreen-backdrop" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[69]" onclick="toggleWarRoomFilesFullscreen(false)"></div>
+
 <!-- MODAL: SHARED WAR ROOM SANDBOX & STORAGE (BL-WAR-13) -->
-  <div id="modal-warroom-sandbox" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 overflow-hidden" onclick="if(event.target===this) closeWarRoomSandboxModal()">
+  <div id="modal-warroom-sandbox" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[90] flex items-center justify-center p-3 overflow-hidden" onclick="if(event.target===this) closeWarRoomSandboxModal()">
     <div class="bg-[#161b22] border border-cyan-700/80 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0 bg-[#0d1117]">
         <div class="flex items-center gap-2">
@@ -4515,9 +4591,15 @@
 
       <div class="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar font-mono text-xs">
         <div>
-          <span class="text-slate-400 text-[10px] uppercase tracking-wider block mb-1">Sandbox Filesystem Path</span>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-slate-400 text-[10px] uppercase tracking-wider">Sandbox Filesystem Path</span>
+            <button type="button" onclick="repairActiveWarRoomSandboxPermissions()" class="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/70 text-cyan-200 text-[10px] font-bold transition cursor-pointer">🔧 Repair Multi-Engine Permissions</button>
+          </div>
           <div id="sandbox-path-text" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sky-300 break-all select-all text-[11px]">/home/nexus_shared/sandboxes/...</div>
-          <span class="text-[10px] text-slate-500 mt-1 block font-sans">All fleet engines and agents share read/write access via <code class="text-slate-300">$WARROOM_SANDBOX</code>.</span>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 font-sans">
+            <span>All 4 Linux engine users share access via <code class="text-slate-300">$WARROOM_SANDBOX</code>.</span>
+            <span id="sandbox-shared-assets-label" class="text-slate-400 font-mono truncate max-w-[200px]" title="Shared Read-Only Datasets">Datasets: /home/nexus_shared/shared_osm_assets</span>
+          </div>
         </div>
 
         <div>
@@ -4530,7 +4612,58 @@
           </div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 font-sans">
             <span id="sandbox-usage-percent">0% used</span>
-            <span>2 GB room limit</span>
+            <span id="sandbox-quota-limit-label">2 GB room limit</span>
+          </div>
+        </div>
+
+        <!-- War Room Workspace Location, Quota & Multi-Engine Access Settings -->
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-cyan-300">⚙️ Workspace Location, Quota &amp; Multi-Engine Access</span>
+            <span id="sandbox-settings-edition-pill" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
+          </div>
+          <label class="flex flex-col gap-1 text-[10px] text-slate-400">
+            <span>Custom Sandbox Folder Location (leave blank for default <code id="sandbox-default-path-hint" class="text-slate-300">/home/nexus_shared/sandboxes/...</code>)</span>
+            <input id="sandbox-cfg-custom-path" type="text" placeholder="/home/nexus_shared/sandboxes/general" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500" />
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[10px]">
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Disk Quota</span>
+              <select id="sandbox-cfg-quota-mb" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="1024">1 GB (1024 MB)</option>
+                <option value="2048" selected>2 GB (2048 MB)</option>
+                <option value="5120" data-pro-tier="true">5 GB (5120 MB) ✨ PRO</option>
+                <option value="10240" data-pro-tier="true">10 GB (10240 MB) ✨ PRO</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Scratch Auto-Prune TTL</span>
+              <select id="sandbox-cfg-scratch-ttl" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="3">3 Days</option>
+                <option value="7" selected>7 Days</option>
+                <option value="14">14 Days</option>
+                <option value="30">30 Days</option>
+                <option value="0">Never Auto-Prune</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Scratch Prune Basis</span>
+              <select id="sandbox-cfg-scratch-prune-mode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="accessed" selected>Last Read / Accessed</option>
+                <option value="modified">Last Modified</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-slate-400">
+              <span>Multi-Engine Access Mode</span>
+              <select id="sandbox-cfg-access-mode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="multi_engine_rw" selected>All 4 Engines R/W (0777)</option>
+                <option value="lock_deliverables">Lock Deliverables Read-Only</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="sandbox-cfg-status-msg" class="text-[10px] text-slate-400 truncate"></span>
+            <button type="button" onclick="saveActiveWarRoomSandboxSettings()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-bold transition cursor-pointer shrink-0">💾 Save Workspace Settings</button>
           </div>
         </div>
 
@@ -4548,7 +4681,7 @@
               <span>🧹</span> <span>Scratch (Temp)</span>
             </div>
             <div id="sandbox-scratch-text" class="text-slate-200 text-sm font-bold">0 MB (0 files)</div>
-            <p class="text-[10px] text-slate-400 font-sans mt-1">Raw scraping dumps, logs. Auto-pruned after 7 days.</p>
+            <p id="sandbox-scratch-prune-hint" class="text-[10px] text-slate-400 font-sans mt-1">Raw scraping dumps, logs. Auto-pruned when unread/unaccessed for 7 days.</p>
           </div>
         </div>
 

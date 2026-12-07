@@ -66,6 +66,7 @@
       setVal('pol-snap-days', p.snapshot_retention_days);
       setVal('pol-disk-warn', p.disk_warn_percent);
       setVal('pol-interval', p.auto_interval_hours);
+      setVal('pol-scratch-prune-mode', p.scratch_prune_mode || 'accessed');
       const auto = document.getElementById('pol-auto');
       if (auto) auto.checked = !!p.auto_enabled;
 
@@ -101,11 +102,140 @@
           card('Snapshots', o.snapshots || {}, 'pruned by policy') +
           card('Archives', o.archives || {}, 'protected') +
           card('Uploads', o.uploads || {}, 'protected') +
-          card('Voice models', o.voice_models || {}, 'protected');
+          card('Voice models', o.voice_models || {}, 'protected') +
+          (o.chat_workspaces ? card('Chat Workspaces', o.chat_workspaces, 'Pro Multi-SIM') : '');
       }
+
+      if (d.edition_info) {
+        applyEditionGating(d.edition_info);
+      }
+
+      const locs = d.workspace_locations || {};
+      setVal('loc-shared-root', locs.shared_root || '/home/nexus_shared');
+      setVal('loc-warroom-sandboxes', locs.warroom_sandboxes_dir || '/home/nexus_shared/sandboxes');
+      setVal('loc-shared-assets', locs.shared_assets_dir || '/home/nexus_shared/shared_osm_assets');
+      setVal('loc-chat-workspaces', locs.chat_agents_workspaces_dir || '/home/nexus_shared/chat_workspaces');
 
       renderArchives(d.archives || []);
     }
+
+    window.nexusEditionInfo = { edition: 'pro', features: {}, limits: {} };
+
+    function showProEditionCapabilityNotice(featureLabel) {
+      const msg = `✨ ${featureLabel || 'This capability'} is part of NexusDesk Pro Edition.\n\n` +
+        `• Multi-SIM WhatsApp Chat Agents & Dedicated Agent Workspaces\n` +
+        `• Omnichannel & Outbound Gateways (WhatsApp, Telegram, Email, Webhook, Google Drive)\n` +
+        `• Self-Evolving Hub & Autonomous Skill Evolution\n` +
+        `• Unlimited Custom War Rooms & 10 GB Sandbox Quotas`;
+      if (typeof showToast === 'function') {
+        showToast(`✨ Pro Edition Feature: ${featureLabel}`, 'info');
+      } else {
+        alert(msg);
+      }
+    }
+
+    function applyEditionGating(ed) {
+      if (!ed || typeof ed !== 'object') return;
+      window.nexusEditionInfo = ed;
+      const isPro = ed.edition === 'pro';
+
+      const sbPill = document.getElementById('sidebar-edition-pill');
+      if (sbPill) {
+        sbPill.textContent = isPro ? 'PRO' : 'OSS';
+        sbPill.className = isPro
+          ? 'px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/80 shrink-0'
+          : 'px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
+      }
+
+      const storBadge = document.getElementById('stor-edition-badge');
+      if (storBadge) {
+        storBadge.textContent = isPro ? '✨ PRO EDITION' : 'OSS COMMUNITY';
+        storBadge.className = isPro
+          ? 'px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/80'
+          : 'px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700';
+      }
+
+      const chatWsInput = document.getElementById('loc-chat-workspaces');
+      const chatWsWrap = document.getElementById('loc-chat-workspaces-wrap');
+      if (chatWsInput) {
+        chatWsInput.disabled = !isPro;
+        if (!isPro) {
+          chatWsInput.classList.add('opacity-60', 'cursor-not-allowed');
+          chatWsInput.title = 'Available in NexusDesk Pro Edition';
+        } else {
+          chatWsInput.classList.remove('opacity-60', 'cursor-not-allowed');
+          chatWsInput.title = '';
+        }
+      }
+      if (chatWsWrap) {
+        chatWsWrap.classList.toggle('opacity-70', !isPro);
+      }
+
+      // Gate Pro-only sidebar navigation buttons cleanly in OSS builds
+      const proNavBtns = document.querySelectorAll('[data-pro-feature]');
+      proNavBtns.forEach(btn => {
+        if (!isPro) {
+          btn.classList.add('opacity-75');
+          const badge = btn.querySelector('#sub-count-chat-agents, #badge-self-evolving-pill, #badge-system-gateways-pill');
+          if (badge) {
+            badge.textContent = '✨ PRO';
+            badge.className = 'sidebar-label text-[8px] px-1 py-0.2 rounded bg-amber-950/90 text-amber-300 border border-amber-700/80 font-mono font-bold shrink-0';
+          }
+          btn.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            showProEditionCapabilityNotice(btn.getAttribute('title') || 'Pro Suite');
+          };
+        }
+      });
+    }
+
+    async function saveStorageLocations() {
+      const val = id => (document.getElementById(id)?.value || '').trim();
+      const migrateEl = document.getElementById('loc-migrate-existing');
+      setMsg('stor-locations-msg', 'Saving & migrating folder locations…');
+      try {
+        const res = await sysJson('/api/system/storage/locations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shared_root: val('loc-shared-root'),
+            warroom_sandboxes_dir: val('loc-warroom-sandboxes'),
+            shared_assets_dir: val('loc-shared-assets'),
+            chat_agents_workspaces_dir: val('loc-chat-workspaces'),
+            migrate_existing: migrateEl ? migrateEl.checked : true
+          })
+        });
+        const migCount = (res.migrated || []).length;
+        setMsg('stor-locations-msg', `Locations saved ✓${migCount ? ` (${migCount} folder${migCount > 1 ? 's' : ''} migrated)` : ''}`, true);
+        loadSystemStorage();
+      } catch (e) {
+        setMsg('stor-locations-msg', e.message, false);
+      }
+    }
+
+    async function repairGlobalStoragePermissions() {
+      setMsg('stor-locations-msg', 'Repairing multi-engine permissions (0777 dirs / 0666 files)…');
+      try {
+        const res = await sysJson('/api/system/storage/repair-permissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const reps = res.reports || [];
+        const totalDirs = reps.reduce((acc, r) => acc + (r.dirs_fixed || 0), 0);
+        const totalFiles = reps.reduce((acc, r) => acc + (r.files_fixed || 0), 0);
+        setMsg('stor-locations-msg', `Multi-engine permissions repaired ✓ (${totalDirs} dirs, ${totalFiles} files writable by all 4 engines)`, true);
+      } catch (e) {
+        setMsg('stor-locations-msg', e.message, false);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      fetch('/api/version')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && d.edition_info) applyEditionGating(d.edition_info); })
+        .catch(() => {});
+    });
 
     function renderArchives(list) {
       const el = document.getElementById('stor-archives');
@@ -132,6 +262,7 @@
             snapshot_retention_days: num('pol-snap-days'),
             disk_warn_percent: num('pol-disk-warn'),
             auto_interval_hours: num('pol-interval'),
+            scratch_prune_mode: document.getElementById('pol-scratch-prune-mode')?.value || 'accessed',
             auto_enabled: document.getElementById('pol-auto').checked
           })
         });

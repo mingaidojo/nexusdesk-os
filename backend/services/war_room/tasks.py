@@ -10,18 +10,36 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
-from core.config import DATA_DIR, get_instance_user_context
-from core.config import broadcast_event
+from core.config import (
+    DATA_DIR,
+    get_instance_user_context,
+    broadcast_event,
+    get_edition_capabilities,
+    get_workspace_locations,
+    repair_directory_multi_engine_permissions,
+    normalize_scratch_prune_mode,
+    resolve_prune_reference_ts,
+)
 
 BACKGROUND_TASKS_FILE = DATA_DIR / "war_room_bg_tasks.json"
+WAR_ROOM_SANDBOX_SETTINGS_FILE = DATA_DIR / "war_room_sandbox_settings.json"
 SANDBOX_BASE = Path("/home/nexus_shared/sandboxes")
+
+DEFAULT_ROOM_SANDBOX_SETTINGS: Dict[str, Any] = {
+    "custom_path": "",
+    "quota_mb": 2048,
+    "scratch_ttl_days": 7,
+    "scratch_prune_mode": "accessed",
+    "access_mode": "multi_engine_rw",
+}
 ACTIVE_BG_TASK_PROCS: Dict[str, Any] = {}  # task_id -> asyncio.subprocess.Process
 ADOPTED_BG_WATCHERS: Dict[str, asyncio.Task] = {}  # task_id -> asyncio.Task
 
@@ -303,10 +321,53 @@ if __name__ == "__main__":
     resolve_queries(sys.argv[1], sys.argv[2:])
 '''
 
+def _load_all_room_sandbox_settings() -> Dict[str, Dict[str, Any]]:
+    try:
+        if WAR_ROOM_SANDBOX_SETTINGS_FILE.exists():
+            data = json.loads(WAR_ROOM_SANDBOX_SETTINGS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+def get_room_sandbox_settings(room_id: str) -> Dict[str, Any]:
+    rid = (room_id or "general").strip()
+    all_cfg = _load_all_room_sandbox_settings()
+    stored = all_cfg.get(rid) if isinstance(all_cfg.get(rid), dict) else {}
+    ed = get_edition_capabilities()
+    max_quota = int(ed.get("limits", {}).get("max_sandbox_quota_mb", 2048))
+    cfg = dict(DEFAULT_ROOM_SANDBOX_SETTINGS)
+    for k in DEFAULT_ROOM_SANDBOX_SETTINGS:
+        if k in stored:
+            cfg[k] = stored[k]
+    try:
+        q = int(cfg.get("quota_mb", 2048))
+        cfg["quota_mb"] = min(max(512, q), max_quota)
+    except Exception:
+        cfg["quota_mb"] = min(2048, max_quota)
+    try:
+        cfg["scratch_ttl_days"] = max(0, min(365, int(cfg.get("scratch_ttl_days", 7))))
+    except Exception:
+        cfg["scratch_ttl_days"] = 7
+    cfg["scratch_prune_mode"] = normalize_scratch_prune_mode(cfg.get("scratch_prune_mode"))
+    if cfg.get("access_mode") not in ("multi_engine_rw", "lock_deliverables"):
+        cfg["access_mode"] = "multi_engine_rw"
+    return cfg
+
+
 def get_room_sandbox_path(room_id: str) -> Path:
     """Ensures and returns the shared multi-agent sandbox directory for a war room."""
     rid = (room_id or "general").strip()
-    s_path = SANDBOX_BASE / rid
+    cfg = get_room_sandbox_settings(rid)
+    custom_p = str(cfg.get("custom_path") or "").strip()
+    if custom_p and custom_p.startswith("/") and ".." not in Path(custom_p).parts:
+        s_path = Path(custom_p)
+    else:
+        locs = get_workspace_locations()
+        base = Path(locs.get("warroom_sandboxes_dir") or str(SANDBOX_BASE))
+        s_path = base / rid
     try:
         s_path.mkdir(parents=True, exist_ok=True)
         try:
@@ -347,78 +408,305 @@ def get_room_sandbox_path(room_id: str) -> Path:
         print(f"[WAR_ROOM_TASKS] Warning ensuring sandbox for {rid}: {e}")
     return s_path
 
-_SANDBOX_SKIP_DIRS = {"node_modules", "__pycache__", ".git", "Cache", "Code Cache", "GPUPersistentCache", "Safe Browsing", "ShaderCache", "GrShaderCache"}
+
+def apply_room_sandbox_permissions(room_id: str) -> Dict[str, Any]:
+    """Apply configured multi-engine permissions (multi_engine_rw vs lock_deliverables) to a War Room sandbox."""
+    rid = (room_id or "general").strip()
+    cfg = get_room_sandbox_settings(rid)
+    s_path = get_room_sandbox_path(rid)
+    mode = cfg.get("access_mode", "multi_engine_rw")
+    rep_scratch = repair_directory_multi_engine_permissions(s_path / "scratch", dir_mode=0o777, file_mode=0o666)
+    if mode == "lock_deliverables":
+        rep_deliv = repair_directory_multi_engine_permissions(s_path / "deliverables", dir_mode=0o755, file_mode=0o444)
+    else:
+        rep_deliv = repair_directory_multi_engine_permissions(s_path / "deliverables", dir_mode=0o777, file_mode=0o666)
+    try:
+        os.chmod(str(s_path), 0o777)
+    except Exception:
+        pass
+    return {
+        "room_id": rid,
+        "sandbox_path": str(s_path),
+        "access_mode": mode,
+        "dirs_fixed": rep_scratch["dirs_fixed"] + rep_deliv["dirs_fixed"] + 1,
+        "files_fixed": rep_scratch["files_fixed"] + rep_deliv["files_fixed"],
+    }
 
 
-def prune_sandbox_scratch(sandbox_dir: Path, ttl_days: int = 7) -> int:
-    """Prunes scratch files older than ttl_days."""
+def save_room_sandbox_settings(
+    room_id: str,
+    updates: Dict[str, Any],
+    migrate_existing: bool = True,
+) -> Dict[str, Any]:
+    """Validate, optionally migrate room files if custom_path changed, and persist per-room sandbox settings."""
+    rid = (room_id or "general").strip()
+    old_path = get_room_sandbox_path(rid)
+    current = get_room_sandbox_settings(rid)
+    ed = get_edition_capabilities()
+    max_quota = int(ed.get("limits", {}).get("max_sandbox_quota_mb", 2048))
+
+    new_cfg = dict(current)
+    if "custom_path" in updates:
+        cp = str(updates.get("custom_path") or "").strip()
+        if cp:
+            if not cp.startswith("/") or ".." in Path(cp).parts:
+                raise ValueError("custom_path must be an absolute path without '..'")
+            norm = str(Path(cp).resolve())
+            if norm in ("/", "/etc", "/bin", "/sbin", "/usr", "/var", "/proc", "/sys", "/dev", "/boot"):
+                raise ValueError(f"custom_path cannot point to protected system directory {norm}")
+        new_cfg["custom_path"] = cp
+
+    if "quota_mb" in updates:
+        try:
+            q = int(updates["quota_mb"])
+        except (TypeError, ValueError):
+            raise ValueError("quota_mb must be an integer")
+        if q > max_quota:
+            raise ValueError(f"Quota {q} MB exceeds your {ed['edition'].upper()} Edition limit ({max_quota} MB)")
+        new_cfg["quota_mb"] = max(512, q)
+
+    if "scratch_ttl_days" in updates:
+        try:
+            ttl = int(updates["scratch_ttl_days"])
+        except (TypeError, ValueError):
+            raise ValueError("scratch_ttl_days must be an integer")
+        new_cfg["scratch_ttl_days"] = max(0, min(365, ttl))
+
+    if "scratch_prune_mode" in updates:
+        new_cfg["scratch_prune_mode"] = normalize_scratch_prune_mode(updates.get("scratch_prune_mode"), strict=True)
+
+    if "access_mode" in updates:
+        am = str(updates["access_mode"] or "multi_engine_rw").strip()
+        if am not in ("multi_engine_rw", "lock_deliverables"):
+            raise ValueError("access_mode must be 'multi_engine_rw' or 'lock_deliverables'")
+        new_cfg["access_mode"] = am
+
+    all_cfg = _load_all_room_sandbox_settings()
+    all_cfg[rid] = new_cfg
+    WAR_ROOM_SANDBOX_SETTINGS_FILE.write_text(json.dumps(all_cfg, indent=2), encoding="utf-8")
+
+    new_path = get_room_sandbox_path(rid)
+    migrated = False
+    if migrate_existing and old_path.exists() and old_path.resolve() != new_path.resolve():
+        for sub in ("deliverables", "scratch"):
+            src_sub = old_path / sub
+            dst_sub = new_path / sub
+            if src_sub.exists():
+                shutil.copytree(str(src_sub), str(dst_sub), dirs_exist_ok=True)
+        migrated = True
+
+    perm_report = apply_room_sandbox_permissions(rid)
+    return {
+        "room_id": rid,
+        "sandbox_path": str(new_path),
+        "settings": new_cfg,
+        "migrated": migrated,
+        "permissions": perm_report,
+    }
+
+
+_SANDBOX_SKIP_DIRS = frozenset({
+    "node_modules", "__pycache__", ".git", "venv", "site-packages", "dist-packages",
+    "Cache", "Code Cache", "GPUPersistentCache", "Safe Browsing", "ShaderCache", "GrShaderCache",
+})
+
+_SANDBOX_STATS_TTL_SECONDS = 20.0
+_SANDBOX_PRUNE_COOLDOWN_SECONDS = 1800.0
+_SANDBOX_STATS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_SANDBOX_STATS_LOCKS: Dict[str, threading.Lock] = {}
+_SANDBOX_CACHE_GEN: Dict[str, int] = {}
+_SANDBOX_CACHE_META_LOCK = threading.Lock()
+_LAST_SCRATCH_PRUNE_AT: Dict[str, float] = {}
+
+
+def should_skip_sandbox_dir(name: str) -> bool:
+    """Fast ignore predicate for virtualenvs, dependency caches, and browser profile dirs."""
+    if not name:
+        return True
+    if name.startswith(".") or name.startswith("profile_"):
+        return True
+    if name in _SANDBOX_SKIP_DIRS:
+        return True
+    low = name.lower()
+    if low.endswith(("_venv", "-venv", "_pydeps", "-pydeps", ".egg-info")):
+        return True
+    return False
+
+
+def get_sandbox_cache_gen(room_id: str) -> int:
+    rid = (room_id or "general").strip()
+    return _SANDBOX_CACHE_GEN.get(rid, 0)
+
+
+def invalidate_sandbox_cache(room_id: Optional[str] = None) -> None:
+    """Invalidates cached sandbox stats & file listings for a room (or all rooms if None)."""
+    with _SANDBOX_CACHE_META_LOCK:
+        if room_id is None:
+            _SANDBOX_STATS_CACHE.clear()
+            for k in list(_SANDBOX_CACHE_GEN.keys()):
+                _SANDBOX_CACHE_GEN[k] = _SANDBOX_CACHE_GEN.get(k, 0) + 1
+        else:
+            rid = (room_id or "general").strip()
+            _SANDBOX_STATS_CACHE.pop(rid, None)
+            _SANDBOX_CACHE_GEN[rid] = _SANDBOX_CACHE_GEN.get(rid, 0) + 1
+
+
+def _get_room_stats_lock(rid: str) -> threading.Lock:
+    with _SANDBOX_CACHE_META_LOCK:
+        lk = _SANDBOX_STATS_LOCKS.get(rid)
+        if lk is None:
+            lk = threading.Lock()
+            _SANDBOX_STATS_LOCKS[rid] = lk
+        return lk
+
+
+def _scan_dir_bytes_and_count(root_dir: Path) -> Tuple[int, int]:
+    """Iterative os.scandir traversal pruning ignored dirs in-place without descending."""
+    if not root_dir.exists():
+        return 0, 0
+    total_bytes = 0
+    total_count = 0
+    stack = [str(root_dir)]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    name = entry.name
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            if not should_skip_sandbox_dir(name):
+                                stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            if name.startswith("."):
+                                continue
+                            total_bytes += entry.stat(follow_symlinks=False).st_size
+                            total_count += 1
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return total_bytes, total_count
+
+
+def _maybe_trigger_bg_scratch_prune(rid: str, s_path: Path, ttl_days: int, prune_mode: str = "accessed") -> None:
+    """Runs TTL scratch pruning at most once per 30 minutes per room in a background thread."""
+    if ttl_days <= 0:
+        return
+    resolved_mode = normalize_scratch_prune_mode(prune_mode)
+    now = time.time()
+    with _SANDBOX_CACHE_META_LOCK:
+        last_t = _LAST_SCRATCH_PRUNE_AT.get(rid, 0.0)
+        if (now - last_t) < _SANDBOX_PRUNE_COOLDOWN_SECONDS:
+            return
+        _LAST_SCRATCH_PRUNE_AT[rid] = now
+
+    def _worker():
+        try:
+            pruned = prune_sandbox_scratch(s_path, ttl_days=ttl_days, prune_mode=resolved_mode)
+            if pruned > 0:
+                invalidate_sandbox_cache(rid)
+        except Exception:
+            pass
+
+    threading.Thread(target=_worker, name=f"sandbox-prune-{rid}", daemon=True).start()
+
+
+def prune_sandbox_scratch(sandbox_dir: Path, ttl_days: int = 7, prune_mode: str = "accessed") -> int:
+    """Prunes scratch files older than ttl_days (0 = disabled) using accessed or modified timestamp."""
+    if ttl_days <= 0:
+        return 0
     scratch = sandbox_dir / "scratch"
     if not scratch.exists():
         return 0
+    resolved_mode = normalize_scratch_prune_mode(prune_mode)
     now = time.time()
     cutoff = now - (ttl_days * 86400)
     pruned = 0
     for root, dirs, files in os.walk(scratch):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and not d.startswith("profile_") and d not in _SANDBOX_SKIP_DIRS]
+        dirs[:] = [d for d in dirs if not should_skip_sandbox_dir(d)]
         for f in files:
-            if f in ("search_web.py", "fuzzy_match_helper.py"):
+            if f in ("search_web.py", "fuzzy_match_helper.py", ".persist"):
                 continue
             fp = Path(root) / f
             try:
-                if fp.stat().st_mtime < cutoff:
+                st = fp.stat()
+                if resolve_prune_reference_ts(st, resolved_mode) < cutoff:
                     fp.unlink()
                     pruned += 1
             except Exception:
                 pass
     return pruned
 
-def get_sandbox_stats(room_id: str) -> Dict[str, Any]:
-    """Calculates disk space usage and quotas for a room's sandbox."""
-    s_path = get_room_sandbox_path(room_id)
-    prune_sandbox_scratch(s_path, ttl_days=7)
-    
-    scratch_bytes = 0
-    scratch_count = 0
-    deliverables_bytes = 0
-    deliverables_count = 0
-    total_bytes = 0
 
-    for root, dirs, files in os.walk(s_path):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and not d.startswith("profile_") and d not in _SANDBOX_SKIP_DIRS]
-        for f in files:
-            fp = Path(root) / f
-            try:
-                sz = fp.stat().st_size
-                total_bytes += sz
-                if "scratch" in fp.parts:
-                    scratch_bytes += sz
-                    scratch_count += 1
-                elif "deliverables" in fp.parts:
-                    deliverables_bytes += sz
-                    deliverables_count += 1
-            except Exception:
-                pass
+def get_sandbox_stats(room_id: str, force_refresh: bool = False) -> Dict[str, Any]:
+    """Calculates disk space usage and quotas for a room's sandbox with single-flight TTL caching."""
+    rid = (room_id or "general").strip()
+    now = time.time()
+    if not force_refresh:
+        cached = _SANDBOX_STATS_CACHE.get(rid)
+        if cached and (now - cached[0]) < _SANDBOX_STATS_TTL_SECONDS:
+            return dict(cached[1])
 
-    total_mb = round(total_bytes / (1024 * 1024), 2)
-    quota_mb = 1024  # 1 GB per room limit
-    usage_pct = round((total_mb / quota_mb) * 100, 1)
+    room_lock = _get_room_stats_lock(rid)
+    with room_lock:
+        now = time.time()
+        if not force_refresh:
+            cached = _SANDBOX_STATS_CACHE.get(rid)
+            if cached and (now - cached[0]) < _SANDBOX_STATS_TTL_SECONDS:
+                return dict(cached[1])
 
-    return {
-        "room_id": room_id,
-        "sandbox_path": str(s_path),
-        "total_bytes": total_bytes,
-        "total_mb": total_mb,
-        "quota_mb": quota_mb,
-        "usage_percent": usage_pct,
-        "scratch_bytes": scratch_bytes,
-        "scratch_mb": round(scratch_bytes / (1024 * 1024), 2),
-        "scratch_count": scratch_count,
-        "deliverables_bytes": deliverables_bytes,
-        "deliverables_mb": round(deliverables_bytes / (1024 * 1024), 2),
-        "deliverables_count": deliverables_count,
-        "quota_exceeded": total_mb >= quota_mb,
-        "approaching_quota": usage_pct >= 85.0
-    }
+        cfg = get_room_sandbox_settings(rid)
+        s_path = get_room_sandbox_path(rid)
+        _maybe_trigger_bg_scratch_prune(
+            rid,
+            s_path,
+            ttl_days=int(cfg.get("scratch_ttl_days", 7)),
+            prune_mode=cfg.get("scratch_prune_mode", "accessed"),
+        )
+
+        deliverables_bytes, deliverables_count = _scan_dir_bytes_and_count(s_path / "deliverables")
+        scratch_bytes, scratch_count = _scan_dir_bytes_and_count(s_path / "scratch")
+        # Include any direct top-level files (e.g. transcript.jsonl / CONTEXT_SUMMARY.md)
+        top_bytes = 0
+        try:
+            with os.scandir(str(s_path)) as it:
+                for entry in it:
+                    if not entry.name.startswith(".") and entry.is_file(follow_symlinks=False):
+                        top_bytes += entry.stat(follow_symlinks=False).st_size
+        except OSError:
+            pass
+
+        total_bytes = deliverables_bytes + scratch_bytes + top_bytes
+        total_mb = round(total_bytes / (1024 * 1024), 2)
+        quota_mb = int(cfg.get("quota_mb", 2048))
+        usage_pct = round((total_mb / quota_mb) * 100, 1) if quota_mb > 0 else 0.0
+        locs = get_workspace_locations()
+
+        result = {
+            "room_id": rid,
+            "sandbox_path": str(s_path),
+            "default_sandbox_path": str(Path(locs.get("warroom_sandboxes_dir", str(SANDBOX_BASE))) / rid),
+            "shared_assets_dir": locs.get("shared_assets_dir", "/home/nexus_shared/shared_osm_assets"),
+            "edition_info": get_edition_capabilities(),
+            "settings": cfg,
+            "total_bytes": total_bytes,
+            "total_mb": total_mb,
+            "quota_mb": quota_mb,
+            "usage_percent": usage_pct,
+            "scratch_bytes": scratch_bytes,
+            "scratch_mb": round(scratch_bytes / (1024 * 1024), 2),
+            "scratch_count": scratch_count,
+            "deliverables_bytes": deliverables_bytes,
+            "deliverables_mb": round(deliverables_bytes / (1024 * 1024), 2),
+            "deliverables_count": deliverables_count,
+            "quota_exceeded": total_mb >= quota_mb,
+            "approaching_quota": usage_pct >= 85.0,
+        }
+        _SANDBOX_STATS_CACHE[rid] = (time.time(), result)
+        return dict(result)
 
 def load_bg_tasks_state() -> Dict[str, List[Dict[str, Any]]]:
     """Loads background tasks ledger."""
@@ -1273,10 +1561,78 @@ def _build_post_task_inquiry(
     }
 
 
-def _resolve_agent_for_os_user(os_user: str, room_id: str, default_agent: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Maps a Linux process owner username to the corresponding War Room agent metadata."""
-    if default_agent and default_agent.get("name"):
-        return default_agent
+_ENGINE_TO_OS_USER: Dict[str, str] = {
+    "agy": "myvirtualcoder",
+    "codex": "thecodexer",
+    "claude": "freecoder",
+    "opencode": "freecoder",
+    "hermes": "agents_bs",
+}
+
+_OS_USER_FALLBACK_AGENTS: Dict[str, Dict[str, str]] = {
+    "freecoder": {"name": "OpenCode", "engine": "opencode", "color": "#a855f7", "role": "Open-Source Multi-Model Code Specialist"},
+    "thecodexer": {"name": "Codex", "engine": "codex", "color": "#06b6d4", "role": "Analytical Code & Verification Specialist"},
+    "myvirtualcoder": {"name": "Agy", "engine": "agy", "color": "#0284c7", "role": "Research & Antigravity Autonomy Specialist"},
+    "agents_bs": {"name": "Solaris", "engine": "hermes", "color": "#10b981", "role": "Orchestrator"},
+}
+
+_ENGINE_FALLBACK_AGENTS: Dict[str, Dict[str, str]] = {
+    "claude": {"name": "Claude", "engine": "claude", "color": "#f97316", "role": "Senior Systems & Architecture Specialist"},
+    "opencode": _OS_USER_FALLBACK_AGENTS["freecoder"],
+    "codex": _OS_USER_FALLBACK_AGENTS["thecodexer"],
+    "agy": _OS_USER_FALLBACK_AGENTS["myvirtualcoder"],
+    "hermes": _OS_USER_FALLBACK_AGENTS["agents_bs"],
+    "solaris": _OS_USER_FALLBACK_AGENTS["agents_bs"],
+}
+
+
+def _agent_matches_os_user(agent_meta: Optional[Dict[str, Any]], user_low: str) -> bool:
+    """Returns True if an agent's engine runs under `user_low` (or no user constraint exists)."""
+    if not agent_meta or not user_low:
+        return bool(agent_meta)
+    eng = str(agent_meta.get("engine") or "").lower().strip()
+    expected_user = _ENGINE_TO_OS_USER.get(eng)
+    return expected_user == user_low if expected_user else True
+
+
+def _match_agent_from_command(
+    command_or_script: str,
+    participants: List[Dict[str, Any]],
+    user_low: str,
+) -> Optional[Dict[str, Any]]:
+    """Infers owner agent from explicit filename/command prefixes such as `agy_t1.py` or `claude_worker.py`."""
+    if not command_or_script:
+        return None
+    basenames = [
+        Path(tok.strip("\"'")).name.lower()
+        for tok in command_or_script.split()
+        if "/" in tok or "." in tok
+    ]
+    script_names = [s.lower() for s in re.findall(r"([a-zA-Z0-9_\-]+\.(?:py|js|ts|sh|mjs|cjs))", command_or_script)]
+    candidates = script_names + basenames
+
+    for cand in candidates:
+        for p in participants:
+            if not _agent_matches_os_user(p, user_low):
+                continue
+            pname = str(p.get("name") or "").lower().strip()
+            peng = str(p.get("engine") or "").lower().strip()
+            for token in (pname, peng):
+                if token and (cand.startswith(f"{token}_") or cand.startswith(f"{token}-") or cand == token):
+                    return p
+        for prefix, fallback in _ENGINE_FALLBACK_AGENTS.items():
+            if (cand.startswith(f"{prefix}_") or cand.startswith(f"{prefix}-")) and _agent_matches_os_user(fallback, user_low):
+                return dict(fallback)
+    return None
+
+
+def _resolve_agent_for_os_user(
+    os_user: str,
+    room_id: str,
+    default_agent: Optional[Dict[str, Any]] = None,
+    command_or_script: str = "",
+) -> Dict[str, Any]:
+    """Maps a Linux process owner + command/script hint to the owning War Room agent metadata."""
     try:
         from services.war_room.participants import get_room_participants
         participants = get_room_participants(room_id)
@@ -1284,39 +1640,53 @@ def _resolve_agent_for_os_user(os_user: str, room_id: str, default_agent: Option
         participants = []
 
     user_low = (os_user or "").lower().strip()
-    engine_pref = None
-    if user_low == "freecoder":
-        engine_pref = "opencode"
-    elif user_low == "thecodexer":
-        engine_pref = "codex"
-    elif user_low == "agents_bs":
-        engine_pref = "hermes"
 
-    if engine_pref:
-        matched = next((p for p in participants if p.get("engine") == engine_pref), None)
+    # 1. Explicit script/command agent prefix (e.g. `agy_t1_bps_stage_a.py`, `claude_...`) wins over caller default
+    prefixed = _match_agent_from_command(command_or_script, participants, user_low)
+    if prefixed:
+        return prefixed
+
+    # 2. Caller hint only applies when its engine actually executes under `os_user`
+    if default_agent and default_agent.get("name") and _agent_matches_os_user(default_agent, user_low):
+        return default_agent
+
+    # 3. Unambiguous OS user -> engine mapping (`freecoder` is shared by claude + opencode)
+    unambiguous_engine = {
+        "thecodexer": "codex",
+        "agents_bs": "hermes",
+        "myvirtualcoder": "agy",
+    }.get(user_low)
+    if unambiguous_engine:
+        matched = next((p for p in participants if p.get("engine") == unambiguous_engine), None)
         if matched:
             return matched
 
-    # For myvirtualcoder (shared by Agy & Claude) or fallback, check recent room messages
+    # 4. Recent room speakers compatible with `os_user` (primarily disambiguates `freecoder`: claude vs opencode)
     try:
         from services.war_room.execution import read_war_room_history
-        hist = read_war_room_history(room_id=room_id, limit=6)
+        hist = read_war_room_history(room_id=room_id, limit=10)
         for m in reversed(hist):
             if m.get("sender_type") == "agent":
                 sender = m.get("sender", "")
-                matched = next((p for p in participants if p.get("name", "").lower() == sender.lower()), None)
+                matched = next(
+                    (
+                        p for p in participants
+                        if p.get("name", "").lower() == sender.lower() and _agent_matches_os_user(p, user_low)
+                    ),
+                    None,
+                )
                 if matched:
                     return matched
     except Exception:
         pass
 
+    # 5. For shared `freecoder`, pick a matching participant before generic static fallback
     if user_low == "freecoder":
-        return {"name": "OpenCode", "engine": "opencode", "color": "#a855f7", "role": "Open-Source Multi-Model Code Specialist"}
-    if user_low == "thecodexer":
-        return {"name": "Codex", "engine": "codex", "color": "#06b6d4", "role": "Analytical Code & Verification Specialist"}
-    if user_low == "myvirtualcoder":
-        return {"name": "Agy", "engine": "agy", "color": "#0284c7", "role": "Research & Antigravity Autonomy Specialist"}
-    return {"name": "Solaris", "engine": "hermes", "color": "#10b981", "role": "Orchestrator"}
+        matched = next((p for p in participants if _agent_matches_os_user(p, user_low)), None)
+        if matched:
+            return matched
+
+    return dict(_OS_USER_FALLBACK_AGENTS.get(user_low, _OS_USER_FALLBACK_AGENTS["agents_bs"]))
 
 
 async def _monitor_adopted_bg_process(rid: str, task_rec: Dict[str, Any]) -> None:
@@ -1631,15 +2001,47 @@ def discover_and_adopt_sandbox_bg_processes_sync(
         st[rid] = tasks[-50:]
         save_bg_tasks_state(st)
 
-    # Collect active interactive CLI turn PIDs so we never confuse a live CLI turn with a detached bg task
-    active_cli_pids = set()
+    # Collect active interactive CLI turn PIDs + build /proc ppid map so we never adopt a live Swarm peer's child process
+    active_cli_pids: set = set()
     try:
         from services.cli_executor import ACTIVE_AGENT_PROCS
         for p_obj in ACTIVE_AGENT_PROCS.values():
-            if p_obj and getattr(p_obj, "pid", None):
+            if p_obj and getattr(p_obj, "pid", None) and getattr(p_obj, "returncode", None) is None:
                 active_cli_pids.add(int(p_obj.pid))
     except Exception:
         pass
+
+    def _read_proc_state_and_ppid(p_dir: Path) -> tuple[str, int]:
+        stat_txt = (p_dir / "stat").read_text(encoding="utf-8", errors="replace")
+        rparen = stat_txt.rfind(")")
+        if rparen == -1:
+            return "", 0
+        after_fields = stat_txt[rparen + 2:].split()
+        state_c = after_fields[0] if after_fields else ""
+        parent_pid = int(after_fields[1]) if len(after_fields) > 1 else 0
+        return state_c, parent_pid
+
+    proc_ppid_map: Dict[int, int] = {}
+    if active_cli_pids:
+        for entry in os.listdir("/proc"):
+            if not entry.isdigit():
+                continue
+            p_num = int(entry)
+            try:
+                _, p_parent = _read_proc_state_and_ppid(Path(f"/proc/{p_num}"))
+                proc_ppid_map[p_num] = p_parent
+            except Exception:
+                continue
+
+    def _has_active_cli_ancestor(start_ppid: int) -> bool:
+        cur = start_ppid
+        for _ in range(32):
+            if cur <= 1:
+                return False
+            if cur in active_cli_pids:
+                return True
+            cur = proc_ppid_map.get(cur, 0)
+        return False
 
     # 2. Scan /proc for untracked sandbox worker processes
     candidates: List[Dict[str, Any]] = []
@@ -1670,13 +2072,9 @@ def discover_and_adopt_sandbox_bg_processes_sync(
             if any(b in raw_cmd for b in ("opencode run", "claude -p", "hermes chat", "codex exec", "agy ")):
                 continue
 
-            # Check parent PID: if parent is an active interactive CLI turn, wait until turn finishes or check if detached (ppid==1 or bash wrapper with ppid==1)
-            stat_txt = (proc_dir / "stat").read_text(encoding="utf-8", errors="replace")
-            rparen = stat_txt.rfind(")")
-            after_fields = stat_txt[rparen + 2:].split()
-            state_char = after_fields[0] if after_fields else ""
-            ppid = int(after_fields[1]) if len(after_fields) > 1 else 0
-            if state_char == "Z" or ppid in active_cli_pids:
+            # Skip zombies or any descendant inside a live CLI turn's process tree (e.g. a Swarm peer's synchronous child)
+            state_char, ppid = _read_proc_state_and_ppid(proc_dir)
+            if state_char == "Z" or ppid in active_cli_pids or _has_active_cli_ancestor(ppid):
                 continue
 
             # Determine process owner and start time
@@ -1715,7 +2113,12 @@ def discover_and_adopt_sandbox_bg_processes_sync(
                 except Exception:
                     pass
 
-            ag = _resolve_agent_for_os_user(os_user, rid, default_agent=default_agent)
+            ag = _resolve_agent_for_os_user(
+                os_user,
+                rid,
+                default_agent=default_agent,
+                command_or_script=raw_cmd,
+            )
             candidates.append({
                 "pid": pid,
                 "command": raw_cmd,

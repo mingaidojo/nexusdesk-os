@@ -1264,3 +1264,32 @@ async def broadcast_event(event_type: str, data: Dict[str, Any]):
             asyncio.get_running_loop().create_task(escalate_event(event_type, data, len(connected_websockets)))
         except Exception:
             pass
+
+
+VALID_SCRATCH_PRUNE_MODES = ("accessed", "modified")
+
+
+def normalize_scratch_prune_mode(mode: Optional[str], strict: bool = False) -> str:
+    """Normalizes scratch auto-prune timestamp basis ('accessed' vs 'modified')."""
+    val = str(mode or "accessed").strip().lower()
+    if val in VALID_SCRATCH_PRUNE_MODES:
+        return val
+    if strict:
+        raise ValueError("scratch_prune_mode must be 'accessed' or 'modified'")
+    return "accessed"
+
+
+def resolve_prune_reference_ts(st: os.stat_result, prune_mode: str = "accessed") -> float:
+    """Returns the timestamp used to evaluate file staleness for scratch pruning."""
+    if normalize_scratch_prune_mode(prune_mode) == "modified":
+        return float(st.st_mtime)
+    return float(max(st.st_atime, st.st_mtime))
+
+
+def touch_file_atime_preserve_mtime(target: Path) -> None:
+    """Updates file access time (atime) without altering modification time (mtime)."""
+    try:
+        st = target.stat()
+        os.utime(target, (time.time(), st.st_mtime))
+    except Exception:
+        pass

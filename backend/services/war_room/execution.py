@@ -8,6 +8,7 @@ Part of BL-ARCH-32 modularization.
 import asyncio
 import json
 import os
+import pwd
 import re
 import threading
 import time
@@ -376,6 +377,101 @@ def score_directive_async_complexity(text: str) -> Tuple[int, List[str]]:
 
     return score, reasons
 
+
+def snapshot_war_room_deliverables(room_id: str) -> Dict[str, Tuple[float, int, int]]:
+    """
+    Captures a lightweight snapshot of `{sandbox}/deliverables` files as
+    `{abs_path: (mtime, size, uid)}` so War Room turns can attach newly created
+    or updated deliverable files reliably.
+    """
+    snap: Dict[str, Tuple[float, int, int]] = {}
+    try:
+        deliv_dir = get_room_sandbox_path(room_id or "general") / "deliverables"
+        if not deliv_dir.exists() or not deliv_dir.is_dir():
+            return snap
+        for p in deliv_dir.rglob("*"):
+            if p.name.startswith(".") or p.is_symlink() or not p.is_file():
+                continue
+            if p.suffix.lower() in {".tmp", ".part", ".lock", ".swp"}:
+                continue
+            try:
+                st = p.stat()
+                snap[str(p)] = (st.st_mtime, st.st_size, st.st_uid)
+            except OSError:
+                continue
+    except Exception:
+        pass
+    return snap
+
+
+def resolve_agent_linux_uid(agent: Optional[Dict[str, Any]]) -> Optional[int]:
+    """Resolves the Linux UID under which a War Room agent runs CLI tools."""
+    if not agent:
+        return None
+    try:
+        ctx = get_instance_user_context(agent.get("fleet", "agents_bs"))
+        uname = (ctx or {}).get("user")
+        if uname:
+            return pwd.getpwnam(uname).pw_uid
+    except Exception:
+        pass
+    return None
+
+
+def _reply_mentions_file_tokens(abs_path: str, haystack: str) -> bool:
+    """Checks if reply/task text references the file's basename or distinctive stem tokens."""
+    if not haystack:
+        return False
+    low_hay = haystack.lower()
+    fname = Path(abs_path).name.lower()
+    if fname in low_hay:
+        return True
+    stem = Path(abs_path).stem.lower()
+    tokens = [tok for tok in re.split(r"[_\-\.\s]+", stem) if len(tok) >= 4]
+    if not tokens:
+        return False
+    matches = sum(1 for tok in tokens if tok in low_hay)
+    return matches >= 2 or (len(tokens) == 1 and matches == 1)
+
+
+def diff_war_room_deliverables(
+    before: Dict[str, Tuple[float, int, int]],
+    after: Dict[str, Tuple[float, int, int]],
+    *,
+    reply_text: str = "",
+    target_hint: str = "",
+    owner_uid: Optional[int] = None,
+    wave_uids: Optional[List[Optional[int]]] = None,
+) -> List[str]:
+    """
+    Returns sorted absolute paths inside `deliverables/` created or modified
+    between `before` and `after`. For concurrent waves (`len(wave_uids) > 1`),
+    disambiguates shared-folder writes by unique Linux UID or reply token match.
+    """
+    changed: List[Tuple[str, int]] = []
+    for path_str, (mtime, size, uid) in (after or {}).items():
+        prev = (before or {}).get(path_str)
+        if prev is None or mtime > (prev[0] + 0.15) or size != prev[1]:
+            changed.append((path_str, uid))
+
+    if not changed:
+        return []
+
+    is_concurrent = bool(wave_uids and len(wave_uids) > 1)
+    if not is_concurrent:
+        return sorted(p for p, _ in changed)
+
+    uid_unique = owner_uid is not None and wave_uids.count(owner_uid) == 1
+    haystack = f"{reply_text or ''}\n{target_hint or ''}"
+    attributed: List[str] = []
+    for path_str, uid in changed:
+        if _reply_mentions_file_tokens(path_str, haystack):
+            attributed.append(path_str)
+        elif uid_unique and uid == owner_uid:
+            attributed.append(path_str)
+    return sorted(attributed)
+
+
 async def execute_agent_war_room_turn(
     agent: Dict[str, Any],
     directive_text: str,
@@ -456,13 +552,13 @@ async def execute_agent_war_room_turn(
     scratch_dir = s_path / "scratch"
     sandbox_rule = (
         f"Shared Multi-Agent Sandbox (BL-WAR-13, BL-EVO-12):\n"
-        f"- Deliverables folder: `{deliverables_dir}` (Save final CSVs, reports, images, slides, mockups, and persistent artifacts here).\n"
-        f"- Scratch folder: `{scratch_dir}` (Use for temporary parsing, downloads, scratch data; auto-pruned after 7 days).\n"
+        f"- Deliverables folder: `{deliverables_dir}` (Save final CSVs, HTML dashboards, reports, images, slides, mockups, and persistent artifacts here).\n"
+        f"- Scratch folder: `{scratch_dir}` (Use for temporary parsing, build scripts, downloads, scratch data; auto-pruned after 7 days).\n"
         f"- Environment variable $WARROOM_SANDBOX points to `{s_path}`.\n"
-        f"- MULTIMODAL MEDIA & DELIVERABLE RENDERING (BL-EVO-12): When you generate, convert, or reference images, screenshots, charts, mockups, or deliverables, format them using standard markdown image or file links with their full sandbox path:\n"
+        f"- MULTIMODAL MEDIA & DELIVERABLE RENDERING (BL-EVO-12): When you create or update files in `{deliverables_dir}`, reference their exact filenames (no `*` wildcards) cleanly in your explanation:\n"
         f"  * Images: `![Description]({deliverables_dir}/filename.png)`\n"
-        f"  * Files: `[Download Description]({deliverables_dir}/filename.pdf)`\n"
-        f"  NexusDesk will automatically render responsive inline image preview cards with lightbox modal zoom and 1-click download cards for @{op_name}."
+        f"  * Documents/HTML: mention `` `deliverables/filename.html` `` or `[Description]({deliverables_dir}/filename.html)` inline where relevant.\n"
+        f"  NexusDesk automatically attaches your newly created/updated `{deliverables_dir}` files into interactive View/Download cards below your message for @{op_name}."
     )
 
     turn_context_rule = ""
@@ -657,6 +753,15 @@ async def execute_agent_war_room_turn(
             f"- SANDBOX COLLISION GUARD: Prefix any temporary scripts you create in `{scratch_dir}` with `{agent_slug}_` (e.g. `{scratch_dir}/{agent_slug}_task.py`) so concurrent peers never overwrite your files.\n\n"
         )
 
+    shared_skills_block = ""
+    try:
+        from services.chat_agents import format_shared_skills_for_prompt
+        sk_text = format_shared_skills_for_prompt({"shared_skills": {"mode": "all"}})
+        if sk_text:
+            shared_skills_block = f"{sk_text}\n\n"
+    except Exception:
+        pass
+
     prompt = (
         f"You are {agent_name} ({agent_role}). You are participating in a live Multi-Agent War Room Conference "
         f"with human operator Min (@user) and fellow fleet agents.\n"
@@ -666,6 +771,7 @@ async def execute_agent_war_room_turn(
         f"{swarm_mode_block}"
         f"{active_schedules_block}"
         f"{linked_workspaces_block}"
+        f"{shared_skills_block}"
         f"{pillar2_async_banner}"
         f"{transcript_text}\n\n"
         f"Directive for {agent_name}:\n{directive_text}\n\n"
@@ -680,11 +786,12 @@ async def execute_agent_war_room_turn(
         f"do NOT fabricate dummy executions or pretend to finish work. Explicitly ask @user for clarification, listing the concrete choices or missing variables.\n"
         f"- To invite all authorized agents in this room to weigh in, mention @everyagents or @everyone.\n"
         f"- Mention @user or @{op_name} ONLY if you are directly asking the human operator a question or yielding the floor exclusively to the human for a decision.\n"
+        f"- HANDOFF MENTION DISCIPLINE: Mentioning `@Agent` ANYWHERE in your reply automatically hands the floor to that agent for another full turn! Do NOT tag peers in passing when reporting completion or explaining that work belongs to someone else; emit `<no_handoff/>` if your work is complete and no follow-up turn is needed.\n"
         f"{gateways_rule}\n"
         f"- DELIVERABLES PRESENTATION RULE (BL-EVO-40):\n"
-        f"  * The NexusDesk UI automatically parses and renders interactive 'Deliverables & File Downloads' cards with 👁️ View and ⬇️ Download buttons below your message.\n"
-        f"  * Therefore, DO NOT output repetitive bullet lists of raw download links (e.g. `### Deliverables \\n - [Download ...](path)`). "
-        f"Only mention files when providing substantive, contextual explanations (e.g. key schema changes, row-level audit findings, or what data is contained within the file).\n"
+        f"  * The NexusDesk UI automatically detects `{deliverables_dir}` outputs and renders interactive 'Deliverables & File Downloads' cards with View and Download buttons below your message.\n"
+        f"  * Therefore, DO NOT output repetitive bullet lists of raw download links (e.g. `### Deliverables \\n - [Download ...](path)`).\n"
+        f"  * However, ALWAYS state the exact filenames created/updated in `{deliverables_dir}` (e.g. `` `deliverables/E2E_UNIFIED_BRANCH_DASHBOARD_V8.html` ``) instead of vague labels ('an open copy') or `*` glob patterns (`*_QA_*.png`), when giving substantive context.\n"
         f"- ANTI-HALLUCINATION EXECUTION RULE (EVIDENCE-BEFORE-CLAIM): Do NOT make unbacked promises ('I will check later') or claim something is 'Done/Fixed/Sent/Updated/Scheduled' unless you directly ran the tool/command and verified the file or emitted `<set_schedule>` / `<async_task>` / `<outbound_message>` in this turn. Explicitly separate what was **Verified** from what is **Not Run / Blocked** in plain, direct language.\n"
         f"- AUTOMATIC CONVERSATIONAL REMINDERS & FOLLOW-UPS (BL-EVO-39):\n"
         f"  * If you need the room or operator to follow up after a delay (e.g. in 15 minutes, 1 hour, or at a specific time) or after an agent finishes, you can emit a `<set_reminder>` tag:\n"
@@ -786,9 +893,11 @@ async def execute_agent_war_room_turn(
         newly_written_scripts.sort(key=lambda x: x[0], reverse=True)
 
         # Pillar 3: Auto-Synthesize <async_task> if the agent wrote a script to scratch/ before soft/hard timeout!
+        _venv_py = "/usr/local/lib/hermes-agent/venv/bin/python"
+        _py_runner = f"{_venv_py} -u" if os.path.exists(_venv_py) else "python3 -u"
         if newly_written_scripts and ("soft-intercepted" in err.lower() or "timed out" in err.lower()):
             latest_script = newly_written_scripts[0][1]
-            runner_bin = "python3 -u" if latest_script.suffix == ".py" else "bash"
+            runner_bin = _py_runner if latest_script.suffix == ".py" else "bash"
             auto_cmd = f"{runner_bin} {latest_script}"
             auto_desc = f"Auto-recovered background job ({latest_script.name}) from {agent_name}"
             partial_extract = ""
@@ -831,7 +940,7 @@ async def execute_agent_war_room_turn(
                 f"You retain ownership of this task:\n{directive_text}\n\n"
                 f"MANDATORY INSTRUCTION: Do NOT run the workload synchronously! You have 60 seconds to:\n"
                 f"1. Write your worker script to `{scratch_dir}/<job_name>.py`.\n"
-                f"2. Emit `<executive_summary>...</executive_summary>` and `<async_task>{{\"description\": \"...\", \"command\": \"python3 -u {scratch_dir}/<job_name>.py\", \"timeout\": 1800}}</async_task>`.\n"
+                f"2. Emit `<executive_summary>...</executive_summary>` and `<async_task>{{\"description\": \"...\", \"command\": \"{_py_runner} {scratch_dir}/<job_name>.py\", \"timeout\": 1800}}</async_task>`.\n"
                 f"3. Yield immediately!"
             )
             retry_reply, retry_err = await run_agent_cli(
@@ -855,7 +964,7 @@ async def execute_agent_war_room_turn(
                     if fp.is_file() and fp.suffix in (".py", ".sh") and not fp.name.startswith("error_") and not fp.name.startswith("task_"):
                         try:
                             if fp.stat().st_mtime >= turn_start_ts:
-                                runner_bin = "python3 -u" if fp.suffix == ".py" else "bash"
+                                runner_bin = _py_runner if fp.suffix == ".py" else "bash"
                                 auto_cmd = f"{runner_bin} {fp}"
                                 auto_desc = f"Auto-recovered background job ({fp.name}) from {agent_name}"
                                 return (

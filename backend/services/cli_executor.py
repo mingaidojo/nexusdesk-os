@@ -287,10 +287,11 @@ async def _run_tracked_proc(
         ever_had_real_activity = False
         last_io_rchar = _inspect_proc_group_io_rchar(proc.pid)
         last_io_advance_time = start_ts
+        last_nx_status_count = 0
         eng_lower = (agent_engine or "").lower().strip()
-        # BL-EVO-28: Streaming engines (hermes, codex, opencode) expect early tokens (75s).
+        # BL-EVO-28: Streaming engines (hermes, codex, opencode, native) expect early tokens (75s).
         # Buffered non-streaming CLI engines (agy, claude text mode) receive data over sockets while generating (150s).
-        stall_threshold_sec = 150.0 if eng_lower in ("agy", "claude") else 75.0
+        stall_threshold_sec = 150.0 if eng_lower in ("agy", "claude") else 95.0 if eng_lower == "native" else 75.0
 
         try:
             while proc.returncode is None:
@@ -309,6 +310,22 @@ async def _run_tracked_proc(
                     last_io_advance_time = time.time()
                     ever_had_real_activity = True
 
+                # BL-EVO-50: Parse live [NX_STATUS] progress markers from nexus-cli stderr
+                nx_status_label = None
+                if stderr_chunks:
+                    err_raw = b"".join(stderr_chunks).decode("utf-8", errors="replace")
+                    nx_lines = [
+                        ln.split("[NX_STATUS]", 1)[1].strip()
+                        for ln in err_raw.splitlines()
+                        if "[NX_STATUS]" in ln
+                    ]
+                    if nx_lines:
+                        nx_status_label = nx_lines[-1][:84]
+                        if len(nx_lines) > last_nx_status_count:
+                            last_nx_status_count = len(nx_lines)
+                            last_io_advance_time = time.time()
+                            ever_had_real_activity = True
+
                 # Inspect stdout/stderr stream progress beyond initial CLI banner lines
                 out_raw = b"".join(stdout_chunks).decode("utf-8", errors="replace")
                 clean_lines = [
@@ -322,12 +339,17 @@ async def _run_tracked_proc(
                     and not l.strip().startswith("workdir:")
                     and not l.strip().startswith("model:")
                     and not l.strip().startswith("provider:")
+                    and not l.strip().startswith("Warning: this sign-in can end")
+                    and "claude auth login" not in l.lower()
+                    and "claude setup-token" not in l.lower()
                 ]
                 if clean_lines:
                     ever_had_real_activity = True
 
                 if proc_activity:
                     activity_label = proc_activity
+                elif nx_status_label:
+                    activity_label = nx_status_label
                 elif clean_lines:
                     last_line = re.sub(r'[#*`<>\[\]]+', '', clean_lines[-1]).strip()
                     if len(last_line) > 68:
@@ -524,7 +546,11 @@ def sanitize_engine_output(raw_output: str, engine: str, agent_name: str) -> str
                 line_str.endswith("for nous.") or
                 line_str.startswith("Session ") or
                 line_str.startswith("session_id:") or
-                line_str.startswith("↻ Resumed session")):
+                line_str.startswith("↻ Resumed session") or
+                line_str.startswith("[NX_STATUS]") or
+                line_str.startswith("Warning: this sign-in can end") or
+                "claude auth login" in line_str.lower() or
+                "claude setup-token" in line_str.lower()):
                 continue
             lines.append(l)
         return "\n".join(lines).strip() or f"Directive processed by {agent_name} [{engine.upper()}]."
@@ -582,18 +608,111 @@ async def run_agent_cli(
     extra_env = extra_env or {}
 
     if (agent_engine or "").lower().strip() == "native":
-        from services.native_agent.loop import run_native_turn
-        return await run_native_turn(
-            agent_name=agent_name,
-            prompt=prompt,
-            workspace_dir=exec_cwd,
-            agent_model=agent_model,
-            session_name=session_name,
-            extra_env=extra_env,
-            timeout_seconds=timeout_seconds,
-            soft_timeout_seconds=soft_timeout_seconds,
-            room_id=room_id,
-        )
+        # BL-EVO-50: Spawn process-isolated standalone `nexus-cli` subprocess (streaming, parallel tools, rolling pruning)
+        import sys
+        import tempfile
+        from core.config import DATA_DIR
+
+        nx_candidates = [
+            Path("/usr/local/lib/hermes-agent/venv/bin/nexus-cli"),
+            Path("/usr/local/bin/nexus-cli"),
+            Path(sys.executable).parent / "nexus-cli",
+        ]
+        nx_bin = next((str(p) for p in nx_candidates if safe_path_exists(p)), None) or shutil.which("nexus-cli")
+        nexus_cli_pkg_dir = Path(__file__).resolve().parent.parent.parent / "nexus_cli"
+
+        # Fallback to in-process loop ONLY if neither binary nor package exists
+        if not nx_bin and not (nexus_cli_pkg_dir / "nexus_cli" / "cli.py").exists():
+            from services.native_agent.loop import run_native_turn
+            return await run_native_turn(
+                agent_name=agent_name,
+                prompt=prompt,
+                workspace_dir=exec_cwd,
+                agent_model=agent_model,
+                session_name=session_name,
+                extra_env=extra_env,
+                timeout_seconds=timeout_seconds,
+                soft_timeout_seconds=soft_timeout_seconds,
+                room_id=room_id,
+            )
+
+        effective_soft = soft_timeout_seconds if (soft_timeout_seconds and soft_timeout_seconds < timeout_seconds) else (timeout_seconds * 0.85)
+        tmp_prompt_file: Optional[str] = None
+        try:
+            # Always pass prompt via temporary file to avoid OS ARG_MAX limits on long War Room transcripts
+            tf = tempfile.NamedTemporaryFile(mode="w", suffix=".txt", prefix="nx_prompt_", delete=False, encoding="utf-8")
+            tf.write(prompt)
+            tf.close()
+            tmp_prompt_file = tf.name
+
+            base_cmd: List[str] = ["env", "PYTHONUNBUFFERED=1"]
+            if not nx_bin:
+                cur_pypath = os.environ.get("PYTHONPATH", "")
+                merged_pypath = f"{nexus_cli_pkg_dir}:{cur_pypath}" if cur_pypath else str(nexus_cli_pkg_dir)
+                base_cmd.append(f"PYTHONPATH={merged_pypath}")
+            for k, v in extra_env.items():
+                base_cmd.append(f"{k}={v}")
+
+            if nx_bin:
+                base_cmd.append(nx_bin)
+            else:
+                base_cmd.extend([sys.executable, "-m", "nexus_cli.cli"])
+
+            base_cmd.extend([
+                "run",
+                "--agent", agent_name,
+                "--agents-file", str(DATA_DIR / "native_agents.json"),
+                "--sessions-dir", str(DATA_DIR / "native_sessions"),
+                "--workdir", exec_cwd,
+                "--session", session_name or "__stateless__",
+                "--soft-timeout", str(int(effective_soft)),
+                "--prompt-file", tmp_prompt_file,
+            ])
+            if agent_model and str(agent_model).strip().lower() not in ("default", "none"):
+                base_cmd.extend(["-m", str(agent_model).strip()])
+
+            proc_key = str(room_id or session_name or f"native_{agent_name}").strip()
+            stdout_b, stderr_b, was_soft_intercepted = await _run_tracked_proc(
+                base_cmd,
+                exec_cwd,
+                proc_key,
+                timeout_seconds,
+                soft_timeout_seconds=effective_soft,
+                room_id=room_id,
+                agent_name=agent_name,
+                agent_engine="native",
+                agent_model=agent_model,
+            )
+            stdout_text = stdout_b.decode("utf-8", errors="replace").strip()
+            stderr_text = stderr_b.decode("utf-8", errors="replace").strip()
+            clean_err_lines = [l for l in stderr_text.splitlines() if "[NX_STATUS]" not in l and l.strip()]
+            clean_err_text = "\n".join(clean_err_lines).strip()
+
+            if was_soft_intercepted:
+                if "<async_task>" in stdout_text.lower() or stdout_text:
+                    return sanitize_engine_output(stdout_text, "native", agent_name), None
+                err_msg = f"{agent_name} [NATIVE] subprocess soft-intercepted at {int(effective_soft)}s (before {int(timeout_seconds)}s hard kill)"
+                if clean_err_text:
+                    err_msg += f"\n\n--- PARTIAL OUTPUT BEFORE TIMEOUT ---\n{clean_err_text}"
+                return "", err_msg
+
+            if is_token_or_quota_exhausted(stdout_text) or is_token_or_quota_exhausted(clean_err_text):
+                return "", f"TOKEN_EXHAUSTED: {agent_name} [NATIVE] hit AI token/quota/rate limit: {(clean_err_text or stdout_text)[:300]}"
+
+            if stdout_text:
+                return sanitize_engine_output(stdout_text, "native", agent_name), None
+
+            return "", clean_err_text or f"{agent_name} [NATIVE] nexus-cli produced no response."
+        except asyncio.TimeoutError:
+            return "", f"{agent_name} [NATIVE] nexus-cli subprocess timed out after {int(timeout_seconds)}s."
+        except Exception as e:
+            return "", f"Execution error in {agent_name} [NATIVE]: {e}"
+        finally:
+            if tmp_prompt_file:
+                try:
+                    os.unlink(tmp_prompt_file)
+                except Exception:
+                    pass
 
     env_args = [f"{k}={v}" for k, v in extra_env.items()]
     exec_user = _resolve_engine_exec_user(agent_engine, ctx["user"])

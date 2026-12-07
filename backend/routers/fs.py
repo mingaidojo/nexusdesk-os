@@ -11,14 +11,32 @@ from pathlib import Path
 from typing import Optional, Tuple
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
-from core.config import resolve_instance_key, get_instance_user_context
+from pydantic import BaseModel
+from core.config import (
+    resolve_instance_key,
+    get_instance_user_context,
+    get_workspace_locations,
+    touch_file_atime_preserve_mtime,
+)
 
 router = APIRouter(tags=["filesystem_artifacts"])
 
-# BL-FILE-12: Strict whitelist restriction: downloads and previews must come from /home/nexus_shared only
+# BL-FILE-12: Strict whitelist restriction: downloads and previews must come from /home/nexus_shared or configured workspace roots
 ALLOWED_ROOTS = [
     Path("/home/nexus_shared"),
 ]
+
+
+def _get_allowed_roots() -> list[Path]:
+    roots = list(ALLOWED_ROOTS)
+    try:
+        locs = get_workspace_locations()
+        for k, v in locs.items():
+            if v and str(v).startswith("/"):
+                roots.append(Path(v))
+    except Exception:
+        pass
+    return roots
 
 OFFICE_EXTS = {".pptx", ".ppt", ".docx", ".doc", ".xlsx", ".xls", ".odt", ".ods", ".odp"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
@@ -68,7 +86,7 @@ def validate_and_resolve_path(raw_path: str, room_id: Optional[str] = None) -> P
     # Verify target starts with an allowed root
     is_allowed = any(
         str(p).startswith(str(root.resolve()))
-        for root in ALLOWED_ROOTS
+        for root in _get_allowed_roots()
     )
     if not is_allowed:
         raise HTTPException(status_code=403, detail="Access denied: path is outside permitted workspaces and sandboxes")
@@ -111,6 +129,7 @@ def download_server_file(
 ):
     """Secure Authenticated File Download Endpoint (BL-FILE-12, BL-EVO-12)"""
     target = validate_and_resolve_path(path, room_id=room_id)
+    touch_file_atime_preserve_mtime(target)
     mime_type, _ = mimetypes.guess_type(str(target))
     return FileResponse(
         target,
@@ -466,10 +485,12 @@ def preview_server_file(
     path: str = Query(..., description="Absolute server file path"),
     max_bytes: int = Query(2 * 1024 * 1024),
     room_id: Optional[str] = Query(None, description="Optional War Room ID for relative path resolution"),
+    raw: bool = Query(False, description="Return JSON metadata + raw text even for HTML files"),
     token: Optional[str] = Query(None)
 ):
     """Instant HTML / Text / Image / Code Quick-Viewer (BL-FILE-12, BL-EVO-12)"""
     target = validate_and_resolve_path(path, room_id=room_id)
+    touch_file_atime_preserve_mtime(target)
     stat = target.stat()
     file_size = stat.st_size
     ext = target.suffix.lower()
@@ -479,11 +500,11 @@ def preview_server_file(
         mime_type = "text/plain; charset=utf-8" if ext in {".txt", ".log", ".py", ".sh", ".json", ".yaml", ".yml", ".md", ".csv", ".tsv", ".env"} else "application/octet-stream"
 
     # Images
-    if ext in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}:
+    if ext in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"} and not (raw and ext == ".svg"):
         return FileResponse(target, media_type=mime_type)
 
-    # HTML files - served safely for iframe embedding
-    if ext in {".html", ".htm"}:
+    # HTML files - served safely for iframe embedding unless raw JSON requested for editing
+    if ext in {".html", ".htm"} and not raw:
         with open(target, "r", encoding="utf-8", errors="replace") as f:
             content = f.read(max_bytes)
         return Response(content=content, media_type="text/html; charset=utf-8")
@@ -583,10 +604,165 @@ def preview_server_file(
         "name": target.name,
         "path": str(target),
         "size": file_size,
+        "mtime": stat.st_mtime,
         "ext": ext,
         "mime_type": mime_type,
         "truncated": truncated,
         "content": content
+    }
+
+
+MAX_TEXT_EDIT_BYTES = 2 * 1024 * 1024
+_NON_TEXT_BINARY_EXTS = (
+    OFFICE_EXTS
+    | ARCHIVE_SINGLE_EXTS
+    | (IMAGE_EXTS - {".svg"})
+    | {".pdf", ".bin", ".exe", ".so", ".dll", ".dylib", ".pyc", ".parquet", ".idx", ".db", ".sqlite", ".sqlite3", ".woff", ".woff2", ".ttf", ".mp3", ".mp4", ".wav", ".ogg"}
+)
+
+
+class FsWriteRequest(BaseModel):
+    path: str
+    content: str
+    room_id: Optional[str] = None
+    expected_mtime: Optional[float] = None
+    force: bool = False
+
+
+class FsCreateRequest(BaseModel):
+    folder_path: str
+    filename: str
+    content: str = ""
+    room_id: Optional[str] = None
+
+
+def _validate_creatable_target(folder_path: str, filename: str, room_id: Optional[str] = None) -> Path:
+    """Resolves and validates a target file path inside an existing allowed directory without requiring it to exist yet."""
+    clean_name = (filename or "").strip()
+    if not clean_name or "/" in clean_name or "\\" in clean_name or clean_name in (".", ".."):
+        raise HTTPException(status_code=400, detail="Invalid filename (must not contain path separators)")
+    for part in Path(clean_name).parts:
+        if part in BLOCKED_COMPONENTS or part.startswith(".ssh"):
+            raise HTTPException(status_code=403, detail="Access denied: blocked filename")
+
+    raw_dir = (folder_path or "").strip()
+    if not raw_dir:
+        safe_rid = re.sub(r"[^a-zA-Z0-9_\-]", "_", (room_id or "general").strip())
+        raw_dir = str(Path("/home/nexus_shared/sandboxes") / safe_rid / "scratch")
+    if raw_dir.startswith("file://"):
+        raw_dir = raw_dir[7:]
+    if not raw_dir.startswith("/"):
+        safe_rid = re.sub(r"[^a-zA-Z0-9_\-]", "_", (room_id or "general").strip())
+        raw_dir = str(Path("/home/nexus_shared/sandboxes") / safe_rid / raw_dir)
+
+    parent_dir = Path(raw_dir).expanduser().resolve()
+    for part in parent_dir.parts:
+        if part in BLOCKED_COMPONENTS or part.startswith(".ssh"):
+            raise HTTPException(status_code=403, detail="Access denied: sensitive directory blocked")
+    if not any(str(parent_dir).startswith(str(root.resolve())) for root in _get_allowed_roots()):
+        raise HTTPException(status_code=403, detail="Access denied: folder is outside permitted workspaces and sandboxes")
+    if not parent_dir.exists() or not parent_dir.is_dir():
+        raise HTTPException(status_code=404, detail=f"Target folder does not exist: {parent_dir}")
+    return (parent_dir / clean_name).resolve()
+
+
+def _atomic_write_utf8(target: Path, content: str) -> os.stat_result:
+    """Writes UTF-8 text atomically and applies 0o666 permissions for multi-engine access."""
+    import tempfile
+    fd, tmp_name = tempfile.mkstemp(prefix=".nexus_edit_", dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+        os.replace(str(tmp_path), str(target))
+        try:
+            os.chmod(str(target), 0o666)
+        except Exception:
+            pass
+        return target.stat()
+    except Exception:
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except Exception:
+            pass
+        raise
+
+
+@router.post("/api/fs/write")
+def write_server_text_file(req: FsWriteRequest):
+    """Safely updates an existing text/code file inside permitted sandbox or workspace roots."""
+    target = validate_and_resolve_path(req.path, room_id=req.room_id)
+    ext = target.suffix.lower()
+    if ext in _NON_TEXT_BINARY_EXTS or _is_archive_path(target):
+        raise HTTPException(status_code=415, detail=f"Binary or non-text file type cannot be edited inline: {ext or target.name}")
+
+    encoded = (req.content or "").encode("utf-8")
+    if len(encoded) > MAX_TEXT_EDIT_BYTES:
+        raise HTTPException(status_code=413, detail=f"File content exceeds the 2 MB inline editor limit ({len(encoded)} bytes)")
+
+    with open(target, "rb") as bf:
+        head = bf.read(8192)
+    if ext not in TEXT_EXTS and _detect_binary_bytes(head):
+        raise HTTPException(status_code=415, detail="Binary file detected; inline text editing is blocked")
+
+    current_stat = target.stat()
+    if req.expected_mtime is not None and not req.force:
+        if abs(float(current_stat.st_mtime) - float(req.expected_mtime)) > 0.5:
+            raise HTTPException(
+                status_code=409,
+                detail="File was modified on disk since you opened it. Reload or choose Overwrite to force save.",
+            )
+
+    new_stat = _atomic_write_utf8(target, req.content or "")
+    verified_text = target.read_text(encoding="utf-8", errors="replace")
+    if verified_text != (req.content or ""):
+        raise HTTPException(status_code=500, detail="Disk write verification failed: read-back content mismatch")
+    print(f"[FS_WRITE] path={target} size={new_stat.st_size} mtime={new_stat.st_mtime}")
+    try:
+        from services.war_room.tasks import invalidate_sandbox_cache
+        invalidate_sandbox_cache(req.room_id or None)
+    except Exception:
+        pass
+    return {
+        "status": "ok",
+        "verified": True,
+        "name": target.name,
+        "path": str(target),
+        "size": new_stat.st_size,
+        "mtime": new_stat.st_mtime,
+        "content": verified_text,
+    }
+
+
+@router.post("/api/fs/create")
+def create_server_text_file(req: FsCreateRequest):
+    """Creates a new text/code file inside an existing allowed sandbox or workspace folder."""
+    target = _validate_creatable_target(req.folder_path, req.filename, room_id=req.room_id)
+    ext = target.suffix.lower()
+    if ext in _NON_TEXT_BINARY_EXTS or _is_archive_path(target):
+        raise HTTPException(status_code=415, detail=f"Cannot create binary file type via text editor: {ext or target.name}")
+
+    encoded = (req.content or "").encode("utf-8")
+    if len(encoded) > MAX_TEXT_EDIT_BYTES:
+        raise HTTPException(status_code=413, detail="Initial file content exceeds 2 MB limit")
+
+    if target.exists():
+        raise HTTPException(status_code=409, detail=f"File already exists: {target.name}")
+
+    new_stat = _atomic_write_utf8(target, req.content or "")
+    try:
+        from services.war_room.tasks import invalidate_sandbox_cache
+        invalidate_sandbox_cache(req.room_id or None)
+    except Exception:
+        pass
+    return {
+        "status": "ok",
+        "name": target.name,
+        "path": str(target),
+        "ext": ext,
+        "size": new_stat.st_size,
+        "mtime": new_stat.st_mtime,
     }
 
 
