@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -215,7 +216,7 @@ async def _call_openai_step(
     """Execute one chat completion step against an OpenAI-compatible endpoint."""
     from openai import AsyncOpenAI
 
-    client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+    client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
     kwargs: Dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -441,7 +442,9 @@ async def run_native_turn(
         f"Active Workspace Directory: {ws}\n"
         f"Engine: NexusDesk Native ReAct Runtime ({protocol.upper()})\n"
         f"Available Tools: {', '.join(allowed_tools) if allowed_tools else 'none'}\n"
-        f"Always verify edits or command outputs using your tools before claiming completion."
+        f"Only call tools when the task requires inspecting files, running commands, or modifying workspace state. "
+        f"For pure discussion, debate, brainstorming, or opinion questions, respond directly without calling tools. "
+        f"Always verify edits or command outputs before claiming completion."
     ).strip()
 
     sf = _session_file_for(session_name)
@@ -467,9 +470,10 @@ async def run_native_turn(
         for step in range(max_steps):
             elapsed = time.time() - start_ts
             if elapsed >= effective_soft:
+                _save_session_messages(sf, history)
                 if last_text:
                     return last_text, None
-                return "", f"{agent_name} [NATIVE] soft-intercepted at {int(elapsed)}s (step {step}/{max_steps})."
+                return "", f"{agent_name} [NATIVE] soft-intercepted at {int(elapsed)}s (step {step}/{max_steps}; session progress saved)."
 
             history, compacted = _compact_messages_if_needed(history, max_ctx, compact_thr)
             if compacted and room_id:
@@ -497,7 +501,12 @@ async def run_native_turn(
             tool_calls: List[Dict[str, Any]] = []
             last_err: Optional[str] = None
 
-            for c_url, c_key, c_model in candidates:
+            # Build attempt sequence: all candidates, plus 1 jittered retry on primary if only 1 candidate
+            attempts = list(candidates)
+            if len(attempts) == 1:
+                attempts.append(attempts[0])
+
+            for idx, (c_url, c_key, c_model) in enumerate(attempts):
                 per_call_timeout = max(20.0, min(180.0, timeout_seconds - (time.time() - start_ts)))
                 try:
                     if protocol == "anthropic":
@@ -527,6 +536,25 @@ async def run_native_turn(
                     last_err = str(exc)
                     if not _is_retryable_endpoint_error(last_err):
                         break
+                    has_next = idx + 1 < len(attempts)
+                    if has_next:
+                        next_model = attempts[idx + 1][2]
+                        if room_id:
+                            note = (
+                                f"⏳ {c_model} throttled/timed out — retrying in ~2s..."
+                                if next_model == c_model
+                                else f"⚠️ {c_model} failed — failing over to {next_model}..."
+                            )
+                            await broadcast_event("war_room_speaker_activity", {
+                                "room_id": room_id,
+                                "agent": agent_name,
+                                "engine": "native",
+                                "model": next_model,
+                                "activity": note,
+                                "elapsed_sec": int(time.time() - start_ts),
+                            })
+                        if next_model == c_model:
+                            await asyncio.sleep(random.uniform(1.5, 3.5))
 
             if last_err is not None:
                 low_err = last_err.lower()
