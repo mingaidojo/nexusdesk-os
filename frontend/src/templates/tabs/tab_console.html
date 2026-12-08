@@ -156,15 +156,17 @@
           </div>
 
           <!-- Active Speaker / Thinking Status Banner (BL-MOD-34: Bottom-docked above input, matching War Room) -->
-          <div id="chat-status-banner" class="hidden relative py-1.5 px-3 mb-1.5 rounded-lg bg-emerald-950/70 border border-emerald-700/80 text-emerald-300 text-[11px] font-mono flex items-center justify-between shrink-0 shadow-sm overflow-hidden">
-            <div class="flex items-center gap-2 z-10 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
-              <span id="chat-status-text" class="truncate font-semibold text-emerald-200">Agent executing directive...</span>
-              <span id="chat-status-timer" class="text-[10px] text-emerald-400/90 font-mono bg-emerald-900/60 px-1.5 py-0.2 rounded border border-emerald-600/50" title="Time remaining before 720s timeout">720s left</span>
+          <div id="chat-status-banner" class="hidden relative py-1.5 px-3 mb-2 rounded-lg bg-cyan-950/70 border border-cyan-700/80 text-cyan-300 text-[11px] font-mono flex flex-col gap-1 shrink-0 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between gap-2 z-10 min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping shrink-0"></span>
+                <span id="chat-status-text" class="truncate font-semibold text-cyan-200">Agent analyzing...</span>
+                <span id="chat-status-timer" class="text-[10px] text-cyan-400/80 font-mono bg-cyan-900/60 px-1.5 py-0.2 rounded border border-cyan-600/50 shrink-0" title="Time remaining before timeout">45m 0s left</span>
+              </div>
+              <span id="chat-status-mode-label" class="text-[9px] uppercase tracking-wider text-cyan-400 font-bold font-mono shrink-0">ACTIVE REASONING</span>
             </div>
-            <span class="text-[9px] uppercase tracking-wider text-emerald-400 font-bold font-mono z-10 shrink-0">ACTIVE REASONING</span>
             <!-- Infinite Shimmer Wave -->
-            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-500/15 to-transparent animate-shimmer pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-500/15 to-transparent animate-shimmer pointer-events-none"></div>
           </div>
 
           <!-- Pinned Bottom Input & Send Bar (Always visible in viewport) -->

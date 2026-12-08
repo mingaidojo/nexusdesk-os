@@ -139,6 +139,10 @@
               toastEl.classList.remove('hidden');
               setTimeout(() => toastEl.classList.add('hidden'), 4000);
             }
+          } else if (payload.type === 'direct_chat_activity') {
+            if (typeof window.updateDirectChatLiveActivity === 'function') {
+              window.updateDirectChatLiveActivity(payload.data);
+            }
           } else if (payload.type && payload.type.startsWith('war_room')) {
             // BL-CHAT-18: Multi-Agent Conference War Room Transcript Bus & Choreography
             if (typeof handleWarRoomWebSocketEvent === 'function') {

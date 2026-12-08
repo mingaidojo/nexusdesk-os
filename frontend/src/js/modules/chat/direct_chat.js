@@ -710,11 +710,53 @@ async function sendConsoleChat() {
     }
   }
 
-  // 1-on-1 Direct Chat Stopwatch & Timeout Countdown Banner (BL-CHAT-33 & BL-WAR-50)
+  // 1-on-1 Direct Chat Stopwatch & Timeout Countdown Banner (Aligned with War Room Active Speaker Pill)
   const chatBanner = document.getElementById('chat-status-banner');
   const chatStatusText = document.getElementById('chat-status-text');
   const chatTimerEl = document.getElementById('chat-status-timer');
   const chatStartTime = Date.now();
+  const targetAgentObjEarly = agents.find(a => a.name === targetAgent) || selectedAgent;
+  const engTagEarly = String(targetAgentObjEarly?.engine || 'hermes').toUpperCase();
+
+  const fmtChatDur = (sec) => {
+    if (typeof formatSpeakerDuration === 'function') return formatSpeakerDuration(sec);
+    const s = Math.max(0, Math.floor(sec || 0));
+    if (s < 60) return `${s}s`;
+    return `${Math.floor(s / 60)}m ${s % 60}s`;
+  };
+  const cleanChatAct = (act) => (typeof sanitizeSpeakerActivity === 'function' ? sanitizeSpeakerActivity(act) : String(act || '').trim());
+
+  window._directChatLiveActivity = '';
+  window._directChatLiveAgent = targetAgent;
+  window._directChatLiveEngine = engTagEarly;
+
+  const renderDirectBanner = () => {
+    const elapsedSec = Math.floor((Date.now() - chatStartTime) / 1000);
+    const remainingSec = Math.max(0, directTimeoutSec - elapsedSec);
+    if (chatTimerEl) {
+      chatTimerEl.innerText = `${fmtChatDur(remainingSec)} left`;
+      chatTimerEl.title = `Time remaining before ${directTimeoutSec}s timeout (${remainingSec}s left)`;
+      if (remainingSec <= 30) {
+        chatTimerEl.className = 'text-[10px] text-rose-300 font-mono bg-rose-950/80 px-1.5 py-0.2 rounded border border-rose-600/70 animate-pulse shrink-0';
+      } else {
+        chatTimerEl.className = 'text-[10px] text-cyan-400/80 font-mono bg-cyan-900/60 px-1.5 py-0.2 rounded border border-cyan-600/50 shrink-0';
+      }
+    }
+    if (chatStatusText) {
+      const phaseIdx = Math.min(Math.floor(elapsedSec / 4), REASONING_PHASES.length - 1);
+      const act = cleanChatAct(window._directChatLiveActivity) || REASONING_PHASES[phaseIdx];
+      chatStatusText.innerText = `${targetAgent} [${engTagEarly}]: ${act} · ${fmtChatDur(elapsedSec)}`;
+    }
+  };
+
+  window.updateDirectChatLiveActivity = (data) => {
+    if (!data || !isAgentTurnInFlight) return;
+    if (data.agent && window._directChatLiveAgent && data.agent.toLowerCase() !== window._directChatLiveAgent.toLowerCase()) return;
+    if (data.activity) {
+      window._directChatLiveActivity = cleanChatAct(data.activity);
+      renderDirectBanner();
+    }
+  };
 
   if (activeDirectChatTimerInterval) {
     clearInterval(activeDirectChatTimerInterval);
@@ -722,28 +764,9 @@ async function sendConsoleChat() {
   }
 
   if (chatBanner) chatBanner.classList.remove('hidden');
-  if (chatStatusText) chatStatusText.innerText = `${targetAgent}: Executing directive...`;
-  if (chatTimerEl) {
-    chatTimerEl.innerText = `${directTimeoutSec}s left`;
-    chatTimerEl.className = 'text-[10px] text-emerald-400/90 font-mono bg-emerald-900/60 px-1.5 py-0.2 rounded border border-emerald-600/50';
-  }
+  renderDirectBanner();
 
-  activeDirectChatTimerInterval = setInterval(() => {
-    const elapsedSec = Math.floor((Date.now() - chatStartTime) / 1000);
-    const remainingSec = Math.max(0, directTimeoutSec - elapsedSec);
-    if (chatTimerEl) {
-      chatTimerEl.innerText = `${remainingSec}s left`;
-      if (remainingSec <= 30) {
-        chatTimerEl.className = 'text-[10px] text-rose-300 font-mono bg-rose-950/80 px-1.5 py-0.2 rounded border border-rose-600/70 animate-pulse';
-      } else {
-        chatTimerEl.className = 'text-[10px] text-emerald-400/90 font-mono bg-emerald-900/60 px-1.5 py-0.2 rounded border border-emerald-600/50';
-      }
-    }
-    if (chatStatusText) {
-      const phaseIdx = Math.min(Math.floor(elapsedSec / 4), REASONING_PHASES.length - 1);
-      chatStatusText.innerText = `${targetAgent}: ${REASONING_PHASES[phaseIdx]}`;
-    }
-  }, 1000);
+  activeDirectChatTimerInterval = setInterval(renderDirectBanner, 1000);
 
   try {
     const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
@@ -805,6 +828,8 @@ async function sendConsoleChat() {
     }
   } finally {
     window._directChatAbortController = null;
+    window._directChatLiveActivity = '';
+    window._directChatLiveAgent = '';
     if (directInterruptBtn) {
       directInterruptBtn.classList.add('hidden');
       directInterruptBtn.classList.remove('flex');

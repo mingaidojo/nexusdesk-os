@@ -282,7 +282,7 @@ async def _run_tracked_proc(
 
     async def _telemetry_and_stall_poller():
         nonlocal was_soft_intercepted, dead_provider_stalled
-        if not room_id or not agent_name:
+        if not agent_name:
             return
         ever_had_real_activity = False
         last_io_rchar = _inspect_proc_group_io_rchar(proc.pid)
@@ -367,6 +367,16 @@ async def _run_tracked_proc(
                         # BL-EVO-27: Stream live activity without exposing model name
                         await broadcast_event("war_room_speaker_activity", {
                             "room_id": room_id,
+                            "agent": agent_name,
+                            "engine": (agent_engine or "").upper(),
+                            "elapsed": int(elapsed),
+                            "activity": activity_label
+                        })
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        await broadcast_event("direct_chat_activity", {
                             "agent": agent_name,
                             "engine": (agent_engine or "").upper(),
                             "elapsed": int(elapsed),
