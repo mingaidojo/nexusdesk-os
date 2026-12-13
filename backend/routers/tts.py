@@ -393,6 +393,38 @@ async def stream_speech(
             },
         )
 
+    # 1b. Synthesize via Colab GPU TTS (Kokoro on Colab)
+    if active_engine == "colab_tts":
+        try:
+            from services import colab_bridge
+            tts_res = await colab_bridge.generate_tts(
+                text=clean_text,
+                voice=voice or settings.get("default_kokoro_voice", "af_bella"),
+                gpu="T4",
+                auto_stop=False,
+            )
+            if not tts_res.get("ok"):
+                raise RuntimeError(tts_res.get("error") or "Colab TTS failed")
+            audio_data = Path(tts_res["file"]).read_bytes()
+            if len(_MEMORY_CACHE) >= _MAX_CACHE_ITEMS:
+                _MEMORY_CACHE.pop(next(iter(_MEMORY_CACHE)))
+            _MEMORY_CACHE[cache_key] = ("audio/wav", audio_data)
+            return Response(
+                content=audio_data,
+                media_type="audio/wav",
+                headers={
+                    "Accept-Ranges": "bytes",
+                    "Content-Length": str(len(audio_data)),
+                    "Cache-Control": "public, max-age=86400",
+                    "X-TTS-Engine": "colab_tts",
+                    "X-TTS-Voice": voice or "af_bella",
+                    "X-TTS-Cached": "false",
+                },
+            )
+        except Exception as e:
+            print(f"[TTS] Colab TTS failed ({e}), falling back to Piper")
+            active_engine = "piper"
+
     # 1. Synthesize via Edge-TTS
     if active_engine == "edge":
         try:
