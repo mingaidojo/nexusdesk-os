@@ -25,6 +25,7 @@ import asyncio
 from core.config import (
     APP_VERSION,
     NEXUSDESK_HOST,
+    NEXUSDESK_HOSTS,
     NEXUSDESK_PORT,
     NEXUSDESK_EDITION,
     NEXUSDESK_SECRET_KEY,
@@ -159,16 +160,24 @@ print("=" * 76)
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+_cors_origins = [
+    f"http://127.0.0.1:{NEXUSDESK_PORT}",
+    f"http://localhost:{NEXUSDESK_PORT}",
+    "http://127.0.0.1:9200",
+    "http://localhost:9200",
+    "http://127.0.0.1",
+    "http://localhost",
+]
+for _h in NEXUSDESK_HOSTS:
+    if _h != "0.0.0.0":
+        _o = f"http://{_h}:{NEXUSDESK_PORT}"
+        if _o not in _cors_origins:
+            _cors_origins.append(_o)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        f"http://127.0.0.1:{NEXUSDESK_PORT}",
-        f"http://localhost:{NEXUSDESK_PORT}",
-        "http://127.0.0.1:9200",
-        "http://localhost:9200",
-        "http://127.0.0.1",
-        "http://localhost",
-    ],
+    allow_origins=_cors_origins,
+    allow_origin_regex=(rf"^https?://[a-zA-Z0-9._-]+:{NEXUSDESK_PORT}$" if "0.0.0.0" in NEXUSDESK_HOSTS else None),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -291,4 +300,21 @@ else:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host=NEXUSDESK_HOST, port=NEXUSDESK_PORT)
+    if "0.0.0.0" in NEXUSDESK_HOSTS:
+        uvicorn.run(app, host="0.0.0.0", port=NEXUSDESK_PORT)
+    elif len(NEXUSDESK_HOSTS) == 1:
+        uvicorn.run(app, host=NEXUSDESK_HOSTS[0], port=NEXUSDESK_PORT)
+    else:
+        import asyncio
+        import socket
+        sockets = []
+        for _bind_host in NEXUSDESK_HOSTS:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((_bind_host, NEXUSDESK_PORT))
+            sock.listen(2048)
+            sock.setblocking(False)
+            sockets.append(sock)
+        config = uvicorn.Config(app, host=NEXUSDESK_HOSTS[0], port=NEXUSDESK_PORT)
+        server = uvicorn.Server(config)
+        asyncio.run(server.serve(sockets=sockets))

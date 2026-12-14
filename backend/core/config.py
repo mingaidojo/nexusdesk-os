@@ -68,6 +68,17 @@ def get_env_value(key: str, default: str = "") -> str:
 
 
 NEXUSDESK_HOST = get_env_value("NEXUSDESK_HOST", "127.0.0.1")
+_raw_hosts = get_env_value("NEXUSDESK_HOSTS", NEXUSDESK_HOST)
+NEXUSDESK_HOSTS: List[str] = []
+for _h in [x.strip() for x in _raw_hosts.split(",") if x.strip()]:
+    if _h not in NEXUSDESK_HOSTS:
+        NEXUSDESK_HOSTS.append(_h)
+if "0.0.0.0" not in NEXUSDESK_HOSTS and "127.0.0.1" not in NEXUSDESK_HOSTS:
+    NEXUSDESK_HOSTS.insert(0, "127.0.0.1")
+if not NEXUSDESK_HOSTS:
+    NEXUSDESK_HOSTS = ["127.0.0.1"]
+NEXUSDESK_HOST = NEXUSDESK_HOSTS[0]
+
 try:
     NEXUSDESK_PORT = int(get_env_value("NEXUSDESK_PORT", "9200"))
 except ValueError:

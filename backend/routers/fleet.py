@@ -4,13 +4,20 @@ import psutil
 import subprocess
 import asyncio
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Request, Query, HTTPException
+from pydantic import BaseModel
 from core.config import (
     APP_VERSION,
+    ENV_FILE,
+    NEXUSDESK_HOST,
+    NEXUSDESK_HOSTS,
+    NEXUSDESK_PORT,
     get_app_version,
     get_build_id,
+    get_edition_capabilities,
     discover_instances,
+    invalidate_discovery_cache,
     get_instance_user_context,
     detect_user_engines,
     resolve_fleet_primary_engine,
@@ -23,20 +30,26 @@ router = APIRouter(tags=["fleet"])
 
 @router.get("/api/version")
 async def get_version_info():
-    """Return canonical NexusDesk semantic version and frontend build ID."""
+    """Return canonical NexusDesk semantic version, frontend build ID, and OSS/Pro edition info."""
+    ed = get_edition_capabilities()
     return {
         "name": "NexusDesk",
         "version": get_app_version(),
         "build": get_build_id(),
+        "edition": ed["edition"],
+        "edition_info": ed,
     }
 
 @router.get("/api/system")
 async def get_system_health():
     vm = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
+    ed = get_edition_capabilities()
     return {
         "version": get_app_version(),
         "build": get_build_id(),
+        "edition": ed["edition"],
+        "edition_info": ed,
         "cpu_percent": psutil.cpu_percent(interval=None),
         "ram_used_mb": round(vm.used / (1024 * 1024), 1),
         "ram_total_mb": round(vm.total / (1024 * 1024), 1),
@@ -44,6 +57,32 @@ async def get_system_health():
         "disk_percent": disk.percent,
         "disk_free_gb": round(disk.free / (1024 * 1024 * 1024), 1),
     }
+
+def _detect_network_interfaces() -> List[dict]:
+    """Detect available IPv4 interfaces on this host for the Network checklist."""
+    import socket
+    items = [{"ip": "127.0.0.1", "iface": "lo", "label": "Localhost (Always Enabled)", "locked": True}]
+    seen = {"127.0.0.1"}
+    try:
+        for iface, addrs in psutil.net_if_addrs().items():
+            if iface.startswith(("docker", "br-", "veth")):
+                continue
+            for addr in addrs:
+                if addr.family == socket.AF_INET and addr.address and addr.address not in seen:
+                    seen.add(addr.address)
+                    label = iface
+                    if "tailscale" in iface.lower():
+                        label = f"Tailscale ({iface})"
+                    elif iface.startswith("tun"):
+                        label = f"OpenVPN ({iface})"
+                    elif iface in ("eth0", "ens3", "enp1s0", "wlan0"):
+                        label = f"Primary ({iface})"
+                    items.append({"ip": addr.address, "iface": iface, "label": label, "locked": False})
+    except Exception:
+        pass
+    items.append({"ip": "0.0.0.0", "iface": "all", "label": "All Interfaces / LAN (0.0.0.0)", "locked": False})
+    return items
+
 
 @router.get("/api/system/daemon/status")
 def get_daemon_status():
@@ -56,6 +95,10 @@ def get_daemon_status():
             "pid": str(os.getpid()),
             "started_at": None,
             "memory_mb": None,
+            "host": NEXUSDESK_HOST,
+            "hosts": NEXUSDESK_HOSTS,
+            "port": NEXUSDESK_PORT,
+            "available_interfaces": _detect_network_interfaces(),
         }
     try:
         proc = subprocess.run(
@@ -65,6 +108,23 @@ def get_daemon_status():
             timeout=5
         )
         is_active = (proc.stdout.strip() == "active")
+        if not is_active:
+            import datetime
+            p = psutil.Process(os.getpid())
+            mem_mb = round(p.memory_info().rss / (1024 * 1024), 1)
+            started_str = datetime.datetime.fromtimestamp(p.create_time()).strftime("%Y-%m-%d %H:%M:%S")
+            return {
+                "service": "nexusdesk (foreground)",
+                "active": True,
+                "status": "running",
+                "pid": str(os.getpid()),
+                "started_at": started_str,
+                "memory_mb": mem_mb,
+                "host": NEXUSDESK_HOST,
+                "hosts": NEXUSDESK_HOSTS,
+                "port": NEXUSDESK_PORT,
+                "available_interfaces": _detect_network_interfaces(),
+            }
         
         # Get uptime / start info
         show_proc = subprocess.run(
@@ -88,15 +148,80 @@ def get_daemon_status():
             "status": proc.stdout.strip() or "unknown",
             "pid": props.get("MainPID"),
             "started_at": props.get("ActiveEnterTimestamp"),
-            "memory_mb": mem_mb
+            "memory_mb": mem_mb,
+            "host": NEXUSDESK_HOST,
+            "hosts": NEXUSDESK_HOSTS,
+            "port": NEXUSDESK_PORT,
+            "available_interfaces": _detect_network_interfaces(),
         }
     except Exception as e:
         return {
             "service": "nexusdesk.service",
             "active": True,
             "status": "running",
+            "host": NEXUSDESK_HOST,
+            "hosts": NEXUSDESK_HOSTS,
+            "port": NEXUSDESK_PORT,
+            "available_interfaces": _detect_network_interfaces(),
             "error": str(e)
         }
+
+
+class DaemonNetworkUpdate(BaseModel):
+    port: int
+    host: Optional[str] = None
+    hosts: Optional[List[str]] = None
+
+
+def _upsert_env_keys(updates: dict) -> None:
+    """Safely update or append KEY=VALUE pairs in ENV_FILE without dropping comments."""
+    lines = []
+    if ENV_FILE.exists():
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    remaining = dict(updates)
+    new_lines = []
+    for raw in lines:
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip()
+            if k in remaining:
+                new_lines.append(f"{k}={remaining.pop(k)}")
+                continue
+        new_lines.append(raw)
+    for k, v in remaining.items():
+        new_lines.append(f"{k}={v}")
+    ENV_FILE.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+
+@router.post("/api/system/daemon/network")
+def update_daemon_network(payload: DaemonNetworkUpdate):
+    """Persist NEXUSDESK_PORT and NEXUSDESK_HOSTS (always keeping 127.0.0.1 active) to .env."""
+    if payload.port < 1024 or payload.port > 65535:
+        raise HTTPException(status_code=400, detail="Port must be between 1024 and 65535.")
+    raw_list = payload.hosts if payload.hosts is not None else ([payload.host] if payload.host else ["127.0.0.1"])
+    cleaned: List[str] = []
+    for h in raw_list:
+        val = (h or "").strip()
+        if not val or any(c in val for c in (" ", "\n", "\r", "=", ";", ",")):
+            raise HTTPException(status_code=400, detail=f"Invalid bind host: {val}")
+        if val not in cleaned:
+            cleaned.append(val)
+    if "0.0.0.0" not in cleaned and "127.0.0.1" not in cleaned:
+        cleaned.insert(0, "127.0.0.1")
+    if not cleaned:
+        cleaned = ["127.0.0.1"]
+    _upsert_env_keys({
+        "NEXUSDESK_PORT": str(payload.port),
+        "NEXUSDESK_HOSTS": ",".join(cleaned),
+        "NEXUSDESK_HOST": cleaned[0],
+    })
+    return {
+        "ok": True,
+        "host": cleaned[0],
+        "hosts": cleaned,
+        "port": payload.port,
+        "restart_required": True,
+    }
 
 @router.get("/api/system/daemon/logs")
 def get_daemon_logs(lines: int = 40):
@@ -128,12 +253,33 @@ async def restart_nexusdesk_daemon():
         "service": "nexusdesk.service"
     })
 
-    # Spawn background restart script detached from current process group
-    restart_script = (
-        "sleep 0.8 && "
-        "sudo -n systemctl restart nexusdesk || "
-        "sudo -n /etc/init.d/nexusdesk restart"
-    )
+    # Spawn background restart script: use systemd if active, else self-restart Python process
+    import sys, shlex
+    from core.config import BASE_DIR
+    has_systemd = False
+    try:
+        chk = subprocess.run(["systemctl", "is-active", "nexusdesk"], capture_output=True, text=True, timeout=3)
+        has_systemd = (chk.stdout.strip() == "active")
+    except Exception:
+        pass
+
+    if has_systemd:
+        restart_script = (
+            "sleep 0.6 && "
+            "(sudo -n systemctl restart --no-block nexusdesk || "
+            "systemctl restart --no-block nexusdesk || "
+            "sudo -n /etc/init.d/nexusdesk restart)"
+        )
+    else:
+        py_bin = shlex.quote(sys.executable)
+        srv_py = shlex.quote(str(BASE_DIR / "backend" / "server.py"))
+        log_f = shlex.quote(str(BASE_DIR / "nexusdesk.log"))
+        cur_pid = os.getpid()
+        restart_script = (
+            f"sleep 0.6 && kill {cur_pid} && sleep 0.5 && "
+            f"nohup {py_bin} {srv_py} >> {log_f} 2>&1 &"
+        )
+
     subprocess.Popen(
         ["nohup", "bash", "-c", restart_script],
         stdout=subprocess.DEVNULL,
@@ -153,7 +299,7 @@ def list_instances():
     all_instances = discover_instances()
     result = []
     for k in all_instances:
-        ctx = get_instance_user_context(k)
+        ctx = get_instance_user_context(k, all_instances=all_instances)
         cfg_path = ctx["home"] / "config.yaml"
         exists = cfg_path.exists()
         agent_count = 0
@@ -164,6 +310,16 @@ def list_instances():
                     agent_count = len(data.get("agents", []))
             except Exception:
                 pass
+        try:
+            from services.native_agent.spawner import list_native_agents
+            agent_count += len(list_native_agents(include_secrets=False, fleet_key=k))
+        except Exception:
+            pass
+        try:
+            from routers.agents import load_cli_agents
+            agent_count += len(load_cli_agents(instance_key=k))
+        except Exception:
+            pass
         
         engines = detect_user_engines(ctx["user"])
         is_online = any(e.get("daemon_running") for e in engines.values())
@@ -194,28 +350,28 @@ def get_fleet_status():
     status = {}
     all_instances = discover_instances()
     for key in all_instances:
-        ctx = get_instance_user_context(key)
+        ctx = get_instance_user_context(key, all_instances=all_instances)
         home = ctx["home"]
         cfg_file = home / "config.yaml"
         cron_file = home / "cron" / "jobs.json"
         
         cfg = {}
-        try:
-            if cfg_file.exists():
+        if cfg_file.exists():
+            try:
                 with open(cfg_file, "r") as f:
                     cfg = yaml.safe_load(f) or {}
-        except Exception:
-            pass
+            except Exception:
+                pass
                 
         cron_count = 0
-        try:
-            if cron_file.exists():
+        if cron_file.exists():
+            try:
                 with open(cron_file, "r") as f:
                     import json
                     crons = json.load(f).get("jobs", [])
                     cron_count = len(crons)
-        except Exception:
-            pass
+            except Exception:
+                pass
                 
         primary_eng, _, _ = resolve_fleet_primary_engine(ctx["user"])
         overrides = get_specialist_overrides()
@@ -430,6 +586,7 @@ def initialize_fleet_workspace(request: Request, instance: Optional[str] = None)
             set_instance_perms(mem_file, inst_key)
             created_paths.append(str(mem_file))
 
+    invalidate_discovery_cache()
     return {
         "status": "initialized",
         "instance": inst_key,
