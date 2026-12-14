@@ -526,11 +526,20 @@
     }
 
     async function confirmRestartNexusDesk() {
-      const ok = confirm("Are you sure you want to restart the NexusDesk daemon (nexusdesk.service)?\n\nThe server will cleanly reload and reconnect automatically within 3-4 seconds.");
-      if (!ok) return;
-
       const btn = document.getElementById('btn-trigger-restart');
+      if (btn && btn.dataset.confirmPending !== '1') {
+        btn.dataset.confirmPending = '1';
+        btn.innerHTML = '<span>Confirm Restart?</span>';
+        setTimeout(() => {
+          if (btn && btn.dataset.confirmPending === '1') {
+            btn.dataset.confirmPending = '';
+            btn.innerHTML = '<span>🔄 Restart NexusDesk</span>';
+          }
+        }, 4000);
+        return;
+      }
       if (btn) {
+        btn.dataset.confirmPending = '';
         btn.disabled = true;
         btn.innerHTML = '<span>⏳ Reloading Daemon...</span>';
         btn.className = 'px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-slate-800 text-slate-400 font-mono cursor-not-allowed';
@@ -653,6 +662,7 @@
     async function saveDaemonNetworkSettings() {
       const portEl = document.getElementById('daemon-port-input');
       const msgEl = document.getElementById('daemon-network-msg');
+      const btnEl = document.getElementById('btn-save-daemon-network');
       const port = parseInt(portEl ? portEl.value : '9200', 10);
       const checkedHosts = Array.from(document.querySelectorAll('.daemon-host-cb:checked')).map(cb => cb.value);
       if (!checkedHosts.includes('0.0.0.0') && !checkedHosts.includes('127.0.0.1')) {
@@ -662,8 +672,10 @@
         if (msgEl) { msgEl.innerText = 'Port must be 1024–65535'; msgEl.className = 'text-[11px] font-mono text-rose-400'; }
         return;
       }
-      const summary = checkedHosts.map(h => `${h}:${port}`).join(', ');
-      if (!confirm(`Update listening interfaces to:\n${summary}\n\nRestart NexusDesk now?`)) return;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerText = 'Saving...';
+      }
       try {
         const res = await fetch('/api/system/daemon/network', {
           method: 'POST',
@@ -674,6 +686,7 @@
         if (!res.ok) throw new Error(data.detail || 'Failed to save network settings');
         window.__daemonNetDirty = false;
         if (msgEl) { msgEl.innerText = `Saved (${checkedHosts.join(', ')}:${port}) — restarting...`; msgEl.className = 'text-[11px] font-mono text-emerald-400'; }
+        if (btnEl) btnEl.innerText = 'Restarting...';
         try { await fetch('/api/system/restart', { method: 'POST' }); } catch (_) {}
         showRestartReconnectingOverlay();
         setTimeout(() => {
@@ -681,6 +694,10 @@
           window.location.href = nextUrl;
         }, 3800);
       } catch (e) {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = 'Save & Restart';
+        }
         if (msgEl) { msgEl.innerText = e.message || 'Save failed'; msgEl.className = 'text-[11px] font-mono text-rose-400'; }
       }
     }
