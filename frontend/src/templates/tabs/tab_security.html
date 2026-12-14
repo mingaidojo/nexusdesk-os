@@ -1,23 +1,22 @@
-<div id="tab-security" class="hidden flex flex-col gap-6">
-      
-      <!-- Top Overview Header -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/80 flex items-center justify-center text-lg text-emerald-400 font-pixel">🛡️</span>
-            <div>
-              <h2 class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-2">
-                <span>SYSTEM SECURITY & ACCESS CONTROLS</span>
-              </h2>
-              <p class="text-xs text-slate-400 mt-0.5 font-mono">Frictionless Development Mode vs Production Master Token authentication.</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="tab-sec-status-pill" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400 font-mono font-semibold uppercase">
-              STATUS: INACTIVE (DEV MODE)
-            </span>
-          </div>
+<div id="tab-security" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+      <!-- Settings Underline Tabs -->
+      <div class="og-underline-tabs">
+        <button type="button" onclick="switchMainTab('system-profile')" class="og-underline-tab">Profile</button>
+        <button type="button" onclick="switchMainTab('security')" class="og-underline-tab active">Security &amp; Keys</button>
+        <button type="button" onclick="switchMainTab('system-gateways')" class="og-underline-tab">Channels &amp; Gateways</button>
+        <button type="button" onclick="switchMainTab('system-storage')" class="og-underline-tab">Storage &amp; Retention</button>
+        <button type="button" onclick="switchMainTab('system-daemon')" class="og-underline-tab">Service &amp; Logs</button>
+      </div>
+
+      <!-- Top Overview Header (Borderless Obsidian Glass) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-[20px] font-semibold text-white tracking-tight">Security &amp; Keys</h1>
+          <p class="text-[12.5px] text-slate-400 mt-0.5">Frictionless Development Mode vs Production Master Token authentication.</p>
         </div>
+        <span id="tab-sec-status-pill" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10.5px] text-slate-300 font-mono uppercase self-start sm:self-center">
+          STATUS: INACTIVE (DEV MODE)
+        </span>
       </div>
 
       <!-- Main Security Grid -->

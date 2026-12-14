@@ -1,25 +1,25 @@
-<div id="tab-system-dispatcher" class="hidden flex flex-col gap-6">
+<div id="tab-system-dispatcher" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+  <!-- Models & Routing Underline Tabs -->
+  <div class="og-underline-tabs">
+    <button type="button" onclick="switchMainTab('models-failover')" class="og-underline-tab">Failover Chain</button>
+    <button type="button" onclick="switchMainTab('models-reasoning')" class="og-underline-tab">Reasoning Budgets</button>
+    <button type="button" onclick="switchMainTab('system-dispatcher')" class="og-underline-tab active">Dispatcher Rules</button>
+    <button type="button" onclick="switchMainTab('models-library')" class="og-underline-tab">Model Library</button>
+  </div>
 
-  <!-- Top Overview Header -->
-  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="w-10 h-10 rounded-xl bg-indigo-950/80 border border-indigo-800/80 flex items-center justify-center text-lg text-indigo-400 font-pixel">🧠</span>
-        <div>
-          <h2 class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-2">
-            <span>WAR ROOM CONTEXTUAL DISPATCHER SETTINGS (BL-WAR-41)</span>
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5 font-mono">Configure the dual-stage routing engine: Stage 1 Fast LLM Semantic Router + Stage 2 Deterministic Rule Fallbacks.</p>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="loadWarRoomDispatcherSettings()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-xs font-mono transition cursor-pointer">
-          🔄 Reload
-        </button>
-        <button type="button" onclick="saveWarRoomDispatcherSettings()" class="px-3.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-mono text-xs font-bold shadow-md shadow-indigo-950 transition cursor-pointer">
-          💾 Save Rules
-        </button>
-      </div>
+  <!-- Top Overview Header (Borderless Obsidian Glass) -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h1 class="text-[20px] font-semibold text-white tracking-tight">Dispatcher Rules</h1>
+      <p class="text-[12.5px] text-slate-400 mt-0.5">Configure the dual-stage routing engine: Stage 1 Fast LLM Semantic Router + Stage 2 Deterministic Rule Fallbacks.</p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" onclick="loadWarRoomDispatcherSettings()" class="px-3 py-1.5 rounded-lg bg-[#11141b] border border-white/[0.08] hover:bg-white/[0.06] text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer">
+        Reload
+      </button>
+      <button type="button" onclick="saveWarRoomDispatcherSettings()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold shadow-sm transition cursor-pointer">
+        Save Rules
+      </button>
     </div>
   </div>
 

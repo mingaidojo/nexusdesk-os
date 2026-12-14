@@ -1,5 +1,6 @@
     // --- Adaptive Multi-Instance Fleet State & Management ---
     let isAgentTurnInFlight = false;
+    let isFleetInitialLoading = true;
     let currentInstanceKey = localStorage.getItem('nexusdesk_instance') || 'agents_bs';
     let availableInstances = [];
 
@@ -18,8 +19,12 @@
     });
 
     async function loadInstances() {
+      const requestedKey = currentInstanceKey || localStorage.getItem('nexusdesk_instance') || 'agents_bs';
       try {
-        const res = await fetch('/api/instances');
+        const [res] = await Promise.all([
+          fetch('/api/instances'),
+          loadFleetAgents(requestedKey)
+        ]);
         if (res.ok) {
           const data = await res.json();
           availableInstances = data.instances || [];
@@ -27,15 +32,26 @@
           // Verify currentInstanceKey is still valid
           const currentInst = availableInstances.find(i => i.key === currentInstanceKey) || availableInstances[0];
           if (currentInst) {
+            const changedKey = currentInst.key !== requestedKey;
             currentInstanceKey = currentInst.key;
             localStorage.setItem('nexusdesk_instance', currentInst.key);
-            await loadFleetAgents(currentInst.key);
+            if (changedKey) {
+              await loadFleetAgents(currentInst.key);
+            }
           }
 
           renderFleetUI(currentInst);
         }
       } catch (err) {
         console.error('Failed to load instances:', err);
+      } finally {
+        if (isFleetInitialLoading) {
+          isFleetInitialLoading = false;
+          if (typeof updateEmptyAgentsNotice === 'function') updateEmptyAgentsNotice(agents);
+          if ((!agents || agents.length === 0) && typeof resetConsoleToEmptyState === 'function') {
+            resetConsoleToEmptyState();
+          }
+        }
       }
     }
 
@@ -275,44 +291,54 @@
               };
             }
 
+            const agentId = (a.id || lowerName.replace(/[^a-z0-9]/g, '_')).toLowerCase();
+            const prev = (agents || []).find(p => p.id === agentId || p.name.toLowerCase() === lowerName);
+            const resolvedColor = a.color || proc.color;
+            const resolvedTheme = a.theme || (eng === 'native' ? 'native' : proc.theme);
+
             return {
-              id: lowerName.replace(/[^a-z0-9]/g, '_'),
+              id: agentId,
               name: a.name,
               role: a.role || 'Specialist Agent',
               engine: eng,
               model: a.model || '',
-              color: proc.color,
-              theme: proc.theme,
-              hairColor: proc.hairColor,
-              shirtColor: proc.shirtColor,
-              speed: 0.88,
-              x: slot.x,
-              y: slot.y,
+              workspace: a.workspace || agentId,
+              color: resolvedColor,
+              theme: resolvedTheme,
+              hairColor: prev?.hairColor || proc.hairColor,
+              shirtColor: a.color || prev?.shirtColor || proc.shirtColor,
+              speed: prev?.speed || 0.88,
+              x: prev ? prev.x : slot.x,
+              y: prev ? prev.y : slot.y,
               homeX: slot.x,
               homeY: slot.y,
-              targetX: slot.x,
-              targetY: slot.y,
-              state: 'idle',
-              stateTimer: Math.floor(Math.random() * 300) + 200,
-              dialogue: `Connected to ${inst.label || instKey}`,
-              dialogueTimer: 180,
-              dialogueCategory: 'info',
-              voice: { pitch: 1.0, rate: 1.0, voiceName: '' }
+              targetX: prev ? prev.targetX : slot.x,
+              targetY: prev ? prev.targetY : slot.y,
+              state: prev?.state || (eng === 'native' ? 'working' : 'idle'),
+              stateTimer: prev?.stateTimer || (Math.floor(Math.random() * 300) + 200),
+              dialogue: prev?.dialogue || `Connected to ${inst.label || instKey}`,
+              dialogueTimer: prev?.dialogueTimer || 180,
+              dialogueCategory: prev?.dialogueCategory || 'info',
+              voice: a.voice || { pitch: 1.0, rate: 1.0, voiceName: '' }
             };
           });
         } else {
           agents = [];
         }
+        isFleetInitialLoading = false;
         if (typeof updateEmptyAgentsNotice === 'function') updateEmptyAgentsNotice(agents);
         if (agents.length > 0 && (!selectedAgent || !agents.some(a => a.id === selectedAgent.id)) && typeof selectAgent === 'function') {
           selectAgent(agents[0]);
         } else if (agents.length === 0 && typeof resetConsoleToEmptyState === 'function') {
           resetConsoleToEmptyState();
         }
+        if (typeof invalidateIsoBuffer === 'function') invalidateIsoBuffer();
         if (typeof renderFleetRoster === 'function') renderFleetRoster();
         if (typeof renderConsoleAgentCards === 'function') renderConsoleAgentCards();
       } catch (err) {
         console.error('Failed to load fleet agents:', err);
+      } finally {
+        isFleetInitialLoading = false;
       }
     }
 
@@ -456,7 +482,8 @@
     function syncDynamicAgentsToFloor(cfgList) {
       if (!cfgList || !cfgList.length) {
         agents.length = 0;
-        if (typeof renderFleetRoster === 'function') renderFleetRoster();
+        if (typeof invalidateIsoBuffer === 'function') invalidateIsoBuffer();
+      if (typeof renderFleetRoster === 'function') renderFleetRoster();
         if (typeof renderConsoleAgentCards === 'function') renderConsoleAgentCards();
         return;
       }
@@ -478,15 +505,18 @@
 
       const updated = [];
       cfgList.forEach((cfg, idx) => {
-        const aid = (cfg.name || '').toLowerCase();
+        const aid = (cfg.id || cfg.name || '').toLowerCase();
+        const lowerName = (cfg.name || '').toLowerCase();
         const slot = WORKSTATION_SLOTS[idx] || { x: 380 + (idx % 3) * 150, y: 480, name: `Station ${idx+1}`, zone: 'BULLPEN' };
-        let existing = agents.find(a => a.id === aid);
+        let existing = agents.find(a => a.id === aid || a.name.toLowerCase() === lowerName);
         const color = cfg.color || themeColors[cfg.theme] || '#06b6d4';
 
         if (existing) {
+          existing.id = aid;
           existing.name = cfg.name;
           existing.role = cfg.role || existing.role;
           existing.engine = cfg.engine || existing.engine || 'hermes';
+          if (cfg.model) existing.model = cfg.model;
           existing.homeX = slot.x;
           existing.homeY = slot.y;
           if (cfg.color) existing.color = cfg.color;
@@ -501,6 +531,7 @@
             name: cfg.name,
             role: cfg.role || 'Autonomous Specialist',
             engine: cfg.engine || 'hermes',
+            model: cfg.model || '',
             workspace: cfg.name.toLowerCase(),
             x: slot.x,
             y: slot.y,
@@ -531,6 +562,7 @@
       agents.push(...updated);
 
       // Ensure selectedAgent is active in current fleet
+      isFleetInitialLoading = false;
       if (typeof updateEmptyAgentsNotice === 'function') {
         updateEmptyAgentsNotice(agents);
       }
@@ -544,6 +576,7 @@
         resetConsoleToEmptyState();
       }
 
+      if (typeof invalidateIsoBuffer === 'function') invalidateIsoBuffer();
       if (typeof renderFleetRoster === 'function') renderFleetRoster();
       if (typeof renderConsoleAgentCards === 'function') renderConsoleAgentCards();
       if (typeof renderWarRoomParticipantsRibbon === 'function') renderWarRoomParticipantsRibbon();
@@ -553,15 +586,16 @@
 
     function updateEmptyAgentsNotice(agentList) {
       const hasAgents = Array.isArray(agentList) && agentList.length > 0;
+      const pendingInitial = !hasAgents && typeof isFleetInitialLoading !== 'undefined' && isFleetInitialLoading;
       const floorBanner = document.getElementById('floor-empty-agents-banner');
       const consoleBanner = document.getElementById('console-empty-agents-banner');
       const floorStatus = document.getElementById('floor-activity-status');
-      if (floorBanner) floorBanner.classList.toggle('hidden', hasAgents);
-      if (consoleBanner) consoleBanner.classList.toggle('hidden', hasAgents);
+      if (floorBanner) floorBanner.classList.toggle('hidden', hasAgents || pendingInitial);
+      if (consoleBanner) consoleBanner.classList.toggle('hidden', hasAgents || pendingInitial);
       if (floorStatus) {
         floorStatus.textContent = hasAgents
           ? `Normal operations • ${agentList.length} agent${agentList.length === 1 ? '' : 's'} on duty`
-          : 'No active agents set';
+          : (pendingInitial ? 'Checking fleet status...' : 'No active agents set');
       }
     }
 
@@ -588,7 +622,7 @@
             <div class="text-[11px] text-slate-500 font-mono max-w-sm">Set up a Native Agent or CLI specialist in Agent Roster before starting a conversation.</div>
             <div class="flex flex-wrap items-center justify-center gap-2">
               <button type="button" onclick="switchMainTab('roster')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
-                🤖 Go to Agent Roster →
+                🤖 Go to Agents &amp; Roster →
               </button>
               <button type="button" onclick="if(typeof openSpawnNativeAgentModal==='function') openSpawnNativeAgentModal();" class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-mono font-bold cursor-pointer shadow-md">
                 ⚡ Spawn Native Agent

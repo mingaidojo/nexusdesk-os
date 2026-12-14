@@ -38,16 +38,16 @@
       if (!sidebar) return;
 
       if (collapsed) {
-        sidebar.classList.remove('w-64');
-        sidebar.classList.add('w-[72px]');
+        sidebar.classList.remove('w-[224px]', 'w-60', 'w-64');
+        sidebar.classList.add('w-[60px]', 'is-collapsed');
         labels.forEach(el => el.classList.add('hidden'));
         headers.forEach(el => el.classList.add('hidden'));
         if (chevron) chevron.innerText = '▶';
         if (bottomToggleText) bottomToggleText.classList.add('hidden');
         if (bottomToggleIcon) bottomToggleIcon.innerText = '▶';
       } else {
-        sidebar.classList.remove('w-[72px]');
-        sidebar.classList.add('w-64');
+        sidebar.classList.remove('w-[60px]', 'w-[68px]', 'w-[72px]', 'w-60', 'w-64', 'is-collapsed');
+        sidebar.classList.add('w-[224px]');
         labels.forEach(el => el.classList.remove('hidden'));
         headers.forEach(el => el.classList.remove('hidden'));
         if (chevron) chevron.innerText = '◀';
@@ -80,9 +80,13 @@
     // --- Tab Switching with Breadcrumbs & Render Triggers ---
     function switchMainTab(tab) {
       let targetTab = tab;
-      if (targetTab === 'tools') targetTab = 'tools-matrix';
-      if (targetTab === 'models') targetTab = 'models-agents';
+      if (targetTab === 'tools') targetTab = 'tools-configured';
+      if (targetTab === 'models') targetTab = 'models-failover';
       if (targetTab === 'modellib') targetTab = 'models-library';
+      if (targetTab === 'models-agents' || targetTab === 'models-memory') targetTab = 'roster';
+      if (targetTab === 'system-logs') targetTab = 'system-daemon';
+      if (targetTab === 'settings') targetTab = 'system-profile';
+      if (targetTab === 'automations') targetTab = 'workflows';
       activeTab = targetTab;
 
       const allTabs = [
@@ -100,7 +104,7 @@
       const contentWrapper = document.getElementById('content-wrapper');
       const mainEl = document.querySelector('main');
       const footerEl = document.getElementById('main-footer');
-      if (targetTab === 'console') {
+      if (targetTab === 'console' || targetTab === 'floor') {
         document.documentElement.classList.add('console-active-mode');
         document.body.classList.add('console-active-mode');
         if (contentWrapper) {
@@ -134,96 +138,98 @@
       // Reset window scroll to top on tab switch so no section title is occluded
       window.scrollTo({ top: 0, behavior: 'instant' });
 
-      // Update active state on sidebar navigation buttons
+      // Update active state on sidebar navigation buttons (9 calm destinations, Direction A + B frosted active pill)
+      const modelsGroupTabs = new Set(['models-failover', 'models-reasoning', 'system-dispatcher', 'models-library']);
+      const knowledgeToolsTabs = new Set(['memory', 'tools-configured', 'tools-catalog', 'tools-matrix']);
+      const settingsGroupTabs = new Set(['system-profile', 'security', 'system-gateways', 'system-storage', 'system-daemon', 'system-logs']);
+      const automationsGroupTabs = new Set(['workflows', 'crons']);
+
       document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
         const bTab = btn.dataset.tab;
+        if (!bTab) return;
         const isParentActive = (
           bTab === targetTab ||
-          (bTab === 'crons' && targetTab === 'crons') ||
-          (bTab === 'workflows' && targetTab === 'workflows') ||
-          (bTab === 'security' && targetTab === 'security')
+          (bTab === 'workflows' && automationsGroupTabs.has(targetTab)) ||
+          (bTab === 'models-failover' && modelsGroupTabs.has(targetTab)) ||
+          (bTab === 'memory' && knowledgeToolsTabs.has(targetTab)) ||
+          (bTab === 'system-profile' && settingsGroupTabs.has(targetTab))
         );
+        const iconEl = btn.querySelector('.sidebar-nav-icon');
         if (isParentActive) {
-          btn.className = 'sidebar-nav-btn group w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition font-medium text-[11px] text-left relative bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 shadow-sm';
+          btn.className = 'sidebar-nav-btn group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition font-medium text-[13px] text-left relative bg-white/[0.07] text-slate-100 border border-white/[0.08] cursor-pointer';
+          if (iconEl) iconEl.className = 'w-[18px] h-[18px] shrink-0 text-emerald-400 sidebar-nav-icon';
           const ind = btn.querySelector('.sidebar-active-indicator');
           if (ind) ind.classList.remove('hidden');
         } else {
-          btn.className = 'sidebar-nav-btn group w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition font-medium text-[11px] text-left relative text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent';
+          btn.className = 'sidebar-nav-btn group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition font-medium text-[13px] text-left relative text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent cursor-pointer';
+          if (iconEl) iconEl.className = 'w-[18px] h-[18px] shrink-0 text-slate-400 group-hover:text-slate-200 sidebar-nav-icon';
           const ind = btn.querySelector('.sidebar-active-indicator');
           if (ind) ind.classList.add('hidden');
         }
       });
 
-      // Update active state on sidebar sub-buttons
-      document.querySelectorAll('.sidebar-sub-btn').forEach(btn => {
-        const sTab = btn.dataset.subtab;
-        if (sTab && sTab === targetTab) {
-          btn.classList.add('bg-cyan-950/80', 'text-cyan-300', 'font-bold', 'border-l-2', 'border-cyan-400');
-          btn.classList.remove('text-slate-400');
-        } else {
-          btn.classList.remove('bg-cyan-950/80', 'text-cyan-300', 'font-bold', 'border-l-2', 'border-cyan-400');
-          btn.classList.add('text-slate-400');
-        }
-      });
-
-      // Update breadcrumb title and badge in top bar
+      // Update whisper-quiet header breadcrumb (Parent / Active View)
+      const breadcrumbParents = {
+        console: 'Workspace',
+        floor: 'Workspace',
+        'chat-agents': 'Workspace',
+        workflows: 'Workspace',
+        crons: 'Workspace',
+        roster: 'Intelligence',
+        'models-agents': 'Intelligence',
+        'models-memory': 'Intelligence',
+        'models-failover': 'Intelligence',
+        'models-reasoning': 'Intelligence',
+        'system-dispatcher': 'Intelligence',
+        'models-library': 'Intelligence',
+        memory: 'Intelligence',
+        'tools-configured': 'Intelligence',
+        'tools-catalog': 'Intelligence',
+        'tools-matrix': 'Intelligence',
+        'self-evolving': 'System',
+        'system-profile': 'System',
+        security: 'System',
+        'system-gateways': 'System',
+        'system-storage': 'System',
+        'system-daemon': 'System',
+        'system-logs': 'System',
+        guide: 'NexusDesk'
+      };
       const breadcrumbTitles = {
+        console: 'War Rooms',
         floor: 'AgentFloor',
-        console: 'Call Agent',
-        roster: 'Agent Roster',
-        memory: 'Memory Vault',
-        'tools-matrix': 'Tools Privilege Matrix',
-        'tools-configured': 'Configured Daemons',
-        'tools-catalog': 'Verified MCP Catalog',
-        'models-agents': 'Models & Roles',
-        'models-failover': 'Global Failover Chain',
-        'models-reasoning': 'Reasoning Budgets',
-        'models-memory': 'Context Meters',
-        'models-library': 'Model Specifications',
-        'chat-agents': 'Chat Agents & Multi-SIM Workspaces',
-        crons: 'Autonomous Cron Pipelines',
-        workflows: 'Multi-Agent Workflows',
-        security: 'Security & Access Keys',
-        'system-daemon': 'Daemon & Restart',
-        'system-logs': 'Systemd Journal Logs',
-        'system-dispatcher': 'War Room Dispatcher Settings',
-        'system-storage': 'Storage & Archival',
-        'system-gateways': 'Outbound Gateways',
-        'system-profile': 'User Profile',
-        'self-evolving': 'Self-Evolving Hub',
-        guide: 'Feature Guide & Playbook'
+        'chat-agents': 'AI Teammates',
+        workflows: 'Automations · Workflows',
+        crons: 'Automations · Crons',
+        roster: 'Agents',
+        'models-agents': 'Agents',
+        'models-memory': 'Agents',
+        'models-failover': 'Models & Routing · Failover',
+        'models-reasoning': 'Models & Routing · Reasoning',
+        'system-dispatcher': 'Models & Routing · Dispatcher',
+        'models-library': 'Models & Routing · Library',
+        memory: 'Knowledge & Tools · Memory',
+        'tools-configured': 'Knowledge & Tools · Active MCP',
+        'tools-catalog': 'Knowledge & Tools · Catalog',
+        'tools-matrix': 'Knowledge & Tools · Privileges',
+        'self-evolving': 'Self-Evolving',
+        'system-profile': 'Settings · Profile',
+        security: 'Settings · Security & Keys',
+        'system-gateways': 'Settings · Channels & Gateways',
+        'system-storage': 'Settings · Storage & Retention',
+        'system-daemon': 'Settings · Service & Logs',
+        'system-logs': 'Settings · Service & Logs',
+        guide: 'Help & Playbook'
       };
-      const breadcrumbBadges = {
-        floor: 'VIRTUAL OFFICE',
-        console: 'VOICE CONSOLE',
-        roster: 'FLEET ROSTER',
-        memory: 'KNOWLEDGE VAULT',
-        'tools-matrix': 'PRIVILEGES',
-        'tools-configured': 'ACTIVE DAEMONS',
-        'tools-catalog': 'VERIFIED MCP',
-        'models-agents': 'ROLES & LLM',
-        'models-failover': 'FAILOVER CHAIN',
-        'models-reasoning': 'THINKING EFFORT',
-        'models-memory': 'CONTEXT METERS',
-        'models-library': 'MODEL SPECS',
-        'chat-agents': 'SIM AUTOMATION',
-        crons: 'CRON JOBS',
-        workflows: 'MULTI-AGENT DAG',
-        security: 'ACCESS KEYS',
-        'system-daemon': 'SYSTEMD SERVICE',
-        'system-logs': 'JOURNALCTL',
-        'system-dispatcher': 'DISPATCHER RULES',
-        'system-storage': 'RETENTION & ARCHIVES',
-        'system-gateways': 'OPERATOR ALERTS',
-        'self-evolving': 'OBSERVABILITY & BACKLOG',
-        guide: 'HELP & DOCS'
-      };
+
+      const bParentEl = document.getElementById('header-breadcrumb-parent');
+      if (bParentEl) bParentEl.innerText = breadcrumbParents[targetTab] || 'Workspace';
 
       const bTitleEl = document.getElementById('header-breadcrumb-title');
-      if (bTitleEl) bTitleEl.innerText = breadcrumbTitles[targetTab] || targetTab.toUpperCase();
+      if (bTitleEl) bTitleEl.innerText = breadcrumbTitles[targetTab] || targetTab;
 
       const bBadgeEl = document.getElementById('header-breadcrumb-badge');
-      if (bBadgeEl) bBadgeEl.innerText = breadcrumbBadges[targetTab] || 'COMMAND HUB';
+      if (bBadgeEl) bBadgeEl.innerText = breadcrumbTitles[targetTab] || '';
 
       if (targetTab === 'console') renderConsoleAgentCards();
       if (targetTab === 'guide' && typeof renderGuideTab === 'function') renderGuideTab();
@@ -236,11 +242,19 @@
         loadWorkflowsDAG();
         if (typeof loadWorkflowRunsHistory === 'function') loadWorkflowRunsHistory();
       }
-      if (targetTab === 'roster') renderFleetRoster();
+      if (targetTab === 'roster') {
+        renderFleetRoster();
+        if (typeof loadModelsConfig === 'function') loadModelsConfig();
+        if (typeof loadAgentMemorySpecs === 'function') loadAgentMemorySpecs();
+      }
       if (targetTab === 'security') syncSecuritySettingsTab();
       if (targetTab === 'system-gateways' && typeof loadGateways === 'function') loadGateways();
       if (targetTab === 'system-storage' && typeof loadSystemStorage === 'function') loadSystemStorage();
       if (targetTab === 'system-profile' && typeof loadUserProfileSettings === 'function') loadUserProfileSettings();
+      if (targetTab === 'system-daemon') {
+        refreshDaemonTelemetry();
+        refreshDaemonLogs();
+      }
       if (targetTab === 'self-evolving' && typeof fetchSelfEvolvingData === 'function') fetchSelfEvolvingData();
     }
 
@@ -403,7 +417,7 @@
     }
 
     function initSidebarGroups() {
-      const groups = ['operations', 'models', 'tools', 'automation', 'system'];
+      const groups = ['workspace', 'fleet', 'platform'];
       groups.forEach(g => {
         const saved = localStorage.getItem(`nexusdesk_grp_${g}`);
         if (saved === 'collapsed') {
@@ -435,13 +449,13 @@
         const headerStatus = document.getElementById('header-daemon-status');
         if (headerDot && headerStatus) {
           if (data.active) {
-            headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-            headerStatus.className = 'text-[10px] text-emerald-300 font-semibold font-mono tracking-tight';
-            headerStatus.innerText = 'nexusdesk: active';
+            headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            headerStatus.className = 'font-medium text-slate-400';
+            headerStatus.innerText = 'All systems nominal';
           } else {
             headerDot.className = 'w-2 h-2 rounded-full bg-rose-500';
-            headerStatus.className = 'text-[10px] text-rose-300 font-semibold font-mono tracking-tight';
-            headerStatus.innerText = `nexusdesk: ${(data.status || 'stopped').toLowerCase()}`;
+            headerStatus.className = 'font-medium text-rose-400';
+            headerStatus.innerText = `Service ${(data.status || 'stopped').toLowerCase()}`;
           }
         }
 
@@ -466,6 +480,32 @@
         if (pidEl && data.pid) pidEl.innerText = data.pid;
         if (memEl && data.memory_mb) memEl.innerText = `${data.memory_mb} MB`;
         if (startEl && data.started_at) startEl.innerText = data.started_at;
+        const hpEl = document.getElementById('daemon-info-hostport');
+        const activeHosts = Array.isArray(data.hosts) && data.hosts.length ? data.hosts : [data.host || '127.0.0.1'];
+        if (hpEl && data.port) hpEl.innerText = activeHosts.map(h => `${h}:${data.port}`).join(', ');
+        if (!window.__daemonNetDirty) {
+          const portIn = document.getElementById('daemon-port-input');
+          if (portIn && data.port && document.activeElement !== portIn) portIn.value = data.port;
+          const checklist = document.getElementById('daemon-hosts-checklist');
+          if (checklist && Array.isArray(data.available_interfaces)) {
+            const activeSet = new Set(activeHosts);
+            checklist.innerHTML = data.available_interfaces.map(item => {
+              const locked = !!item.locked;
+              const checked = locked || activeSet.has(item.ip);
+              const safeIp = String(item.ip).replace(/"/g, '&quot;');
+              const safeLabel = String(item.label || item.iface || '').replace(/</g, '&lt;');
+              return `
+                <label class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#090b0f] border border-white/[0.08] ${locked ? 'opacity-90 cursor-not-allowed' : 'hover:border-white/20 cursor-pointer'} text-xs text-slate-200 transition">
+                  <input type="checkbox" class="daemon-host-cb accent-emerald-500 shrink-0" value="${safeIp}" ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''} onchange="window.__daemonNetDirty = true" />
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-xs font-medium text-white whitespace-nowrap">${safeIp}</span>
+                    <span class="text-[11px] ${locked ? 'text-emerald-400' : 'text-slate-400'} truncate">${safeLabel}</span>
+                  </div>
+                </label>
+              `;
+            }).join('');
+          }
+        }
       } catch (e) {
         console.warn('Failed to fetch daemon telemetry:', e);
       }
@@ -591,10 +631,158 @@
       });
       const mainEl = document.querySelector('main');
       if (mainEl) observer.observe(mainEl, { attributes: true, subtree: true, attributeFilter: ['class'] });
+
+      // Popout fullscreen mode for AgentFloor (/?popout=floor#floor)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('popout') === 'floor') {
+          document.body.classList.add('floor-popout-mode');
+          const sb = document.getElementById('main-sidebar');
+          const hdr = document.querySelector('header');
+          const ftr = document.getElementById('main-footer');
+          const popBtn = document.getElementById('btn-floor-popout');
+          if (sb) sb.classList.add('hidden');
+          if (hdr) hdr.classList.add('hidden');
+          if (ftr) ftr.classList.add('hidden');
+          if (popBtn) popBtn.classList.add('hidden');
+          if (typeof switchMainTab === 'function') switchMainTab('floor');
+        }
+      } catch (e) {}
     });
+
+    async function saveDaemonNetworkSettings() {
+      const portEl = document.getElementById('daemon-port-input');
+      const msgEl = document.getElementById('daemon-network-msg');
+      const port = parseInt(portEl ? portEl.value : '9200', 10);
+      const checkedHosts = Array.from(document.querySelectorAll('.daemon-host-cb:checked')).map(cb => cb.value);
+      if (!checkedHosts.includes('0.0.0.0') && !checkedHosts.includes('127.0.0.1')) {
+        checkedHosts.unshift('127.0.0.1');
+      }
+      if (isNaN(port) || port < 1024 || port > 65535) {
+        if (msgEl) { msgEl.innerText = 'Port must be 1024–65535'; msgEl.className = 'text-[11px] font-mono text-rose-400'; }
+        return;
+      }
+      const summary = checkedHosts.map(h => `${h}:${port}`).join(', ');
+      if (!confirm(`Update listening interfaces to:\n${summary}\n\nRestart NexusDesk now?`)) return;
+      try {
+        const res = await fetch('/api/system/daemon/network', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ port, hosts: checkedHosts })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to save network settings');
+        window.__daemonNetDirty = false;
+        if (msgEl) { msgEl.innerText = `Saved (${checkedHosts.join(', ')}:${port}) — restarting...`; msgEl.className = 'text-[11px] font-mono text-emerald-400'; }
+        try { await fetch('/api/system/restart', { method: 'POST' }); } catch (_) {}
+        showRestartReconnectingOverlay();
+        setTimeout(() => {
+          const nextUrl = `${window.location.protocol}//${window.location.hostname}:${port}/#system-daemon`;
+          window.location.href = nextUrl;
+        }, 3800);
+      } catch (e) {
+        if (msgEl) { msgEl.innerText = e.message || 'Save failed'; msgEl.className = 'text-[11px] font-mono text-rose-400'; }
+      }
+    }
 
     window.refreshDaemonTelemetry = refreshDaemonTelemetry;
     window.refreshDaemonLogs = refreshDaemonLogs;
     window.confirmRestartNexusDesk = confirmRestartNexusDesk;
+    window.saveDaemonNetworkSettings = saveDaemonNetworkSettings;
+
+    // =========================================================================
+    // OBSIDIAN COMMAND PALETTE (⌘K / Ctrl+K)
+    // =========================================================================
+    const NEXUS_CMDK_ITEMS = [
+      { label: 'War Rooms & Chat', group: 'Workspace', run: () => switchMainTab('console') },
+      { label: 'AgentFloor', group: 'Workspace', run: () => switchMainTab('floor') },
+      { label: 'AI Teammates', group: 'Workspace', run: () => switchMainTab('chat-agents') },
+      { label: 'Automations · Workflows (DAG)', group: 'Workspace', run: () => switchMainTab('workflows') },
+      { label: 'Automations · Crons & Schedules', group: 'Workspace', run: () => switchMainTab('crons') },
+      { label: 'Agents (Roster, Roles & Context)', group: 'Intelligence', run: () => switchMainTab('roster') },
+      { label: 'Models & Routing · Failover Chain', group: 'Intelligence', run: () => switchMainTab('models-failover') },
+      { label: 'Models & Routing · Reasoning Budgets', group: 'Intelligence', run: () => switchMainTab('models-reasoning') },
+      { label: 'Models & Routing · Dispatcher Rules', group: 'Intelligence', run: () => switchMainTab('system-dispatcher') },
+      { label: 'Models & Routing · Model Library', group: 'Intelligence', run: () => switchMainTab('models-library') },
+      { label: 'Knowledge & Tools · Memory & Skills', group: 'Intelligence', run: () => switchMainTab('memory') },
+      { label: 'Knowledge & Tools · Active MCP Servers', group: 'Intelligence', run: () => switchMainTab('tools-configured') },
+      { label: 'Knowledge & Tools · MCP Catalog', group: 'Intelligence', run: () => switchMainTab('tools-catalog') },
+      { label: 'Knowledge & Tools · Privilege Matrix', group: 'Intelligence', run: () => switchMainTab('tools-matrix') },
+      { label: 'Self-Evolving Hub', group: 'System', run: () => switchMainTab('self-evolving') },
+      { label: 'Settings · Profile', group: 'System', run: () => switchMainTab('system-profile') },
+      { label: 'Settings · Security & Keys', group: 'System', run: () => switchMainTab('security') },
+      { label: 'Settings · Channels & Gateways', group: 'System', run: () => switchMainTab('system-gateways') },
+      { label: 'Settings · Storage & Retention', group: 'System', run: () => switchMainTab('system-storage') },
+      { label: 'Settings · Service & Logs', group: 'System', run: () => switchMainTab('system-daemon') },
+      { label: 'Deploy Native Agent', group: 'Action', run: () => { if (typeof openSpawnNativeAgentModal === 'function') openSpawnNativeAgentModal(); } },
+      { label: 'Add Custom MCP Server', group: 'Action', run: () => { if (typeof openMcpConfigModal === 'function') openMcpConfigModal(''); } },
+      { label: 'Sync Active Fleet', group: 'Action', run: () => { if (typeof syncAllFleetState === 'function') syncAllFleetState(true); } },
+      { label: 'Toggle Sidebar Rail', group: 'Action', run: () => toggleSidebarCollapse() },
+      { label: 'Help & Playbook', group: 'System', run: () => switchMainTab('guide') },
+    ];
+
+    window._nexusCmdkFiltered = NEXUS_CMDK_ITEMS;
+
+    function openNexusCommandPalette() {
+      const modal = document.getElementById('nexus-cmdk-modal');
+      const inp = document.getElementById('nexus-cmdk-input');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 20); }
+      renderNexusCommandPalette('');
+    }
+
+    function closeNexusCommandPalette() {
+      const modal = document.getElementById('nexus-cmdk-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function runNexusCommandPaletteIndex(idx) {
+      const item = (window._nexusCmdkFiltered || [])[idx];
+      closeNexusCommandPalette();
+      if (item && typeof item.run === 'function') item.run();
+    }
+
+    function renderNexusCommandPalette(query) {
+      const listEl = document.getElementById('nexus-cmdk-list');
+      if (!listEl) return;
+      const q = String(query || '').trim().toLowerCase();
+      const matches = q
+        ? NEXUS_CMDK_ITEMS.filter(it => (it.label + ' ' + it.group).toLowerCase().includes(q))
+        : NEXUS_CMDK_ITEMS;
+      window._nexusCmdkFiltered = matches;
+      if (!matches.length) {
+        listEl.innerHTML = '<div class="px-3 py-6 text-center text-xs text-slate-500">No matching destinations</div>';
+        return;
+      }
+      listEl.innerHTML = matches.slice(0, 14).map((it, i) => `
+        <button type="button" onclick="runNexusCommandPaletteIndex(${i})" class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-left text-[13px] text-slate-200 hover:bg-white/[0.06] transition cursor-pointer">
+          <span class="truncate">${it.label}</span>
+          <span class="text-[10px] font-mono text-slate-500 shrink-0">${it.group}</span>
+        </button>
+      `).join('');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const modal = document.getElementById('nexus-cmdk-modal');
+        if (modal && !modal.classList.contains('hidden')) closeNexusCommandPalette();
+        else openNexusCommandPalette();
+      } else if (e.key === 'Escape') {
+        closeNexusCommandPalette();
+      } else if (e.key === 'Enter') {
+        const modal = document.getElementById('nexus-cmdk-modal');
+        if (modal && !modal.classList.contains('hidden') && document.activeElement?.id === 'nexus-cmdk-input') {
+          e.preventDefault();
+          runNexusCommandPaletteIndex(0);
+        }
+      }
+    });
+
+    window.openNexusCommandPalette = openNexusCommandPalette;
+    window.closeNexusCommandPalette = closeNexusCommandPalette;
+    window.renderNexusCommandPalette = renderNexusCommandPalette;
+    window.runNexusCommandPaletteIndex = runNexusCommandPaletteIndex;
 
 

@@ -1,84 +1,81 @@
-<div id="tab-workflows" class="hidden flex flex-col gap-4">
-      
-      <!-- Multi-Agent Workflows Header & Controls -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-4 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+<div id="tab-workflows" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+      <!-- Automations Underline Tabs -->
+      <div class="og-underline-tabs">
+        <button type="button" onclick="switchMainTab('workflows')" class="og-underline-tab active">Workflows (DAG)</button>
+        <button type="button" onclick="switchMainTab('crons')" class="og-underline-tab">Crons &amp; Schedules</button>
+      </div>
+
+      <!-- Multi-Agent Workflows Header & Controls (Borderless Obsidian Glass) -->
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-1.5">
-                <span>🔀</span> <span>MULTI-AGENT WORKFLOW PIPELINES</span>
-              </span>
-              <span id="workflow-stats-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-cyan-400">Loading...</span>
+            <div class="flex items-center gap-2.5">
+              <h1 class="text-[20px] font-semibold text-white tracking-tight">Workflows</h1>
+              <span id="workflow-stats-pill" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-300">Loading...</span>
             </div>
-            <p class="text-[11px] text-slate-400 mt-0.5">Sequential task handovers connected with visual execution arrows and multi-agent DAGs.</p>
+            <p class="text-[12.5px] text-slate-400 mt-0.5">Sequential task handovers connected with visual execution arrows and multi-agent DAGs.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="openAIWorkflowArchitectModal()" class="px-3 py-1 rounded-lg bg-cyan-900/80 hover:bg-cyan-800 text-cyan-300 border border-cyan-700/80 text-xs font-semibold flex items-center gap-1.5 shadow transition cursor-pointer" title="Synthesize workflow with AI">
-              <span>✨</span> <span>AI Architect</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openAIWorkflowArchitectModal()" class="px-3 py-1.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-200 border border-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Synthesize workflow with AI">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.3L19.5 10l-5.3 2.2L12 17.5l-2.2-5.3L4.5 10l5.3-1.7L12 3z"/></svg>
+              <span>AI Architect</span>
             </button>
-            <button onclick="openCreateWorkflowModal()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition cursor-pointer">
+            <button onclick="if(typeof switchMainTab === 'function') switchMainTab('crons')" class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.04] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium transition cursor-pointer shrink-0" title="Switch to Crons tab to view Hermes Single-Agent Prompt Workflows">
+              Hermes Crons (7) →
+            </button>
+            <button onclick="openCreateWorkflowModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
               <span>+ Create Workflow</span>
             </button>
           </div>
         </div>
 
-        <!-- Summary Strip: Workflows Total -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-xs font-mono">
-          <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800/80 flex items-center justify-between">
-            <span class="text-slate-400 text-[11px]">Total Workflows</span>
-            <span id="stat-workflow-total" class="text-white font-bold">0</span>
+        <!-- Inline KPI Metadata Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="og-card px-3.5 py-2.5 flex items-center justify-between">
+            <span class="text-slate-400 text-[11.5px]">Total Workflows</span>
+            <span id="stat-workflow-total" class="text-white font-semibold font-mono">0</span>
           </div>
-          <div class="p-2 rounded-lg bg-cyan-950/40 border border-cyan-900/60 flex items-center justify-between">
-            <span class="text-cyan-400 text-[11px]">Active Pipelines</span>
-            <span id="stat-workflow-active" class="text-cyan-300 font-bold">0</span>
+          <div class="og-card px-3.5 py-2.5 flex items-center justify-between">
+            <span class="text-slate-400 text-[11.5px]">Active Pipelines</span>
+            <span id="stat-workflow-active" class="text-emerald-400 font-semibold font-mono">0</span>
           </div>
-          <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800/80 flex items-center justify-between">
-            <span class="text-slate-400 text-[11px]">Engine</span>
-            <span class="text-emerald-400 font-bold text-[10px]">NexusDesk DAG</span>
+          <div class="og-card px-3.5 py-2.5 flex items-center justify-between">
+            <span class="text-slate-400 text-[11.5px]">Engine</span>
+            <span class="text-slate-200 font-medium text-[11px] font-mono">NexusDesk DAG</span>
           </div>
-          <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800/80 flex items-center justify-between">
-            <span class="text-slate-400 text-[11px]">Cron Bridged</span>
-            <span id="stat-workflow-bridged" class="text-amber-400 font-bold">2</span>
+          <div class="og-card px-3.5 py-2.5 flex items-center justify-between">
+            <span class="text-slate-400 text-[11.5px]">Cron Bridged</span>
+            <span id="stat-workflow-bridged" class="text-slate-200 font-semibold font-mono">2</span>
           </div>
         </div>
 
-        <!-- Toolbar: Search Filter, Engine Chips & View Mode Switcher -->
-        <div class="flex flex-col gap-2.5 mb-3 p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/90 text-xs font-mono">
-          <!-- Top Row: Engine Filter Chips & Hermes Jump Link -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/60 pb-2">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-slate-500 text-[11px] font-bold uppercase tracking-wider mr-1">Filter Pipelines:</span>
-              <button id="btn-wf-filter-all" onclick="filterWorkflowsByEngine('all')" class="px-2.5 py-1 rounded text-[11px] font-semibold transition bg-cyan-950 text-cyan-300 border border-cyan-800 shadow-sm cursor-pointer" title="Show all multi-agent DAG pipelines">
-                <span>All Pipelines</span> (<span id="count-wf-all">0</span>)
-              </button>
-              <button id="btn-wf-filter-bridged" onclick="filterWorkflowsByEngine('bridged')" class="px-2.5 py-1 rounded text-[11px] font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent hover:border-slate-800 cursor-pointer" title="Workflows triggered by scheduled Hermes cron timers">
-                <span>⏰ Bridged to Cron</span> (<span id="count-wf-bridged">0</span>)
-              </button>
-              <button id="btn-wf-filter-manual" onclick="filterWorkflowsByEngine('manual')" class="px-2.5 py-1 rounded text-[11px] font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent hover:border-slate-800 cursor-pointer" title="Workflows executed on-demand via UI or API">
-                <span>⚡ Manual Only</span> (<span id="count-wf-manual">0</span>)
-              </button>
-            </div>
-            <button onclick="if(typeof switchMainTab === 'function') switchMainTab('crons')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/80 text-indigo-300 text-[11px] font-semibold transition cursor-pointer shrink-0" title="Switch to Crons tab to view Hermes Single-Agent Prompt Workflows">
-              <span>🪐</span> <span>Hermes Prompt Workflows (7) ➔</span>
+        <!-- Single-Row Filter, Search & View Mode Strip -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2 border-b border-white/[0.06] text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-wf-filter-all" onclick="filterWorkflowsByEngine('all')" class="px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition bg-white/[0.08] text-white border border-white/[0.1] cursor-pointer" title="Show all multi-agent DAG pipelines">
+              <span>All</span> (<span id="count-wf-all">0</span>)
+            </button>
+            <button id="btn-wf-filter-bridged" onclick="filterWorkflowsByEngine('bridged')" class="px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition text-slate-400 hover:text-slate-200 border border-transparent hover:border-white/[0.08] cursor-pointer" title="Workflows triggered by scheduled Hermes cron timers">
+              <span>Cron Bridged</span> (<span id="count-wf-bridged">0</span>)
+            </button>
+            <button id="btn-wf-filter-manual" onclick="filterWorkflowsByEngine('manual')" class="px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition text-slate-400 hover:text-slate-200 border border-transparent hover:border-white/[0.08] cursor-pointer" title="Workflows executed on-demand via UI or API">
+              <span>Manual</span> (<span id="count-wf-manual">0</span>)
             </button>
           </div>
 
-          <!-- Bottom Row: Search Box & View Mode (Master-Detail / Wide Cards) -->
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div class="flex-1 flex items-center gap-2">
-              <span class="text-slate-500">🔍</span>
-              <input id="wf-search-input" type="text" oninput="handleWorkflowSearch(this.value)" placeholder="Filter workflows by name, action, or agent..." class="w-full bg-transparent text-slate-200 placeholder-slate-500 text-xs font-mono focus:outline-none" />
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="relative flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg px-2.5 py-1 w-full sm:w-64">
+              <svg class="w-3.5 h-3.5 text-slate-500 mr-2 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input id="wf-search-input" type="text" oninput="handleWorkflowSearch(this.value)" placeholder="Filter workflows..." class="w-full bg-transparent text-slate-200 placeholder-slate-500 text-xs focus:outline-none" />
               <button id="wf-search-clear" onclick="clearWorkflowSearch()" class="hidden text-slate-500 hover:text-slate-300 text-xs px-1 cursor-pointer">&times;</button>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
-                <button id="btn-wf-view-master" onclick="switchWorkflowViewMode('master_detail')" class="px-2.5 py-1 rounded text-[11px] font-semibold transition flex items-center gap-1.5 bg-cyan-950 text-cyan-300 border border-cyan-800 shadow-sm cursor-pointer" title="Master-Detail View (Expansive DAG Canvas)">
-                  <span>🗂️</span> <span>Master-Detail</span>
-                </button>
-                <button id="btn-wf-view-wide" onclick="switchWorkflowViewMode('wide_cards')" class="px-2.5 py-1 rounded text-[11px] font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 cursor-pointer" title="Wide Cards View (Collapsible Accordion)">
-                  <span>🔲</span> <span>Wide Cards</span>
-                </button>
-              </div>
+            <div class="flex items-center bg-[#11141b] p-0.5 rounded-lg border border-white/[0.08]">
+              <button id="btn-wf-view-master" onclick="switchWorkflowViewMode('master_detail')" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition flex items-center gap-1 bg-white/[0.08] text-white cursor-pointer" title="Master-Detail View (Expansive DAG Canvas)">
+                <span>Master-Detail</span>
+              </button>
+              <button id="btn-wf-view-wide" onclick="switchWorkflowViewMode('wide_cards')" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition flex items-center gap-1 text-slate-400 hover:text-slate-200 cursor-pointer" title="Wide Cards View (Collapsible Accordion)">
+                <span>Cards</span>
+              </button>
             </div>
           </div>
         </div>
@@ -90,8 +87,8 @@
             <!-- Populated dynamically with compact workflow items -->
           </div>
           <!-- Right Stage: Expansive DAG Canvas -->
-          <div id="wf-detail-stage" class="flex-1 w-full min-w-0 overflow-hidden bg-slate-950 p-4 rounded-xl border border-slate-800 shadow-lg">
-            <div class="text-center py-10 text-slate-500 font-mono text-xs">Select a workflow to inspect its sequence DAG.</div>
+          <div id="wf-detail-stage" class="flex-1 w-full min-w-0 overflow-hidden bg-[#0d1016] p-5 rounded-2xl border border-white/[0.07] shadow-lg">
+            <div class="text-center py-10 text-slate-500 text-xs">Select a workflow to inspect its sequence DAG.</div>
           </div>
         </div>
 
@@ -99,61 +96,59 @@
         <div id="workflows-wide-container" class="hidden grid grid-cols-1 xl:grid-cols-2 gap-4">
           <!-- Populated dynamically with wide cards -->
         </div>
-
       </div>
 
-      <!-- Live Workflow Execution Monitor & Runs Inspector (BL-AUTO-36) -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-4 shadow-xl">
+      <!-- Borderless Execution History & Live Runner Monitor (BL-AUTO-36) -->
+      <div class="pt-4 border-t border-white/[0.07]">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-1.5">
-              <span>⚡</span> <span>LIVE RUNNER MONITOR &amp; EXECUTION HISTORY</span>
-            </span>
-            <span id="runner-active-status-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400">Idle</span>
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[15px] font-semibold text-white">Execution History</h2>
+            <span id="runner-active-status-pill" class="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-400">Idle</span>
           </div>
-          <button onclick="loadWorkflowRunsHistory()" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700 text-xs font-mono transition flex items-center gap-1 cursor-pointer">
-            <span>🔄</span> <span>Refresh Runs</span>
+          <button onclick="loadWorkflowRunsHistory()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span>Refresh</span>
           </button>
         </div>
 
         <!-- Approval Gate Alert Banner (Hidden by default, shown when a step pauses) -->
-        <div id="workflow-approval-banner" class="hidden p-3.5 mb-3 rounded-xl border border-amber-600/80 bg-amber-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-pulse">
+        <div id="workflow-approval-banner" class="hidden p-3.5 mb-3 rounded-xl border border-amber-500/40 bg-[#11141b] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <span class="text-xl">⚠️</span>
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
             <div>
-              <div class="text-xs font-bold text-amber-200 font-mono flex items-center gap-2">
-                <span>APPROVAL GATE WAITING:</span>
-                <span id="approval-gate-run-id" class="text-cyan-300"></span>
+              <div class="text-xs font-semibold text-amber-200 flex items-center gap-2">
+                <span>Approval Gate Waiting:</span>
+                <span id="approval-gate-run-id" class="font-mono text-slate-200"></span>
               </div>
-              <p id="approval-gate-desc" class="text-[11px] text-amber-300/90 font-mono mt-0.5"></p>
+              <p id="approval-gate-desc" class="text-[11px] text-slate-400 mt-0.5"></p>
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <button onclick="submitApprovalDecision(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition shadow cursor-pointer">
-              ✅ Approve &amp; Continue
+            <button onclick="submitApprovalDecision(true)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold transition shadow-sm cursor-pointer">
+              Approve &amp; Continue
             </button>
-            <button onclick="submitApprovalDecision(false)" class="px-3 py-1.5 rounded-xl bg-rose-950 text-rose-300 border border-rose-900 hover:bg-rose-900 font-mono text-xs font-semibold transition cursor-pointer">
-              ✕ Cancel Run
+            <button onclick="submitApprovalDecision(false)" class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 text-xs font-medium transition cursor-pointer">
+              Cancel Run
             </button>
           </div>
         </div>
 
         <!-- Table of Recent Execution Runs -->
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono">
+          <table class="w-full text-left text-xs">
             <thead>
-              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
-                <th class="py-2 px-2.5">RUN ID</th>
-                <th class="py-2 px-3">PIPELINE</th>
-                <th class="py-2 px-2.5">ENGINE / TRIGGER</th>
-                <th class="py-2 px-3">STATUS</th>
-                <th class="py-2 px-3">DURATION</th>
-                <th class="py-2 px-3">STARTED</th>
-                <th class="py-2 px-3 text-right">ACTION</th>
+              <tr class="border-b border-white/[0.07] text-slate-500 text-[11px] uppercase tracking-wider">
+                <th class="py-2.5 px-2.5 font-medium">Run ID</th>
+                <th class="py-2.5 px-3 font-medium">Pipeline</th>
+                <th class="py-2.5 px-2.5 font-medium">Engine / Trigger</th>
+                <th class="py-2.5 px-3 font-medium">Status</th>
+                <th class="py-2.5 px-3 font-medium">Duration</th>
+                <th class="py-2.5 px-3 font-medium">Started</th>
+                <th class="py-2.5 px-3 text-right font-medium">Action</th>
               </tr>
             </thead>
-            <tbody id="workflow-runs-table-body" class="divide-y divide-slate-800/60">
-              <tr><td colspan="7" class="py-3 text-center text-slate-500">No active or historical workflow runs recorded yet.</td></tr>
+            <tbody id="workflow-runs-table-body" class="divide-y divide-white/[0.05] font-mono text-[11.5px]">
+              <tr><td colspan="7" class="py-4 text-center text-slate-500 font-sans">No active or historical workflow runs recorded yet.</td></tr>
             </tbody>
           </table>
         </div>

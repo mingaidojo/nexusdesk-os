@@ -1,146 +1,133 @@
-<div id="tab-floor" class="flex flex-col gap-4">
+<div id="tab-floor" class="hidden flex flex-col gap-2.5 flex-1 min-h-0 h-full overflow-hidden">
       
-      <!-- Top Canvas Controls & Status Bar -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-3 sm:p-3.5 flex flex-wrap justify-between items-center shadow-lg gap-2.5 sm:gap-3">
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span class="text-xs font-pixel text-emerald-400">AGENTFLOOR</span>
-          <span class="text-[10px] bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded font-mono hidden sm:inline-block">
-            VIRTUAL OFFICE • AUTONOMOUS AGENT SIMULATION
-          </span>
-          <span id="floor-activity-status" class="text-xs text-slate-400 font-mono w-full sm:w-auto">Checking fleet status...</span>
+      <!-- Top Single-Row Obsidian Glass Control Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-white/[0.06] shrink-0">
+        <!-- Left: Title + Inline Hermes Synced Status -->
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h1 class="text-[18px] font-semibold text-white tracking-tight">AgentFloor</h1>
+          <div id="hermes-runtime-banner" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#11141b] border border-white/[0.08] text-[11px] text-slate-300">
+            <span id="runtime-status-dot" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+            <span id="runtime-status-text" class="truncate max-w-[260px] sm:max-w-[380px]">Connecting to live agent telemetry...</span>
+            <span id="runtime-active-badge" class="hidden sm:inline-flex items-center gap-1 text-[10.5px] text-slate-400 font-mono border-l border-white/[0.08] pl-2">
+              <span>Scanning turns...</span>
+            </span>
+          </div>
+          <span id="floor-activity-status" class="hidden">Checking fleet status...</span>
         </div>
 
-        <!-- Safe-Spaced Grouped Toolbar: [1. View & Theme] | [2. Simulation Commands] | [3. Voice & Audio] -->
-        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <!-- CLUSTER 1: Viewport & Theme Dropdowns -->
-          <div class="flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl px-2 py-1 shadow-inner">
-            <!-- Theme Selector -->
-            <div class="flex items-center bg-slate-900/90 border border-slate-700/80 rounded-lg px-1.5 py-0.5" title="Select Office Color & Material Theme">
-              <span class="text-[11px] select-none">🎨</span>
-              <select id="select-floor-theme" onchange="changeFloorTheme(this.value)" class="bg-transparent text-slate-200 text-[11px] font-mono px-1 py-0.5 rounded focus:outline-none cursor-pointer">
-                <option value="techloft" class="bg-[#161b22] text-amber-300">Tech Loft Oak</option>
-                <option value="cyberpunk" class="bg-[#161b22] text-cyan-300">Cyberpunk Dark</option>
-                <option value="retro8bit" class="bg-[#161b22] text-purple-300">Retro 8-Bit</option>
-                <option value="executive" class="bg-[#161b22] text-emerald-300">Executive Penthouse</option>
-              </select>
-            </div>
+        <!-- Right: Clean Monochrome Thin-Stroke Controls -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Theme Selector -->
+          <select id="select-floor-theme" onchange="changeFloorTheme(this.value)" class="h-8 bg-[#11141b] hover:bg-white/[0.05] border border-white/[0.08] text-slate-200 text-[11.5px] font-medium px-2.5 rounded-lg focus:outline-none cursor-pointer transition" title="Select Office Color & Material Theme">
+            <option value="techloft" class="bg-[#11141b] text-slate-200">Tech Loft Oak</option>
+            <option value="cyberpunk" class="bg-[#11141b] text-slate-200">Cyberpunk Dark</option>
+            <option value="retro8bit" class="bg-[#11141b] text-slate-200">Retro 8-Bit</option>
+            <option value="executive" class="bg-[#11141b] text-slate-200">Executive Penthouse</option>
+          </select>
 
-            <!-- Room Visualization Mode Dropdown (Safe-Space) -->
-            <div class="flex items-center bg-slate-900/90 border border-cyan-800/70 rounded-lg px-1.5 py-0.5" title="Switch Room & Agent Visualization Engine">
-              <span class="text-[11px] select-none">👁️</span>
-              <select id="select-floor-view-mode" onchange="setFloorViewMode(this.value)" class="bg-transparent text-cyan-300 text-[11px] font-mono font-semibold px-1 py-0.5 rounded focus:outline-none cursor-pointer">
-                <option value="hd_loft" class="bg-[#161b22] text-amber-300">✨ Detailed Pixel Loft (HD)</option>
-                <option value="2d" class="bg-[#161b22] text-cyan-300">🗺️ 2D Blueprint</option>
-                <option value="3d" class="bg-[#161b22] text-emerald-300">🧊 3D Voxel (Iso)</option>
-              </select>
-            </div>
+          <!-- Room Visualization Mode Dropdown -->
+          <select id="select-floor-view-mode" onchange="setFloorViewMode(this.value)" class="h-8 bg-[#11141b] hover:bg-white/[0.05] border border-white/[0.08] text-slate-200 text-[11.5px] font-medium px-2.5 rounded-lg focus:outline-none cursor-pointer transition" title="Switch Room & Agent Visualization Engine">
+            <option value="hd_loft" class="bg-[#11141b] text-slate-200">Pixel Loft (HD)</option>
+            <option value="2d" class="bg-[#11141b] text-slate-200">2D Blueprint</option>
+            <option value="3d" class="bg-[#11141b] text-slate-200">3D Voxel (Iso)</option>
+          </select>
 
-            <!-- 3D Iso Camera Rotate Button (Shown only in 3D Voxel mode) -->
-            <button type="button" id="btn-iso-rotate" onclick="rotateIsoCamera()" class="px-2 py-1 rounded-lg bg-amber-950/60 border border-amber-700/70 text-[10px] font-mono font-bold transition text-amber-300 hover:text-amber-100 cursor-pointer hidden" title="Rotate Isometric Voxel Camera 90°">🔄 0°</button>
-          </div>
+          <!-- 3D Iso Camera Rotate Button (Shown only in 3D Voxel mode) -->
+          <button type="button" id="btn-iso-rotate" onclick="rotateIsoCamera()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono font-semibold transition text-slate-200 cursor-pointer hidden" title="Rotate Isometric Voxel Camera 90°">0°</button>
 
-          <!-- CLUSTER 2: Office Simulation Triggers (Team Briefing + Icon-Only Action Pills) -->
-          <div class="flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl px-2 py-1 shadow-inner">
-            <button type="button" onclick="triggerBriefingSimulation()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer" title="Convene all agents at the Mission Briefing Board">
-              <span>📢</span>
-              <span>Team Briefing</span>
+          <!-- Quiet 3-Icon Simulation Triggers -->
+          <div class="flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg p-0.5 gap-0.5">
+            <button type="button" onclick="triggerGossipSimulation()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Water Cooler Break (Send idle agents to break room)">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
             </button>
-            <div class="h-4 w-px bg-slate-800 mx-0.5"></div>
-            <button type="button" onclick="triggerGossipSimulation()" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-cyan-950/80 text-cyan-300 border border-slate-700/80 hover:border-cyan-600/70 text-xs flex items-center justify-center transition cursor-pointer shadow-sm" title="Water Cooler Break (Send idle agents to break room)">
-              <span>☕</span>
+            <button type="button" onclick="triggerRestroomBreak()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Restroom Break (Send idle agent to restroom annex)">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h20"/><path d="M13 20V4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16"/></svg>
             </button>
-            <button type="button" onclick="triggerRestroomBreak()" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-purple-950/80 text-purple-300 border border-slate-700/80 hover:border-purple-600/70 text-xs flex items-center justify-center transition cursor-pointer shadow-sm" title="Restroom Break (Send idle agent to restroom annex)">
-              <span>🚻</span>
-            </button>
-            <button type="button" onclick="resetAllToWork()" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 hover:border-emerald-600/70 text-xs flex items-center justify-center transition cursor-pointer shadow-sm" title="Back to Desks (Return all agents to primary workstations)">
-              <span>💻</span>
+            <button type="button" onclick="resetAllToWork()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Back to Desks (Return all agents to primary workstations)">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             </button>
           </div>
 
-          <!-- CLUSTER 3: Voice & Audio Controls -->
-          <div class="flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl px-2 py-1 shadow-inner">
-            <!-- BL-VOICE-23: Bi-Directional Voice Chat Toggle on AgentFloor -->
-            <button type="button" id="btn-floor-bidir-voice" onclick="toggleHandsFreeVoice()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 text-[11px] font-mono flex items-center gap-1.5 transition cursor-pointer shadow-sm" title="Switch ON/OFF continuous bi-directional voice chat between you and agents">
-              <span>🎙️</span>
-              <span id="floor-bidir-label" class="text-slate-300 font-mono">bi-direct</span>
-              <span id="floor-bidir-dot" class="w-2 h-2 rounded-full bg-black border border-slate-700"></span>
-            </button>
+          <!-- Voice & Shouts Controls -->
+          <button type="button" id="btn-floor-bidir-voice" onclick="toggleHandsFreeVoice()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer" title="Switch ON/OFF continuous bi-directional voice chat between you and agents">
+            <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <span id="floor-bidir-label" class="hidden xl:inline text-slate-300">Bi-Direct</span>
+            <span id="floor-bidir-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          </button>
 
-            <!-- BL-AGF-14: Voice Announcement & Shout Volume Mode Toggle -->
-            <button type="button" id="btn-shouts-filter" onclick="cycleShoutsAudioMode()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 text-[11px] font-mono flex items-center gap-1.5 transition cursor-pointer shadow-sm" title="Toggle situational agent voice announcements: ALL | CRITICAL ONLY | MUTED">
-              <span id="shouts-filter-icon">🔊</span>
-              <span class="text-slate-400 hidden sm:inline">Shouts:</span>
-              <span id="shouts-filter-label" class="font-bold text-emerald-400">ALL</span>
-            </button>
-          </div>
-        </div>
-      </div>
+          <button type="button" id="btn-shouts-filter" onclick="cycleShoutsAudioMode()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer" title="Toggle situational agent voice announcements: ALL | CRITICAL ONLY | MUTED">
+            <span id="shouts-filter-icon" class="inline-flex items-center text-slate-400">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </span>
+            <span class="text-slate-400 hidden xl:inline">Shouts:</span>
+            <span id="shouts-filter-label" class="font-semibold text-emerald-400">ALL</span>
+          </button>
 
-      <!-- Live Hermes Runtime Activity Bar -->
-      <div id="hermes-runtime-banner" class="bg-[#161b22] border border-slate-800 rounded-xl px-3 sm:px-4 py-2.5 flex flex-wrap justify-between items-center text-xs font-mono shadow-md gap-2">
-        <div class="flex items-center gap-2.5">
-          <span id="runtime-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-          <span class="text-slate-400 font-semibold uppercase text-[10px] tracking-wider">HERMES RUNTIME SYNC:</span>
-          <span id="runtime-status-text" class="text-slate-300 text-xs">Connecting to live agent telemetry...</span>
-        </div>
-        <div id="runtime-active-badge" class="flex items-center gap-1.5 text-[11px] text-cyan-400">
-          <span class="text-slate-500 text-[10px]">Scanning turns...</span>
+          <!-- Pop Out Fullscreen in New Tab -->
+          <a id="btn-floor-popout" href="/?popout=floor#floor" target="_blank" rel="noopener noreferrer" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-[11.5px] font-medium flex items-center gap-1.5 transition cursor-pointer no-underline" title="Open AgentFloor Fullscreen in a new browser tab">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            <span class="hidden lg:inline">Pop Out</span>
+          </a>
+
+          <!-- Primary White CTA -->
+          <button type="button" onclick="triggerBriefingSimulation()" class="h-8 px-3.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-[12px] font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap" title="Convene all agents at the Mission Briefing Board">
+            <span>Team Briefing</span>
+          </button>
         </div>
       </div>
 
       <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
-      <div id="floor-empty-agents-banner" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
-        <div class="flex items-center gap-2.5 text-xs font-mono text-amber-200">
-          <span class="text-base">⚠️</span>
+      <div id="floor-empty-agents-banner" class="hidden bg-[#11141b] border border-amber-500/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 text-xs text-amber-200">
           <span><strong>No active agents set.</strong> Deploy a Native Agent or CLI specialist to populate AgentFloor.</span>
         </div>
-        <button type="button" onclick="switchMainTab('roster')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold transition cursor-pointer shadow-sm shrink-0">
-          🤖 Go to Agent Roster →
+        <button type="button" onclick="switchMainTab('roster')" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold transition cursor-pointer shrink-0">
+          Go to Agents →
         </button>
       </div>
 
-      <!-- AgentFloor Pixel Office Canvas -->
-      <div class="relative bg-[#161b22] rounded-2xl overflow-hidden border border-slate-700 shadow-2xl flex justify-center items-center max-w-full overflow-x-auto select-none">
-        <canvas id="officeCanvas" width="1040" height="540" class="w-full max-w-full h-auto cursor-pointer block"></canvas>
-        <div id="canvas-tooltip" class="absolute pointer-events-none bg-slate-900/95 text-white text-[11px] px-3 py-1.5 rounded-lg border border-slate-700 hidden shadow-xl font-mono"></div>
-      </div>
+      <!-- Viewport-Locked Hero Virtual Office Stage (Fits 100% in window without scrolling) -->
+      <div class="relative flex-1 min-h-0 w-full bg-[#0d1016] rounded-2xl overflow-hidden border border-white/[0.08] shadow-2xl flex justify-center items-center select-none p-2">
+        <canvas id="officeCanvas" width="1040" height="540" class="w-full h-full object-contain cursor-pointer block"></canvas>
+        <div id="canvas-tooltip" class="absolute pointer-events-none bg-[#11141b]/95 text-slate-100 text-[11px] px-3 py-1.5 rounded-lg border border-white/[0.1] hidden shadow-xl font-mono backdrop-blur-md"></div>
 
-      <!-- Selectable Canvas Inspector Drawer (Appears when clicking canvas objects) -->
-      <div id="canvas-inspector-drawer" class="hidden bg-[#161b22] border border-cyan-800/80 rounded-xl p-4 shadow-xl select-text transition-all">
-        <div class="flex justify-between items-start gap-3">
-          <div class="flex items-center gap-2.5">
-            <span id="inspector-icon" class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center font-pixel text-sm text-cyan-400 shrink-0">🏛️</span>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 id="inspector-title" class="font-bold text-sm text-white font-pixel">INSPECTOR</h3>
-                <span id="inspector-badge" class="text-[9px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">ACTIVE</span>
+        <!-- Floating Obsidian Glass Inspector Overlay (Never pushes viewport to scroll) -->
+        <div id="canvas-inspector-drawer" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[460px] max-w-[calc(100%-1.5rem)] bg-[#11141b]/95 backdrop-blur-xl border border-white/[0.12] rounded-2xl p-4 shadow-2xl select-text transition-all z-20">
+          <div class="flex justify-between items-start gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="inspector-icon" class="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-sm text-slate-200 shrink-0">🏛️</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 id="inspector-title" class="font-semibold text-sm text-white truncate">INSPECTOR</h3>
+                  <span id="inspector-badge" class="text-[9.5px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">ACTIVE</span>
+                </div>
+                <p id="inspector-subtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">Click any room, whiteboard, or workstation to inspect.</p>
               </div>
-              <p id="inspector-subtitle" class="text-xs text-slate-400 font-mono mt-0.5">Click any room, whiteboard, or workstation to inspect and copy metadata.</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="copyInspectorDetails()" id="inspector-copy-btn" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 text-[11px] font-medium border border-white/[0.08] flex items-center gap-1 cursor-pointer transition">
+                <span>Copy Info</span>
+              </button>
+              <button type="button" onclick="closeInspectorDrawer()" class="text-slate-400 hover:text-white text-lg leading-none p-1 cursor-pointer">&times;</button>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="copyInspectorDetails()" id="inspector-copy-btn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono border border-slate-700 flex items-center gap-1 cursor-pointer">
-              <span>📋</span> <span>Copy Info</span>
-            </button>
-            <button type="button" onclick="closeInspectorDrawer()" class="text-slate-400 hover:text-white text-lg leading-none p-1 cursor-pointer">&times;</button>
+          <div id="inspector-content" class="mt-3 pt-3 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] font-mono max-h-36 overflow-y-auto custom-scrollbar">
+            <!-- Populated dynamically with selectable text -->
           </div>
-        </div>
-        <div id="inspector-content" class="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
-          <!-- Populated dynamically with selectable text -->
         </div>
       </div>
 
-      <!-- Canvas Floor Legend & Activity Keys -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center text-xs text-slate-400 gap-3">
-        <div class="flex items-center gap-4">
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span> Focused Working</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span> Strolling / Gossiping</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Checking Phone</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Snoozing at Desk (zzz)</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span> Whistling (♪ ♫)</span>
+      <!-- Compact Bottom Legend Strip -->
+      <div class="flex flex-wrap justify-between items-center text-[11px] text-slate-400 gap-3 px-1 shrink-0">
+        <div class="flex flex-wrap items-center gap-3.5">
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Working</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Strolling</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Phone</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> Snoozing</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-pink-400"></span> Whistling</span>
         </div>
-        <div class="text-[11px] font-mono text-slate-500">
-          Click any agent desk to inspect & chat directly.
+        <div class="text-[11px] text-slate-500 hidden sm:block">
+          Click any desk or whiteboard to inspect &amp; chat
         </div>
       </div>
 

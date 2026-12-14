@@ -1,26 +1,28 @@
-<div id="tab-roster" class="hidden flex flex-col gap-6">
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-2">
-              <span>🤖</span> <span>AUTONOMOUS AGENT FLEET ROSTER</span>
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5 font-mono">Workstation assignments, active roles, workspace isolation, and model pairings.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <span id="roster-native-capacity-pill" class="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-cyan-800/60 text-[11px] font-mono text-slate-300 shadow-sm">
-              <span class="text-cyan-300">⚡ Native Engine:</span> <span class="text-white font-bold">0</span>
-            </span>
-          </div>
+<div id="tab-roster" class="hidden flex flex-col gap-6 max-w-[1380px] w-full mx-auto px-1 sm:px-2 py-2">
+      <!-- Serene Page Header (No Outer Wrapper Box — Cards Float Directly on Obsidian Canvas) -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-[22px] font-semibold text-slate-100 tracking-tight leading-tight">Agents</h2>
+          <p class="text-[13px] text-slate-400 mt-1">Unified fleet directory — roles, active models, failbacks &amp; live context health.</p>
         </div>
-
-        <!-- Dynamic Grid of All Workstations (5 Active + 1 Standby) -->
-        <div id="roster-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <!-- Populated dynamically by renderFleetRoster() -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span id="roster-native-capacity-pill" class="px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.07] text-[11px] font-mono text-slate-400">
+            <span>Native:</span> <span class="text-slate-200 font-semibold">0</span>
+          </span>
+          <button type="button" onclick="if(typeof loadModelsConfig==='function') loadModelsConfig(); if(typeof loadAgentMemorySpecs==='function') loadAgentMemorySpecs();" class="px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-slate-300 hover:text-white text-[12px] font-medium transition cursor-pointer" title="Refresh models, failbacks &amp; context meters">
+            Sync
+          </button>
+          <button type="button" onclick="openCreateAgentModal()" class="px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-slate-200 hover:text-white text-[12px] font-medium transition cursor-pointer">
+            + CLI Specialist
+          </button>
+          <button type="button" onclick="openSpawnNativeAgentModal()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-[12px] font-semibold transition shadow-sm cursor-pointer">
+            + Deploy Agent
+          </button>
         </div>
       </div>
-    </div>
 
-    <!-- ============================================================== -->
-    <!-- TAB 3: 🧠 PERSISTENT MEMORY VAULT & AGENT SKILLS STUDIO -->
-    <!-- ============================================================== -->
+      <!-- Unified Obsidian Glass Grid (Roles + Models + Fallbacks + Live Context Meters) -->
+      <div id="roster-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated dynamically by renderFleetRoster() -->
+      </div>
+    </div>

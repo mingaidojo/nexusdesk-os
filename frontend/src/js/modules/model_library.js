@@ -61,6 +61,7 @@
         const data = await res.json();
         agentMemorySpecsData = data.agents || [];
         renderAgentMemorySpecs();
+        if (typeof renderFleetRoster === 'function') renderFleetRoster();
       } catch (e) {
         console.error('Failed to load agent memory specs:', e);
       }

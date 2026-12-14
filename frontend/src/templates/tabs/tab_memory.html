@@ -1,80 +1,86 @@
-<div id="tab-memory" class="hidden flex flex-col gap-4">
-      
-      <!-- Top Mode Switcher Bar: Workspace Memory vs Agent Skills Studio -->
-      <div class="bg-[#161b22]/95 border border-slate-800/90 p-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 shadow-lg">
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btn-mode-memory-files" onclick="switchMemoryStudioMode('files')" class="px-3.5 py-1.5 rounded-lg bg-cyan-900/60 border border-cyan-500/80 text-xs font-mono text-cyan-200 font-bold transition flex items-center gap-1.5 shadow-sm">
-            <span>📁</span> <span>Workspace Memory Files</span>
+<div id="tab-memory" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+      <!-- Knowledge & Tools Underline Tabs -->
+      <div class="og-underline-tabs">
+        <button type="button" onclick="switchMainTab('memory')" class="og-underline-tab active">Memory &amp; Skills</button>
+        <button type="button" onclick="switchMainTab('tools-configured')" class="og-underline-tab">Active MCP Servers</button>
+        <button type="button" onclick="switchMainTab('tools-catalog')" class="og-underline-tab">MCP Catalog</button>
+        <button type="button" onclick="switchMainTab('tools-matrix')" class="og-underline-tab">Privilege Matrix</button>
+      </div>
+
+      <!-- Top Mode Switcher Bar: Workspace Memory vs Agent Skills Studio (Borderless Obsidian Glass) -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="inline-flex items-center p-0.5 rounded-xl bg-[#11141b] border border-white/[0.08]">
+          <button type="button" id="btn-mode-memory-files" onclick="switchMemoryStudioMode('files')" class="px-3.5 py-1.5 rounded-lg bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-white transition flex items-center gap-1.5 cursor-pointer">
+            <span>Workspace Files</span>
           </button>
-          <button type="button" id="btn-mode-skills-studio" onclick="switchMemoryStudioMode('skills')" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-amber-300 transition flex items-center gap-1.5">
-            <span>🛠️</span> <span>Agent Skills Studio (SKILL.md)</span>
+          <button type="button" id="btn-mode-skills-studio" onclick="switchMemoryStudioMode('skills')" class="px-3.5 py-1.5 rounded-lg bg-transparent border border-transparent text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <span>Agent Skills (SKILL.md)</span>
           </button>
         </div>
-        <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400">
-          <span id="skills-studio-summary-badge" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-cyan-400">Mode: Workspace Files</span>
+        <div class="flex items-center gap-2 text-[11.5px] font-mono text-slate-400">
+          <span id="skills-studio-summary-badge" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07] text-slate-300">Mode: Workspace Files</span>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[680px]">
         <!-- Left Explorer Column -->
-        <div class="lg:col-span-4 bg-[#161b22] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col max-h-[720px]">
+        <div class="lg:col-span-4 bg-[#0d1016] border border-white/[0.07] rounded-2xl p-4 flex flex-col max-h-[720px]">
           <div class="flex justify-between items-center mb-3">
-            <h2 id="memory-explorer-title" class="text-xs font-bold text-slate-200 font-pixel">MEMORY EXPLORER</h2>
-            <span id="memory-explorer-subtitle" class="text-[10px] text-cyan-400 font-mono">WORKSPACE FILES</span>
+            <h2 id="memory-explorer-title" class="text-[13px] font-semibold text-white">Memory Explorer</h2>
+            <span id="memory-explorer-subtitle" class="text-[10.5px] text-slate-400 font-mono">Workspace Files</span>
           </div>
 
-          <div id="memory-agent-pills" class="flex flex-wrap gap-1.5 pb-3 border-b border-slate-800 mb-3"></div>
+          <div id="memory-agent-pills" class="flex flex-wrap gap-1.5 pb-3 border-b border-white/[0.06] mb-3"></div>
 
           <!-- Search Filter for Files / Skills -->
-          <div class="mb-2.5">
-            <input id="memory-skill-search" type="text" oninput="filterMemoryOrSkillsList(this.value)" placeholder="Filter files or skills..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500" />
+          <div class="mb-2.5 relative flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg px-2.5 py-1.5">
+            <svg class="w-3.5 h-3.5 text-slate-500 mr-2 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="memory-skill-search" type="text" oninput="filterMemoryOrSkillsList(this.value)" placeholder="Filter files or skills..." class="w-full bg-transparent text-xs text-slate-200 placeholder-slate-500 focus:outline-none" />
           </div>
 
-          <div id="memory-file-list" class="flex-1 overflow-y-auto flex flex-col gap-1.5 pr-1 font-mono text-xs">
+          <div id="memory-file-list" class="flex-1 overflow-y-auto flex flex-col gap-1 pr-1 font-mono text-xs custom-scrollbar">
             <div class="text-slate-500 text-xs">Loading workspace files...</div>
           </div>
         </div>
 
         <!-- Right Editor & Ground-Truth Inspector Column -->
-        <div class="lg:col-span-8 bg-[#161b22] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col max-h-[720px]">
-          <div class="flex flex-wrap justify-between items-center gap-3 pb-3 border-b border-slate-800 mb-3">
+        <div class="lg:col-span-8 bg-[#11141b] border border-white/[0.07] rounded-2xl p-4 flex flex-col max-h-[720px]">
+          <div class="flex flex-wrap justify-between items-center gap-3 pb-3 border-b border-white/[0.06] mb-3">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span id="editor-filename" class="font-mono text-sm font-semibold text-emerald-400 truncate">MEMORY.md</span>
-                <span id="editor-scope-badge" class="hidden text-[9px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700 uppercase">GLOBAL SKILL</span>
-                <span id="editor-save-toast" class="text-[10px] text-emerald-400 font-mono hidden bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">Saved to disk!</span>
+                <span id="editor-filename" class="font-mono text-sm font-semibold text-white truncate">MEMORY.md</span>
+                <span id="editor-scope-badge" class="hidden text-[9.5px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/[0.08] uppercase">GLOBAL SKILL</span>
+                <span id="editor-save-toast" class="text-[10.5px] text-emerald-400 font-mono hidden bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">Saved to disk</span>
               </div>
               <span id="editor-filepath" class="text-[11px] text-slate-500 font-mono block truncate mt-0.5">/home/agents_bs/workspace/orchestrator/memory/MEMORY.md</span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
               <!-- AI Tidy & Deduplicate Skill Button (BL-AUTO-37) -->
-              <button type="button" id="btn-skill-tidy-ai" onclick="openSkillTidyModal()" class="hidden px-3 py-1.5 rounded-lg border border-cyan-800 bg-cyan-950/70 hover:bg-cyan-900 text-cyan-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Use AI Architect to tidy, deduplicate and refactor SKILL.md with visual diff review">
-                <span>🧹</span>
-                <span>AI Tidy Skill</span>
+              <button type="button" id="btn-skill-tidy-ai" onclick="openSkillTidyModal()" class="hidden px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer" title="Use AI Architect to tidy, deduplicate and refactor SKILL.md with visual diff review">
+                <span>AI Tidy</span>
               </button>
 
               <!-- Skill Lock / Auto-Evolve Toggle Button (Visible in Skills Studio Mode) -->
-              <button type="button" id="btn-skill-lock-toggle" onclick="toggleActiveSkillLock()" class="hidden px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer" title="Toggle permanent read-only lock (chmod 0444 + user_locked: true) so agents cannot overwrite calibrated rules">
+              <button type="button" id="btn-skill-lock-toggle" onclick="toggleActiveSkillLock()" class="hidden px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer" title="Toggle permanent read-only lock (chmod 0444 + user_locked: true) so agents cannot overwrite calibrated rules">
                 <span id="skill-lock-icon">🔓</span>
-                <span id="skill-lock-label">AUTO-EVOLVE (Hermes Managed)</span>
+                <span id="skill-lock-label">Auto-Evolve</span>
               </button>
 
-              <button type="button" onclick="toggleEditorPreview()" id="btn-preview-toggle" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
-                Split / Preview
+              <button type="button" onclick="toggleEditorPreview()" id="btn-preview-toggle" class="px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-slate-200 text-xs font-medium transition cursor-pointer">
+                Split Preview
               </button>
-              <button type="button" onclick="saveActiveFileContent()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+              <button type="button" onclick="saveActiveFileContent()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
                 <span id="btn-save-file-label">Save File</span>
               </button>
             </div>
           </div>
 
           <!-- Ground-Truth Target Inspector Bar (Highlights IDs, GDrive folders, paths & flags) -->
-          <div id="ground-truth-inspector" class="mb-3 bg-slate-950/90 border border-slate-800/90 rounded-lg p-2.5">
+          <div id="ground-truth-inspector" class="mb-3 bg-[#090b0f] border border-white/[0.07] rounded-xl p-2.5">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <span>🎯</span> <span>Target Ground-Truth Inspector (Active IDs, Folders & Endpoints)</span>
+              <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span>Ground-Truth Targets</span>
               </span>
               <span id="ground-truth-count" class="text-[10px] font-mono text-slate-500">0 targets detected</span>
             </div>
@@ -85,8 +91,8 @@
 
           <!-- Main Editor / Split Preview Area -->
           <div id="editor-panes-wrapper" class="flex-1 grid grid-cols-1 gap-3 overflow-hidden relative min-h-[420px]">
-            <textarea id="editor-textarea" oninput="onEditorContentChange()" class="w-full h-full bg-[#0d1117] border border-slate-800 rounded-lg p-3.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500 select-text leading-relaxed resize-none"></textarea>
-            <div id="editor-preview" class="w-full h-full bg-[#0d1117] border border-slate-800 rounded-lg p-5 overflow-y-auto markdown-body select-text hidden"></div>
+            <textarea id="editor-textarea" oninput="onEditorContentChange()" class="w-full h-full bg-[#090b0f] border border-white/[0.07] rounded-xl p-3.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-white/25 select-text leading-relaxed resize-none custom-scrollbar"></textarea>
+            <div id="editor-preview" class="w-full h-full bg-[#090b0f] border border-white/[0.07] rounded-xl p-5 overflow-y-auto markdown-body select-text hidden custom-scrollbar"></div>
           </div>
         </div>
       </div>

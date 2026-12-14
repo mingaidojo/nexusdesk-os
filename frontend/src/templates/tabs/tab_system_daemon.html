@@ -1,25 +1,26 @@
-<div id="tab-system-daemon" class="hidden flex flex-col gap-6">
-      
-      <!-- Top Overview Header -->
-      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-xl bg-rose-950/80 border border-rose-800/80 flex items-center justify-center text-lg text-rose-400 font-pixel">⚙️</span>
-            <div>
-              <h2 class="text-xs font-bold text-slate-200 font-pixel flex items-center gap-2">
-                <span>NEXUSDESK DAEMON & SERVICE MANAGER</span>
-              </h2>
-              <p class="text-xs text-slate-400 mt-0.5 font-mono">Control the underlying background service daemon, inspect telemetry, or trigger a clean reload.</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="refreshDaemonTelemetry()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-xs font-mono flex items-center gap-1.5 transition cursor-pointer">
-              <span>🔄 Refresh Status</span>
-            </button>
-            <span id="daemon-badge-status" class="px-2.5 py-1 rounded bg-emerald-950/80 border border-emerald-800/80 text-[10px] text-emerald-300 font-mono font-semibold uppercase">
-              STATUS: ACTIVE (RUNNING)
-            </span>
-          </div>
+<div id="tab-system-daemon" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+      <!-- Settings Underline Tabs -->
+      <div class="og-underline-tabs">
+        <button type="button" onclick="switchMainTab('system-profile')" class="og-underline-tab">Profile</button>
+        <button type="button" onclick="switchMainTab('security')" class="og-underline-tab">Security &amp; Keys</button>
+        <button type="button" onclick="switchMainTab('system-gateways')" class="og-underline-tab">Channels &amp; Gateways</button>
+        <button type="button" onclick="switchMainTab('system-storage')" class="og-underline-tab">Storage &amp; Retention</button>
+        <button type="button" onclick="switchMainTab('system-daemon')" class="og-underline-tab active">Service &amp; Logs</button>
+      </div>
+
+      <!-- Top Overview Header (Borderless Obsidian Glass) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-[20px] font-semibold text-white tracking-tight">Service &amp; Logs</h1>
+          <p class="text-[12.5px] text-slate-400 mt-0.5">Control the underlying background service daemon, inspect telemetry, or trigger a clean reload.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="refreshDaemonTelemetry()" class="px-3 py-1.5 rounded-lg bg-[#11141b] border border-white/[0.08] hover:bg-white/[0.06] text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer">
+            <span>Refresh</span>
+          </button>
+          <span id="daemon-badge-status" class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10.5px] text-emerald-300 font-mono uppercase">
+            STATUS: ACTIVE (RUNNING)
+          </span>
         </div>
       </div>
 
@@ -95,7 +96,7 @@
               </div>
               <div class="flex justify-between items-center py-1">
                 <span class="text-slate-500">FastAPI Host / Port:</span>
-                <span class="text-indigo-400 font-bold font-mono">127.0.0.1:9200</span>
+                <span id="daemon-info-hostport" class="text-indigo-400 font-bold font-mono">127.0.0.1:9200</span>
               </div>
             </div>
           </div>
@@ -112,6 +113,59 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- Network & Listening Port Configuration -->
+      <div class="og-card p-5 flex flex-col gap-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Network &amp; Listening Port</h3>
+            <p class="text-[12px] text-slate-400 mt-0.5">Configure the listening port and bound interfaces in <code class="font-mono text-slate-300">.env</code>. <code class="font-mono text-slate-300">127.0.0.1</code> always stays active.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div class="flex items-center gap-2 bg-[#090b0f] border border-white/[0.09] focus-within:border-white/25 rounded-lg px-3 py-1.5">
+              <label for="daemon-port-input" class="text-[11px] text-slate-400 font-medium whitespace-nowrap">Port</label>
+              <input id="daemon-port-input" type="number" min="1024" max="65535" value="9200"
+                     oninput="window.__daemonNetDirty = true"
+                     class="w-20 bg-transparent text-xs text-white font-mono focus:outline-none text-right" />
+            </div>
+            <button type="button" id="btn-save-daemon-network" onclick="saveDaemonNetworkSettings()"
+                    class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap">
+              Save &amp; Restart
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Bound Interfaces</span>
+            <span id="daemon-network-msg" class="text-[11px] font-mono text-slate-400"></span>
+          </div>
+          <div id="daemon-hosts-checklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <label class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#090b0f] border border-white/[0.08] text-xs text-slate-200 cursor-not-allowed opacity-90">
+              <input type="checkbox" value="127.0.0.1" checked disabled class="accent-emerald-500 shrink-0" />
+              <div class="flex flex-col min-w-0">
+                <span class="font-mono text-xs font-medium text-white whitespace-nowrap">127.0.0.1</span>
+                <span class="text-[11px] text-emerald-400 truncate">Localhost · Always On</span>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Merged Live Systemd Journal Logs Viewer -->
+      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-bold text-slate-200 font-mono">SYSTEMD JOURNAL LOGS</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 font-mono">journalctl -u nexusdesk -n 50</span>
+          </div>
+          <button type="button" onclick="refreshDaemonLogs()" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white text-xs font-mono flex items-center gap-1.5 transition cursor-pointer">
+            <span>↻ Refresh Logs</span>
+          </button>
+        </div>
+        <pre id="daemon-systemd-logs" class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-[11px] font-mono text-emerald-400/90 overflow-x-auto min-h-[300px] max-h-[560px] overflow-y-auto custom-scrollbar select-text leading-relaxed">Loading journal logs...</pre>
       </div>
 
     </div>

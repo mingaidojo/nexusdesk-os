@@ -57,15 +57,14 @@ function renderConsoleTabs() {
   const directHtml = otherTabs.map(tab => {
     const isActive = tab.id === activeConsoleTabId;
     const activeClass = isActive
-      ? 'bg-emerald-950/90 text-emerald-200 border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.25)] font-bold'
-      : 'bg-slate-900/90 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700/80';
+      ? 'bg-[#161b24] text-white border-white/15 font-semibold'
+      : 'bg-transparent hover:bg-white/[0.04] text-slate-400 hover:text-slate-200 border-transparent';
     return `
-      <div class="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition cursor-pointer shrink-0 select-none ${activeClass}"
+      <div class="group flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition cursor-pointer shrink-0 select-none ${activeClass}"
            onclick="activateConsoleTab('${tab.id}')" title="${escRoomHtml(tab.title)}">
-        <span class="text-xs shrink-0">💬</span>
         <span class="max-w-[100px] sm:max-w-[140px] md:max-w-[170px] truncate">${escRoomHtml(tab.title)}</span>
         ${tab.closable ? `
-          <button type="button" onclick="event.stopPropagation(); closeConsoleTab('${tab.id}')" class="ml-0.5 text-slate-400 hover:text-rose-400 p-0.5 rounded hover:bg-slate-800 transition" title="Close Tab">✕</button>
+          <button type="button" onclick="event.stopPropagation(); closeConsoleTab('${tab.id}')" class="ml-0.5 text-slate-500 hover:text-rose-400 p-0.5 rounded hover:bg-white/[0.06] transition" title="Close Tab">✕</button>
         ` : ''}
       </div>`;
   }).join('');
@@ -79,21 +78,20 @@ function renderConsoleTabs() {
       return r !== rid && ((roomActivity.unread[r] || 0) > 0 || roomActivity.live.has(r));
     });
     const pillClass = warroomActive
-      ? 'bg-cyan-950/90 text-cyan-200 border-cyan-500 shadow-[0_0_10px_rgba(6,182,212,0.25)] font-bold'
-      : 'bg-slate-900/90 hover:bg-slate-800 text-slate-300 border-slate-700/80';
+      ? 'bg-[#161b24] text-white border-white/15 font-semibold'
+      : 'bg-transparent hover:bg-white/[0.04] text-slate-300 border-transparent';
     pillHtml = `
-      <div class="flex items-center gap-1 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
         <div role="button" tabindex="0" id="room-switcher-pill" onclick="toggleRoomSwitcher(event)" ondblclick="startRoomPillRename()"
-                class="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition cursor-pointer select-none ${pillClass}"
+                class="relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition cursor-pointer select-none ${pillClass}"
                 title="Switch War Room (Ctrl+K) • double-click to rename">
-          <span class="text-xs shrink-0">🛡</span>
+          <span class="w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'} shrink-0"></span>
           <span id="room-pill-name" class="max-w-[110px] sm:max-w-[170px] md:max-w-[240px] truncate">${escRoomHtml(currentRoom.title)}</span>
-          ${isLive ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" title="Live: agents working"></span>' : ''}
           <span class="text-[9px] text-slate-400">▾</span>
-          ${otherActivity ? '<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 border border-[#161b22]" title="Activity in other rooms"></span>' : ''}
+          ${otherActivity ? '<span class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400 border border-[#090b0f]" title="Activity in other rooms"></span>' : ''}
         </div>
-        ${rid !== 'general' ? `<button type="button" onclick="startRoomPillRename()" class="text-slate-400 hover:text-cyan-300 p-1 rounded transition text-xs" title="Rename War Room">✏️</button>` : ''}
-        <span id="warroom-subnav-room-badge" class="text-[8.5px] sm:text-[9.5px] font-mono px-1.5 py-0.5 rounded font-bold uppercase bg-cyan-950/90 text-cyan-300 border border-cyan-800/80 shrink-0 select-none ml-0.5" title="Active Room ID">${escRoomHtml(rid.toUpperCase())}</span>
+        ${rid !== 'general' ? `<button type="button" onclick="startRoomPillRename()" class="text-slate-500 hover:text-slate-200 p-1 rounded hover:bg-white/[0.05] transition text-xs cursor-pointer" title="Rename War Room"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>` : ''}
+        <span id="warroom-subnav-room-badge" class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-400 border border-white/[0.07] shrink-0 select-none" title="Active Room ID">${escRoomHtml(rid.toUpperCase())}</span>
       </div>`;
   }
 

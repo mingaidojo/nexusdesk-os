@@ -334,35 +334,35 @@ function appendWarRoomMessage(msg) {
     bubble.className = 'flex gap-2.5 items-start justify-end msg-user-directive';
     bubble.setAttribute('data-role', 'user-directive');
     bubble.innerHTML = `
-      <div class="bg-emerald-950/90 border border-emerald-700 px-3.5 py-2.5 rounded-xl text-xs max-w-[92%] sm:max-w-[88%] text-emerald-100 shadow-md">
-        <div class="flex items-center justify-between gap-4 mb-1 border-b border-emerald-800/80 pb-1">
-          <strong class="text-emerald-400 text-[11px] font-pixel flex items-center gap-1.5">
-            <span>👤</span> <span>${(window.nexusOperatorName || 'User').replace(/</g, '&lt;')}</span>
+      <div class="bg-[#151a24] border border-white/[0.09] px-4 py-3 rounded-2xl text-xs max-w-[92%] sm:max-w-[82%] text-slate-100 shadow-sm">
+        <div class="flex items-center justify-between gap-4 mb-1.5 border-b border-white/[0.06] pb-1.5">
+          <strong class="text-slate-200 text-[11.5px] font-semibold flex items-center gap-1.5">
+            <span>${(window.nexusOperatorName || 'User').replace(/</g, '&lt;')}</span>
           </strong>
           <div class="flex items-center gap-2">
-            <span class="text-[9px] font-mono text-emerald-400/70">${timeStr}</span>
-            <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-emerald-300/80 hover:text-emerald-100 hover:bg-emerald-900/60 transition flex items-center gap-1 cursor-pointer" title="Copy message text">
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span class="text-[10px] font-mono text-slate-500">${timeStr}</span>
+            <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
               <span class="copy-lbl">Copy</span>
             </button>
           </div>
         </div>
-        <div class="prose prose-invert prose-xs text-xs font-sans text-emerald-50 leading-relaxed">${parsedHtml}</div>
+        <div class="prose prose-invert prose-xs text-[13px] font-sans text-slate-100 leading-relaxed">${parsedHtml}</div>
       </div>
     `;
   } else if (msg.sender_type === 'system') {
     bubble.className = 'w-full my-1 flex justify-center';
     bubble.innerHTML = `
-      <div class="w-full max-w-2xl px-3.5 py-2 rounded-xl bg-slate-900/90 border border-cyan-800/60 text-xs text-slate-300 flex items-start justify-between gap-3 shadow-md">
+      <div class="w-full max-w-2xl px-3.5 py-2 rounded-xl bg-[#11141b] border border-white/[0.07] text-xs text-slate-300 flex items-start justify-between gap-3">
         <div class="flex items-start gap-2.5 flex-1 min-w-0">
-          <div class="text-cyan-400 text-sm mt-0.5 shrink-0">⚡</div>
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
           <div class="flex-1 min-w-0">
-            <div class="text-[11px] font-mono text-cyan-300">${parsedHtml}</div>
-            <div class="text-[9px] font-mono text-slate-500 mt-0.5">${timeStr}</div>
+            <div class="text-[11px] font-mono text-slate-300">${parsedHtml}</div>
+            <div class="text-[9.5px] font-mono text-slate-500 mt-0.5">${timeStr}</div>
           </div>
         </div>
-        <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer shrink-0" title="Copy message text">
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer shrink-0" title="Copy message text">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
           <span class="copy-lbl">Copy</span>
         </button>
       </div>
@@ -395,10 +395,10 @@ function appendWarRoomMessage(msg) {
     }
 
     const cardBorder = isContextError
-      ? 'border-rose-600/80 shadow-[0_0_15px_rgba(225,29,72,0.25)]'
+      ? 'border-rose-500/60'
       : (mentionsOperator
-          ? 'border-emerald-500/90 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
-          : 'border-slate-800 shadow-lg');
+          ? 'border-emerald-500/45'
+          : 'border-white/[0.07]');
 
     bubble.className = 'flex gap-3 items-start msg-agent-turn';
     bubble.setAttribute('data-role', 'agent-turn');
@@ -419,43 +419,42 @@ function appendWarRoomMessage(msg) {
     ` : '';
 
     bubble.innerHTML = `
-      <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-pixel font-bold flex-shrink-0 shadow-md mt-0.5" 
-           style="background: ${color}22; border: 1.5px solid ${color}; color: ${color};">
-        ${sender[0]}
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 mt-0.5 bg-[#161b24] border border-white/[0.1] text-slate-200">
+        ${sender.slice(0, 2)}
       </div>
-      <div class="bg-slate-900/95 border ${cardBorder} px-3.5 py-2.5 rounded-xl text-xs max-w-[92%] sm:max-w-[88%] text-slate-200 shadow-md">
-        <div class="flex items-center justify-between gap-3 mb-1.5 border-b border-slate-800/80 pb-1">
+      <div class="bg-[#11141b] border ${cardBorder} px-4 py-3 rounded-2xl text-xs max-w-[92%] sm:max-w-[85%] text-slate-200">
+        <div class="flex items-center justify-between gap-3 mb-2 border-b border-white/[0.06] pb-1.5">
           <div class="flex items-center gap-2 flex-wrap">
-            <strong class="text-white text-xs font-pixel" style="color: ${color}">${sender}</strong>
-            <span class="text-[8px] font-mono px-1.5 py-0.2 rounded font-bold uppercase border ${engStyle}">[${eng.toUpperCase()}]</span>
+            <strong class="text-white text-[13px] font-semibold">${sender}</strong>
+            <span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-400 border border-white/[0.07]">${eng}</span>
             ${turnBadgeHtml}
             ${swarmBadgeHtml}
-            ${mentionsOperator ? `<span class="text-[8px] font-mono px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold">🔔 AWAITING @USER</span>` : ''}
-            ${isContextError ? `<span class="text-[8px] font-mono px-1.5 py-0.2 rounded bg-rose-950 text-rose-300 border border-rose-600 font-bold animate-pulse">⚠️ CONTEXT LIMIT</span>` : ''}
+            ${mentionsOperator ? `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-medium">Awaiting @user</span>` : ''}
+            ${isContextError ? `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/30 font-medium animate-pulse">Context Limit</span>` : ''}
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="text-[9px] font-mono text-slate-400 whitespace-nowrap">${timeStr}</span>
-            <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer" title="Copy message text">
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span class="text-[10px] font-mono text-slate-500 whitespace-nowrap">${timeStr}</span>
+            <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
               <span class="copy-lbl">Copy</span>
             </button>
           </div>
         </div>
-        ${msg.role ? `<p class="text-[10px] text-slate-400 mb-1.5 font-mono italic">${msg.role}</p>` : ''}
+        ${msg.role ? `<p class="text-[10.5px] text-slate-400 mb-2">${msg.role}</p>` : ''}
         ${execSummaryHtml}
         ${swarmDispatchHtml}
-        <div class="prose prose-invert prose-xs text-xs font-sans text-slate-100 leading-relaxed">${parsedHtml}</div>
+        <div class="prose prose-invert prose-xs text-[13px] font-sans text-slate-200 leading-relaxed">${parsedHtml}</div>
         ${contextActionsHtml}
         ${(() => {
           // Quick jump navigation footer on substantive turns: jump up to operator request
           return `
-            <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-400">
+            <div class="mt-2.5 pt-2 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
               <div class="flex items-center gap-2">
-                <button type="button" onclick="jumpToLastUserDirective(this)" class="px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 text-emerald-400 border border-emerald-900/60 hover:border-emerald-600 transition flex items-center gap-1 cursor-pointer" title="Jump up to the operator directive for this round">
+                <button type="button" onclick="jumpToLastUserDirective(this)" class="px-2 py-0.5 rounded bg-white/[0.03] hover:bg-white/[0.07] text-slate-400 hover:text-slate-200 border border-white/[0.07] transition flex items-center gap-1 cursor-pointer" title="Jump up to the operator directive for this round">
                   <span>↑</span> <span>Request</span>
                 </button>
               </div>
-              <span class="text-[9px] text-slate-500">NexusDesk Multi-Agent Deliberation</span>
+              <span class="text-[9.5px] text-slate-600">NexusDesk Multi-Agent Deliberation</span>
             </div>
           `;
         })()}
@@ -481,7 +480,7 @@ function appendWarRoomMessage(msg) {
             </div>
           `;
         })()}
-        ${renderServerArtifactsCards(extractServerFilePaths(rawText, roomId), roomId)}
+        ${renderServerArtifactsCards(extractServerFilePaths(rawText, roomId, msg.artifacts), roomId)}
       </div>
     `;
   }
@@ -586,9 +585,10 @@ window.enhanceProseTables = function(containerEl) {
 
     const toolbar = document.createElement('div');
     toolbar.className = 'prose-table-toolbar';
+    const tableDlSvg = '<svg class="w-3 h-3 shrink-0 inline-block mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
     toolbar.innerHTML = `
-      <button type="button" onclick="downloadProseTable(this, 'csv')" class="prose-table-btn" title="Download table as CSV">⬇ CSV</button>
-      <button type="button" onclick="downloadProseTable(this, 'xlsx')" class="prose-table-btn" title="Download table as Excel (.xlsx)">⬇ XLSX</button>
+      <button type="button" onclick="downloadProseTable(this, 'csv')" class="prose-table-btn" title="Download table as CSV">${tableDlSvg}CSV</button>
+      <button type="button" onclick="downloadProseTable(this, 'xlsx')" class="prose-table-btn" title="Download table as Excel (.xlsx)">${tableDlSvg}XLSX</button>
     `;
 
     const scroller = document.createElement('div');
@@ -995,7 +995,88 @@ setInterval(async () => {
   } catch (_) { /* transient network error: keep current UI state */ }
 }, 4000);
 
+function countWarRoomMentionedTargets(text) {
+  if (!text) return 0;
+  const participants = (typeof getEffectiveWarRoomParticipants === 'function')
+    ? getEffectiveWarRoomParticipants()
+    : (typeof warRoomParticipants !== 'undefined' && Array.isArray(warRoomParticipants) ? warRoomParticipants : []);
+  if (!Array.isArray(participants) || participants.length === 0) return 0;
+
+  if (/@(?:everyone|everyagents)\b/i.test(text)) {
+    const core = participants.filter(p => !p.is_auto_invited && !(p.id && String(p.id).includes('solaris')) && !(p.name && p.name.toLowerCase() === 'solaris'));
+    const chosen = core.length >= 2 ? core : participants;
+    return Math.min(chosen.length, 20);
+  }
+
+  const rawTags = [];
+  const re = /@([a-zA-Z0-9_\-]+)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const ml = m[1].toLowerCase();
+    if (!['everyone', 'everyagents', 'all', 'user', 'min', 'operator', 'human'].includes(ml)) {
+      rawTags.push(ml);
+    }
+  }
+  if (rawTags.length === 0) return 0;
+
+  const matchedIds = new Set();
+  for (const tag of rawTags) {
+    const found = participants.find(p => {
+      if (!p) return false;
+      const pname = (p.name || '').toLowerCase();
+      const pid = (p.id || '').toLowerCase();
+      const peng = (p.engine || '').toLowerCase();
+      return pname === tag || pid === tag || peng === tag || pname.startsWith(tag);
+    });
+    if (found && found.id) matchedIds.add(found.id);
+  }
+  return matchedIds.size;
+}
+
+function computeEffectiveWarRoomTurns(text, chosenTurns, execMode = warRoomExecMode) {
+  const base = Math.min(Math.max(parseInt(chosenTurns, 10) || 1, 1), 20);
+  const mode = (execMode || 'sequential').toLowerCase();
+  const targetCount = countWarRoomMentionedTargets(text);
+  if (mode !== 'sequential' || targetCount <= 0) {
+    return { chosenTurns: base, effectiveTurns: base, targetCount, expanded: false };
+  }
+  const effectiveTurns = Math.min(Math.max(base, targetCount, 1), 20);
+  return {
+    chosenTurns: base,
+    effectiveTurns,
+    targetCount,
+    expanded: effectiveTurns > base,
+  };
+}
+
+function updateWarRoomAdaptiveTurnsUI() {
+  const input = document.getElementById('warroom-text-input');
+  const depthSelect = document.getElementById('warroom-turns-depth-select');
+  const pill = document.getElementById('warroom-turns-adaptive-pill');
+  if (!depthSelect || !pill) return;
+
+  const chosen = parseInt(depthSelect.value, 10) || 1;
+  const info = computeEffectiveWarRoomTurns(input ? input.value : '', chosen, warRoomExecMode);
+  if (info.expanded) {
+    pill.textContent = `⚡ → ${info.effectiveTurns}T`;
+    pill.title = `Adaptive Turns: Selected ${info.chosenTurns} Turn${info.chosenTurns > 1 ? 's' : ''}, auto-expanding to ${info.effectiveTurns} Turns for ${info.targetCount} tagged agents`;
+    pill.classList.remove('hidden');
+    pill.classList.add('inline-flex');
+  } else {
+    pill.textContent = '';
+    pill.classList.add('hidden');
+    pill.classList.remove('inline-flex');
+  }
+}
+
+window.countWarRoomMentionedTargets = countWarRoomMentionedTargets;
+window.computeEffectiveWarRoomTurns = computeEffectiveWarRoomTurns;
+window.updateWarRoomAdaptiveTurnsUI = updateWarRoomAdaptiveTurnsUI;
+
 async function handleWarRoomInterruptClick() {
+  if (typeof window.abortBackgroundWarRoomSandboxPolls === 'function') {
+    window.abortBackgroundWarRoomSandboxPolls();
+  }
   const input = document.getElementById('warroom-text-input');
   const text = input ? input.value.trim() : '';
   if (input) {
@@ -1006,48 +1087,81 @@ async function handleWarRoomInterruptClick() {
   const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
   const depthSelect = document.getElementById('warroom-turns-depth-select');
   const chosenTurns = depthSelect ? parseInt(depthSelect.value, 10) : 1;
+  const effectiveTurns = computeEffectiveWarRoomTurns(text, chosenTurns, warRoomExecMode).effectiveTurns;
+  updateWarRoomAdaptiveTurnsUI();
   const mySeq = ++warRoomDispatchSeq;
   warRoomDispatchStartedAt = Date.now();
 
   // Stop everything immediately in the UI: heartbeat banner, hands-free listening, in-flight flag
   if (typeof stopSpeakerHeartbeat === 'function') stopSpeakerHeartbeat();
   const banner = document.getElementById('warroom-status-banner');
+  const optimisticId = text ? ('usr-' + Date.now()) : '';
   if (!text) {
     isAgentTurnInFlight = false;
+    warRoomExternalInFlight = false;
     updateWarRoomControlsUI(false);
     if (banner) banner.classList.add('hidden');
   } else {
-    // interrupt + new directive: the server runs the new chain inside this request
     isAgentTurnInFlight = true;
     updateWarRoomControlsUI(true);
     appendWarRoomMessage({
-      id: 'usr-' + Date.now(), room_id: activeWarRoomId || 'general', sender: 'Min', sender_type: 'user',
+      id: optimisticId, room_id: activeWarRoomId || 'general', sender: 'Min', sender_type: 'user',
       text: text, engine: 'human', color: '#10b981', timestamp: Date.now() / 1000
     });
   }
 
+  let dispatchedAsync = false;
+  const abortCtrl = new AbortController();
+  const ackTimer = setTimeout(() => abortCtrl.abort(), 15000);
   try {
     const res = await fetch('/api/war-room/interrupt', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: abortCtrl.signal,
       body: JSON.stringify({
         room_id: activeWarRoomId || 'general',
         message: text,
-        max_turns: chosenTurns,
+        max_turns: effectiveTurns,
         execution_mode: warRoomExecMode,
-        pause_before_swarm: warRoomExecMode === 'orchestrate_parallel' && warRoomReviewPlanBeforeSwarm,
+        preflight_mode: warRoomPreflightMode,
+        pause_before_swarm: warRoomPreflightMode === 'hold',
+        async_dispatch: Boolean(text),
         instance: activeInstance
       })
     });
-    await res.json().catch(() => ({}));
+    clearTimeout(ackTimer);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && text && data && data.status === 'dispatched') {
+      dispatchedAsync = true;
+      if (mySeq === warRoomDispatchSeq) {
+        warRoomExternalInFlight = true;
+      }
+    } else if (!res.ok && text) {
+      if (optimisticId) {
+        document.querySelector(`#warroom-conversation [data-msg-id="${optimisticId}"]`)?.remove();
+      }
+      const inp = document.getElementById('warroom-text-input');
+      if (inp && !inp.value.trim()) inp.value = text;
+    }
     if (typeof showToast === 'function') {
       showToast(text ? '⚡ Interrupted. Your new directive is running.' : '⚡ All turns interrupted. Floor returned to you.');
     }
   } catch (e) {
+    clearTimeout(ackTimer);
     console.error('Interrupt failed:', e);
+    if (optimisticId) {
+      document.querySelector(`#warroom-conversation [data-msg-id="${optimisticId}"]`)?.remove();
+    }
+    const inp = document.getElementById('warroom-text-input');
+    if (inp && text && !inp.value.trim()) inp.value = text;
+    if (typeof showToast === 'function') {
+      showToast('⚠️ Failed to reach server during Interrupt. Restored your prompt.');
+    }
   } finally {
-    if (mySeq === warRoomDispatchSeq) {
+    clearTimeout(ackTimer);
+    if (!dispatchedAsync && mySeq === warRoomDispatchSeq) {
       isAgentTurnInFlight = false;
+      warRoomExternalInFlight = false;
       updateWarRoomControlsUI(false);
       if (banner) banner.classList.add('hidden');
     }
@@ -1055,19 +1169,46 @@ async function handleWarRoomInterruptClick() {
   }
 }
 let warRoomExecMode = 'sequential'; // Default: Turns ('sequential' | 'parallel' | 'orchestrate_parallel')
-let warRoomReviewPlanBeforeSwarm = false;
+const WARROOM_PREFLIGHT_STORAGE_KEY = 'nexusdesk_warroom_preflight_mode';
+let warRoomPreflightMode = (() => {
+  try {
+    const saved = localStorage.getItem(WARROOM_PREFLIGHT_STORAGE_KEY);
+    if (saved === 'instant' || saved === 'countdown' || saved === 'hold') return saved;
+  } catch (_) {}
+  return 'instant';
+})();
+
+function renderWarRoomPreflightButton() {
+  const btn = document.getElementById('btn-warroom-review-plan');
+  if (!btn) return;
+  if (warRoomPreflightMode === 'countdown') {
+    btn.className = 'flex h-[30px] px-2.5 rounded-lg bg-amber-950/80 hover:bg-amber-900/80 border border-amber-500/70 text-amber-200 text-[10px] font-mono font-bold transition cursor-pointer items-center gap-1 whitespace-nowrap shrink-0';
+    btn.innerHTML = '<span>⏱️</span><span>15s Check</span>';
+    btn.title = 'Pre-Flight Plan: 15s Check (shows Plan card for 15s before auto-proceeding). Click to switch to Hold.';
+  } else if (warRoomPreflightMode === 'hold') {
+    btn.className = 'flex h-[30px] px-2.5 rounded-lg bg-rose-950/80 hover:bg-rose-900/80 border border-rose-500/70 text-rose-200 text-[10px] font-mono font-bold transition cursor-pointer items-center gap-1 whitespace-nowrap shrink-0';
+    btn.innerHTML = '<span>⏸️</span><span>Hold</span>';
+    btn.title = 'Pre-Flight Plan: Hold (pauses until you click Proceed Now). Click to switch to Instant (0s).';
+  } else {
+    btn.className = 'flex h-[30px] px-2.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/60 text-emerald-200 text-[10px] font-mono font-bold transition cursor-pointer items-center gap-1 whitespace-nowrap shrink-0';
+    btn.innerHTML = '<span>⚡</span><span>Instant (0s)</span>';
+    btn.title = 'Pre-Flight Plan: Instant (0s) — skips the AI Plan Brief (0 extra tokens) and runs immediately. Click to cycle: Instant (0s) -> 15s Check -> Hold.';
+  }
+}
 
 window.toggleWarRoomReviewPlan = function() {
-  warRoomReviewPlanBeforeSwarm = !warRoomReviewPlanBeforeSwarm;
-  const btn = document.getElementById('btn-warroom-review-plan');
-  if (btn) {
-    if (warRoomReviewPlanBeforeSwarm) {
-      btn.className = 'h-[30px] px-2 rounded-lg bg-amber-950/90 hover:bg-amber-900/90 border border-amber-500/80 text-amber-200 text-[10px] font-mono font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0';
-    } else {
-      btn.className = 'h-[30px] px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-mono transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0';
-    }
-  }
+  const order = ['instant', 'countdown', 'hold'];
+  const nextIdx = (order.indexOf(warRoomPreflightMode) + 1) % order.length;
+  warRoomPreflightMode = order[nextIdx];
+  try {
+    localStorage.setItem(WARROOM_PREFLIGHT_STORAGE_KEY, warRoomPreflightMode);
+  } catch (_) {}
+  renderWarRoomPreflightButton();
 };
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', renderWarRoomPreflightButton);
+}
 
 window.approveAndLaunchSwarm = async function(btnEl, payloadKeyOrEncoded) {
   if (!payloadKeyOrEncoded) return;
@@ -1133,15 +1274,9 @@ window.setWarRoomExecMode = function(mode) {
       const m = btn.getAttribute('data-exec-mode');
       const isActive = m === warRoomExecMode;
       if (isActive) {
-        if (m === 'parallel') {
-          btn.className = 'h-full px-2 rounded-md bg-amber-950/90 text-amber-200 border border-amber-500/70 font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
-        } else if (m === 'orchestrate_parallel') {
-          btn.className = 'h-full px-2 rounded-md bg-purple-950/90 text-purple-200 border border-purple-500/70 font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
-        } else {
-          btn.className = 'h-full px-2 rounded-md bg-cyan-950 text-cyan-200 border border-cyan-500/60 font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
-        }
+        btn.className = 'h-full justify-center px-2.5 rounded-md bg-white/[0.09] text-white border border-white/[0.08] font-medium transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
       } else {
-        btn.className = 'h-full px-2 rounded-md text-slate-400 hover:text-slate-200 border border-transparent transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
+        btn.className = 'h-full justify-center px-2.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent transition cursor-pointer flex items-center gap-1 whitespace-nowrap';
       }
     });
   }
@@ -1181,11 +1316,15 @@ window.setWarRoomExecMode = function(mode) {
       input.placeholder = 'Type @Agent, @user (Ctrl+Enter to Send / Queue, Shift+Enter to Interrupt)...';
     }
   }
+  updateWarRoomAdaptiveTurnsUI();
 };
 
 window.handleWarRoomInterruptClick = handleWarRoomInterruptClick;
 
 async function sendWarRoomChat() {
+  if (typeof window.abortBackgroundWarRoomSandboxPolls === 'function') {
+    window.abortBackgroundWarRoomSandboxPolls();
+  }
   const input = document.getElementById('warroom-text-input');
   let text = input ? input.value.trim() : '';
   const attList = Array.isArray(activeChatAttachment.warroom) ? activeChatAttachment.warroom : [];
@@ -1211,6 +1350,8 @@ async function sendWarRoomChat() {
   const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
   const depthSelect = document.getElementById('warroom-turns-depth-select');
   const chosenTurns = depthSelect ? parseInt(depthSelect.value, 10) : 1;
+  const effectiveTurns = computeEffectiveWarRoomTurns(text, chosenTurns, warRoomExecMode).effectiveTurns;
+  updateWarRoomAdaptiveTurnsUI();
 
   // If agents are ALREADY actively speaking, queue this directive as the NEXT turn! (BL-WAR-38)
   // The server owns the queue note in the transcript (no optimistic duplicate bubble here). If the server
@@ -1223,8 +1364,10 @@ async function sendWarRoomChat() {
         body: JSON.stringify({
           room_id: activeWarRoomId || 'general',
           message: text,
-          max_turns: chosenTurns,
+          max_turns: effectiveTurns,
           execution_mode: warRoomExecMode,
+          preflight_mode: warRoomPreflightMode,
+          pause_before_swarm: warRoomPreflightMode === 'hold',
           instance: activeInstance
         })
       });
@@ -1246,8 +1389,9 @@ async function sendWarRoomChat() {
   }
 
   // Optimistically append the User directive to the room transcript immediately
+  const optimisticMsgId = 'usr-' + Date.now();
   appendWarRoomMessage({
-    id: 'usr-' + Date.now(),
+    id: optimisticMsgId,
     room_id: activeWarRoomId || 'general',
     sender: 'Min',
     sender_type: 'user',
@@ -1264,18 +1408,28 @@ async function sendWarRoomChat() {
   stopActiveVoiceRecognition();
   updateBiDirectionalVoiceUI('thinking');
 
-  // Pre-detect tagged agent from text to show immediate responsive feedback
+  // Pre-detect first tagged @agent in mention order (not roster order) to show immediate responsive feedback
   let targetAgentPreview = '';
   let targetEnginePreview = '';
   if (typeof warRoomParticipants !== 'undefined' && Array.isArray(warRoomParticipants)) {
-    const found = warRoomParticipants.find(p => p.name && text.toLowerCase().includes(`@${p.name.toLowerCase()}`));
-    if (found) {
-      targetAgentPreview = found.name;
-      targetEnginePreview = found.engine || '';
+    const lowerText = text.toLowerCase();
+    let bestIdx = Infinity;
+    let bestParticipant = null;
+    for (const p of warRoomParticipants) {
+      if (!p || !p.name) continue;
+      const idx = lowerText.indexOf(`@${p.name.toLowerCase()}`);
+      if (idx !== -1 && idx < bestIdx) {
+        bestIdx = idx;
+        bestParticipant = p;
+      }
+    }
+    if (bestParticipant) {
+      targetAgentPreview = bestParticipant.name;
+      targetEnginePreview = bestParticipant.engine || '';
     }
   }
   if (typeof startSpeakerHeartbeat === 'function') {
-    startSpeakerHeartbeat(targetAgentPreview || 'Routing Directive...', targetEnginePreview, activeWarRoomId || 'general');
+    startSpeakerHeartbeat(targetAgentPreview || 'Routing Directive...', targetEnginePreview, activeWarRoomId || 'general', 2700, '', true);
   }
 
   const banner = document.getElementById('warroom-status-banner');
@@ -1306,7 +1460,9 @@ async function sendWarRoomChat() {
             // Server finished! Reconcile immediately
             await syncWarRoomMessages(activeWarRoomId);
             isAgentTurnInFlight = false;
+            warRoomExternalInFlight = false;
             updateWarRoomControlsUI(false);
+            if (banner) banner.classList.add('hidden');
             stopSpeakerHeartbeat(activeWarRoomId || 'general');
             clearInterval(inFlightSyncTimer);
           }
@@ -1315,64 +1471,99 @@ async function sendWarRoomChat() {
     }
   }, 3500);
 
+  let dispatchedAsync = false;
+  const dispatchAbort = new AbortController();
+  const dispatchAckTimer = setTimeout(() => dispatchAbort.abort(), 15000);
+
   try {
     const res = await fetch('/api/war-room/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: dispatchAbort.signal,
       body: JSON.stringify({
         message: text,
         handoff_enabled: true,
-        max_turns: chosenTurns,
-        max_hops: chosenTurns,
+        max_turns: effectiveTurns,
+        max_hops: effectiveTurns,
         execution_mode: warRoomExecMode,
-        pause_before_swarm: Boolean(warRoomReviewPlanBeforeSwarm),
+        preflight_mode: warRoomPreflightMode,
+        pause_before_swarm: warRoomPreflightMode === 'hold',
+        async_dispatch: true,
         instance: activeInstance,
         room_id: activeWarRoomId || 'general'
       })
     });
-    const data = await res.json();
-    if (mySeq === warRoomDispatchSeq) isAgentTurnInFlight = false;
-    clearInterval(inFlightSyncTimer);
+    clearTimeout(dispatchAckTimer);
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
+      document.querySelector(`#warroom-conversation [data-msg-id="${optimisticMsgId}"]`)?.remove();
+      currentWarRoomHistory = (currentWarRoomHistory || []).filter(m => m.id !== optimisticMsgId);
+      if (input && !input.value.trim()) input.value = text;
+      if (typeof stopSpeakerHeartbeat === 'function') stopSpeakerHeartbeat(activeWarRoomId || 'general');
       appendWarRoomMessage({
         sender: 'NexusDesk Moderator',
         sender_type: 'system',
-        text: `⚠️ [Error ${res.status}] ${data.detail || 'Directive dispatch failed.'}`,
+        text: `⚠️ [Error ${res.status}] ${data.detail || 'Directive dispatch failed. Your text was restored to the input box.'}`,
         timestamp: Date.now() / 1000
       });
       if (handsFreeVoiceActive) scheduleBiDirectionalListen(1400);
+    } else if (data && data.status === 'dispatched') {
+      dispatchedAsync = true;
+      if (mySeq === warRoomDispatchSeq) {
+        warRoomExternalInFlight = true;
+        warRoomIdlePolls = 0;
+      }
+      // Reconcile optimistic user bubble with server-persisted message_id right away
+      await syncWarRoomMessages(activeWarRoomId);
     } else {
-      // BL-WAR-23: Sync latest real messages from server; turns metadata has already been broadcast via websocket
+      if (mySeq === warRoomDispatchSeq) isAgentTurnInFlight = false;
+      clearInterval(inFlightSyncTimer);
       await syncWarRoomMessages(activeWarRoomId);
       if (handsFreeVoiceActive && !isAnyTtsActive()) {
         scheduleBiDirectionalListen(1400);
       }
     }
   } catch (e) {
-    if (mySeq === warRoomDispatchSeq) isAgentTurnInFlight = false;
-    // If an in-flight sync or background execution is still active, don't throw an alert if turns are arriving
+    clearTimeout(dispatchAckTimer);
+    if (mySeq === warRoomDispatchSeq) {
+      isAgentTurnInFlight = false;
+      warRoomExternalInFlight = false;
+    }
+    clearInterval(inFlightSyncTimer);
     await syncWarRoomMessages(activeWarRoomId);
-    const hasRecentMsgs = currentWarRoomHistory && currentWarRoomHistory.length > 0 &&
-      (Date.now() / 1000 - (currentWarRoomHistory[currentWarRoomHistory.length - 1].timestamp || 0) < 60);
-
-    if (!hasRecentMsgs) {
+    const serverPersisted = (currentWarRoomHistory || []).some(
+      m => m.sender_type === 'user' && !String(m.id || '').startsWith('usr-') && (m.text || '').trim() === text && (Date.now() / 1000 - (m.timestamp || 0) < 30)
+    );
+    if (!serverPersisted) {
+      document.querySelector(`#warroom-conversation [data-msg-id="${optimisticMsgId}"]`)?.remove();
+      currentWarRoomHistory = (currentWarRoomHistory || []).filter(m => m.id !== optimisticMsgId);
+      if (input && !input.value.trim()) input.value = text;
+      if (typeof stopSpeakerHeartbeat === 'function') stopSpeakerHeartbeat(activeWarRoomId || 'general');
       appendWarRoomMessage({
         sender: 'NexusDesk Moderator',
         sender_type: 'system',
-        text: `⚠️ Network error dispatching war room chat: ${e}`,
+        text: `⚠️ Could not confirm prompt delivery (${e && e.name === 'AbortError' ? '15s dispatch timeout' : e}). Your prompt was restored to the input box so nothing was lost.`,
         timestamp: Date.now() / 1000
       });
+    } else if (mySeq === warRoomDispatchSeq) {
+      dispatchedAsync = true;
+      isAgentTurnInFlight = true;
+      warRoomExternalInFlight = true;
     }
     if (handsFreeVoiceActive) scheduleBiDirectionalListen(1200);
   } finally {
-    clearInterval(inFlightSyncTimer);
-    if (mySeq === warRoomDispatchSeq) {
-      isAgentTurnInFlight = false;
-      updateWarRoomControlsUI(false);
-      if (banner) banner.classList.add('hidden');
+    clearTimeout(dispatchAckTimer);
+    if (!dispatchedAsync) {
+      clearInterval(inFlightSyncTimer);
+      if (mySeq === warRoomDispatchSeq) {
+        isAgentTurnInFlight = false;
+        warRoomExternalInFlight = false;
+        updateWarRoomControlsUI(false);
+        if (banner) banner.classList.add('hidden');
+      }
+      await syncWarRoomMessages(activeWarRoomId);
     }
-    await syncWarRoomMessages(activeWarRoomId);
     if (input) input.focus();
   }
 }

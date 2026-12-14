@@ -612,34 +612,34 @@ function appendChatMessage(sender, text, timestamp) {
   const parsed = marked.parse(preprocessed);
 
   bubble.innerHTML = isUser ? `
-    <div class="bg-emerald-950/80 border border-emerald-800 px-3.5 py-2.5 rounded-xl text-xs max-w-[92%] sm:max-w-[88%] text-emerald-100 shadow-md">
-      <div class="flex items-center justify-between gap-3 mb-1 border-b border-emerald-800/60 pb-1">
-        <strong class="text-emerald-400 block text-[10px] font-mono">${(window.nexusOperatorName || 'User').replace(/</g, '&lt;')}</strong>
+    <div class="bg-[#151a24] border border-white/[0.09] px-4 py-3 rounded-2xl text-xs max-w-[92%] sm:max-w-[82%] text-slate-100 shadow-sm">
+      <div class="flex items-center justify-between gap-3 mb-1.5 border-b border-white/[0.06] pb-1.5">
+        <strong class="text-slate-200 block text-[11.5px] font-semibold">${(window.nexusOperatorName || 'User').replace(/</g, '&lt;')}</strong>
         <div class="flex items-center gap-2">
-          <span class="text-[9px] font-mono text-emerald-400/70">${timeStr}</span>
-          <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-emerald-300/80 hover:text-emerald-100 hover:bg-emerald-900/60 transition flex items-center gap-1 cursor-pointer" title="Copy message text">
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span class="text-[10px] font-mono text-slate-500">${timeStr}</span>
+          <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
             <span class="copy-lbl">Copy</span>
           </button>
         </div>
       </div>
-      <div class="prose prose-invert prose-xs text-xs font-sans text-emerald-50 leading-relaxed">${parsed}</div>
+      <div class="prose prose-invert prose-xs text-[13px] font-sans text-slate-100 leading-relaxed">${parsed}</div>
     </div>
   ` : `
-    <div class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs text-cyan-400 font-pixel flex-shrink-0 mt-0.5">${sender[0]}</div>
-    <div class="bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-xl text-xs max-w-[92%] sm:max-w-[88%] text-slate-200 shadow-md">
-      <div class="flex items-center justify-between gap-3 mb-1 border-b border-slate-800/80 pb-1">
-        <strong class="text-cyan-400 block text-[10px] font-mono">${sender}</strong>
+    <div class="w-7 h-7 rounded-full bg-[#161b24] border border-white/[0.1] flex items-center justify-center text-[11px] text-slate-200 font-semibold flex-shrink-0 mt-0.5">${sender.slice(0, 2)}</div>
+    <div class="bg-[#11141b] border border-white/[0.07] px-4 py-3 rounded-2xl text-xs max-w-[92%] sm:max-w-[85%] text-slate-200">
+      <div class="flex items-center justify-between gap-3 mb-1.5 border-b border-white/[0.06] pb-1.5">
+        <strong class="text-white block text-[13px] font-semibold">${sender}</strong>
         <div class="flex items-center gap-2">
-          <span class="text-[9px] font-mono text-slate-400">${timeStr}</span>
-          <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer" title="Copy message text">
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span class="text-[10px] font-mono text-slate-500">${timeStr}</span>
+          <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
             <span class="copy-lbl">Copy</span>
           </button>
         </div>
       </div>
       ${execSummaryHtml}
-      <div class="prose prose-invert prose-xs text-xs font-sans text-slate-100 leading-relaxed">${parsed}</div>
+      <div class="prose prose-invert prose-xs text-[13px] font-sans text-slate-200 leading-relaxed">${parsed}</div>
       ${renderServerArtifactsPills(extractServerFilePaths(text))}
     </div>
   `;

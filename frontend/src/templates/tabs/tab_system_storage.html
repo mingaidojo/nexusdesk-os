@@ -1,30 +1,34 @@
-<div id="tab-system-storage" class="hidden flex flex-col gap-6">
+<div id="tab-system-storage" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+  <!-- Settings Underline Tabs -->
+  <div class="og-underline-tabs">
+    <button type="button" onclick="switchMainTab('system-profile')" class="og-underline-tab">Profile</button>
+    <button type="button" onclick="switchMainTab('security')" class="og-underline-tab">Security &amp; Keys</button>
+    <button type="button" onclick="switchMainTab('system-gateways')" class="og-underline-tab">Channels &amp; Gateways</button>
+    <button type="button" onclick="switchMainTab('system-storage')" class="og-underline-tab active">Storage &amp; Retention</button>
+    <button type="button" onclick="switchMainTab('system-daemon')" class="og-underline-tab">Service &amp; Logs</button>
+  </div>
 
-  <!-- Header + Disk Gauge -->
-  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-800/80 flex items-center justify-center text-lg text-amber-400">🗄️</span>
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-xs font-bold text-slate-200 font-pixel">STORAGE &amp; ARCHIVAL</h2>
-            <span id="stor-edition-badge" class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/80">✨ PRO EDITION</span>
-          </div>
-          <p class="text-xs text-slate-400 mt-0.5 font-mono">Workspace folder locations, multi-engine permissions, retention cleanup, and sandbox archives.</p>
-        </div>
+  <!-- Header + Disk Gauge (Borderless Header + Obsidian Glass Card) -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-[20px] font-semibold text-white tracking-tight">Storage &amp; Retention</h1>
+        <span id="stor-edition-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/[0.04] text-slate-300 border border-white/[0.08]">PRO EDITION</span>
       </div>
-      <button onclick="loadSystemStorage()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-xs font-mono transition cursor-pointer">🔄 Refresh</button>
+      <p class="text-[12.5px] text-slate-400 mt-0.5">Workspace folder locations, multi-engine permissions, retention cleanup, and sandbox archives.</p>
     </div>
-    <div class="mt-4">
-      <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
-        <span id="stor-disk-label">Host disk: …</span>
-        <span id="stor-disk-pct" class="font-bold text-slate-200">–</span>
-      </div>
-      <div class="h-2.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
-        <div id="stor-disk-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
-      </div>
-      <div id="stor-disk-warn" class="hidden mt-2 text-[11px] font-mono text-amber-300">⚠️ Disk usage is above your warning threshold.</div>
+    <button onclick="loadSystemStorage()" class="px-3 py-1.5 rounded-lg bg-[#11141b] border border-white/[0.08] hover:bg-white/[0.06] text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer self-start sm:self-center">Refresh</button>
+  </div>
+
+  <div class="og-card p-4">
+    <div class="flex justify-between text-[11.5px] font-mono text-slate-400 mb-2">
+      <span id="stor-disk-label">Host disk: …</span>
+      <span id="stor-disk-pct" class="font-semibold text-slate-200">–</span>
     </div>
+    <div class="h-1.5 rounded-full bg-[#090b0f] border border-white/[0.06] overflow-hidden">
+      <div id="stor-disk-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+    </div>
+    <div id="stor-disk-warn" class="hidden mt-2 text-[11px] font-mono text-amber-300">Disk usage is above your warning threshold.</div>
   </div>
 
   <!-- Global Workspace Folder Locations & Multi-Engine Permissions -->

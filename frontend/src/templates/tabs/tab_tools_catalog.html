@@ -1,33 +1,24 @@
-<div id="tab-tools-catalog" class="hidden flex flex-col gap-5">
-      <!-- Clean Top Sub-Nav (Dedicated View Switcher) -->
-      <div class="bg-[#161b22]/95 border border-slate-800/90 p-2.5 rounded-xl flex flex-wrap items-center gap-2 shadow-lg">
-        <button type="button" onclick="switchMainTab('tools-matrix')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-cyan-300 transition flex items-center gap-1.5">
-          <span>⚡</span> <span>Privilege Matrix</span>
-        </button>
-        <button type="button" onclick="switchMainTab('tools-configured')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-emerald-300 transition flex items-center gap-1.5">
-          <span>🖥️</span> <span>Configured Daemons</span>
-        </button>
-        <button type="button" onclick="switchMainTab('tools-catalog')" class="px-3 py-1.5 rounded-lg bg-amber-900/60 border border-amber-500/80 text-xs font-mono text-amber-200 font-bold transition flex items-center gap-1.5 shadow-sm">
-          <span>📦</span> <span>Verified Catalog (18)</span>
-        </button>
-        <button type="button" onclick="openMcpConfigModal('')" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs font-mono text-white transition flex items-center gap-1.5 ml-auto">
-          <span>➕</span> <span>Add Custom Server</span>
-        </button>
+<div id="tab-tools-catalog" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+      <!-- Knowledge & Tools Underline Tabs -->
+      <div class="og-underline-tabs">
+        <button type="button" onclick="switchMainTab('memory')" class="og-underline-tab">Memory &amp; Skills</button>
+        <button type="button" onclick="switchMainTab('tools-configured')" class="og-underline-tab">Active MCP Servers</button>
+        <button type="button" onclick="switchMainTab('tools-catalog')" class="og-underline-tab active">MCP Catalog</button>
+        <button type="button" onclick="switchMainTab('tools-matrix')" class="og-underline-tab">Privilege Matrix</button>
+        <button type="button" onclick="openMcpConfigModal('')" class="ml-auto mb-1.5 px-3 py-1 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-[12px] font-semibold transition cursor-pointer">+ Add Custom Server</button>
       </div>
 
-      <!-- Curated MCP Server Catalog -->
-      <div id="tools-section-catalog" class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <!-- Curated MCP Server Catalog (Borderless Obsidian Glass) -->
+      <div id="tools-section-catalog" class="flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 class="font-bold text-xs text-slate-100 font-pixel flex items-center gap-2">
-              <span>📦</span> <span>CURATED MCP SERVER CATALOG (NOUS & EXTERNAL)</span>
-            </h3>
-            <p class="text-xs text-slate-400 font-mono mt-0.5">1-click install verified protocol connectors for databases, repositories, observability, and dev tools.</p>
+            <h1 class="text-[20px] font-semibold text-white tracking-tight">MCP Catalog</h1>
+            <p class="text-[12.5px] text-slate-400 mt-0.5">1-click install verified protocol connectors for databases, repositories, observability, and dev tools.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="filterMcpCatalogCategory('all')" id="mcp-cat-btn-all" class="px-2.5 py-1 rounded bg-amber-900/60 border border-amber-500/70 text-[10px] text-amber-200 font-mono font-semibold">ALL (18)</button>
-            <button type="button" onclick="filterMcpCatalogCategory('core')" id="mcp-cat-btn-core" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400 hover:text-slate-200 font-mono font-semibold">NOUS CORE (8)</button>
-            <button type="button" onclick="filterMcpCatalogCategory('cloud')" id="mcp-cat-btn-cloud" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400 hover:text-slate-200 font-mono font-semibold">EXTERNAL CLOUD (10)</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="filterMcpCatalogCategory('all')" id="mcp-cat-btn-all" class="px-2.5 py-1 rounded-lg bg-white/[0.08] border border-white/[0.1] text-[11px] text-white font-medium cursor-pointer">All (18)</button>
+            <button type="button" onclick="filterMcpCatalogCategory('core')" id="mcp-cat-btn-core" class="px-2.5 py-1 rounded-lg bg-transparent border border-white/[0.07] text-[11px] text-slate-400 hover:text-slate-200 font-medium cursor-pointer">Nous Core (8)</button>
+            <button type="button" onclick="filterMcpCatalogCategory('cloud')" id="mcp-cat-btn-cloud" class="px-2.5 py-1 rounded-lg bg-transparent border border-white/[0.07] text-[11px] text-slate-400 hover:text-slate-200 font-medium cursor-pointer">External Cloud (10)</button>
           </div>
         </div>
 

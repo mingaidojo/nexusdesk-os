@@ -125,6 +125,26 @@
         }
 
         const modelMatch = (agentConfigsData || []).find(cfg => cfg.name.toLowerCase() === agent.id.toLowerCase() || cfg.name.toLowerCase() === agent.name.toLowerCase());
+        const memMatch = (typeof agentMemorySpecsData !== 'undefined' && Array.isArray(agentMemorySpecsData))
+          ? agentMemorySpecsData.find(m => (m.name || '').toLowerCase() === agent.name.toLowerCase() || (m.name || '').toLowerCase() === agent.id.toLowerCase())
+          : null;
+        const directFallbacks = modelMatch ? (modelMatch.fallback_models || (modelMatch.fallback_model ? [modelMatch.fallback_model] : [])) : [];
+        const globalFallbackCount = (typeof getActiveFallbackCountForAgent === 'function') ? getActiveFallbackCountForAgent(agent.name) : 0;
+        const totalFallbacks = directFallbacks.length + globalFallbackCount;
+        const fallbackLabel = totalFallbacks > 0
+          ? `${totalFallbacks} route${totalFallbacks === 1 ? '' : 's'} (${directFallbacks.length} direct)`
+          : 'Global default';
+
+        const ctxPct = memMatch ? Math.min(Math.max(Number(memMatch.utilization_percent) || 0, 0), 100) : null;
+        const ctxBarColor = !memMatch ? 'bg-slate-700'
+          : (memMatch.health_color === 'emerald' ? 'bg-emerald-500' : memMatch.health_color === 'amber' ? 'bg-amber-500' : 'bg-rose-500');
+        const ctxTextLabel = memMatch
+          ? `${memMatch.utilization_percent}% of ${memMatch.max_context_label}`
+          : 'Syncing…';
+        const ctxTitle = memMatch
+          ? `Active Memory: ${memMatch.total_kb} KB (~${Number(memMatch.estimated_tokens || 0).toLocaleString()} tokens) / ${memMatch.max_context_label}`
+          : 'Context window utilization';
+
         const engKey = (agent.engine || modelMatch?.engine || 'hermes').toLowerCase();
         const defaultResolved = (window.engineDefaultsMap && window.engineDefaultsMap[engKey]) || globalModelConfig?.default || 'deepseek-ai/DeepSeek-V4.1-Flash';
         const rawModel = agent.model || modelMatch?.model || defaultResolved;
@@ -163,77 +183,62 @@
         }
 
         return `
-          <div class="bg-[#0c1220] border border-slate-800/90 hover:border-slate-700/90 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 shadow-xl hover:shadow-2xl relative overflow-hidden group">
-            <div class="absolute top-0 left-0 right-0 h-1" style="background: ${agent.color}; box-shadow: 0 0 12px ${agent.color}66;"></div>
+          <div class="og-card p-5 flex flex-col justify-between group">
             <div>
-              <!-- Header Row: Category Badge, Engine Badge & Station Slot -->
-              <div class="flex items-center justify-between gap-2 mb-3 pt-1">
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="px-2 py-0.5 rounded-md text-[9px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 shrink-0" style="background: ${agent.color}18; color: ${agent.color}; border: 1px solid ${agent.color}40;">
-                    <span class="w-1.5 h-1.5 rounded-full" style="background: ${agent.color}; box-shadow: 0 0 6px ${agent.color};"></span>
-                    ${agent.theme.toUpperCase()}
-                  </span>
-                  ${engBadge}
+              <!-- Header: Monogram Avatar, Name + Quiet Engine Tag, Subtle Live Dot -->
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div onclick="openDirectChatWithAgent('${agent.name}')" class="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.09] flex items-center justify-center font-semibold text-sm text-slate-200 shrink-0 cursor-pointer group-hover:border-white/[0.18] transition">
+                    ${agent.name.slice(0, 2)}
+                  </div>
+                  <div class="min-w-0">
+                    <h3 onclick="openDirectChatWithAgent('${agent.name}')" class="font-semibold text-[15px] text-slate-100 hover:text-emerald-400 transition truncate cursor-pointer tracking-tight leading-snug" title="${agent.name}">${agent.name}</h3>
+                    <span class="inline-block mt-0.5 text-[11px] text-slate-400 bg-white/[0.04] border border-white/[0.07] px-2 py-0.2 rounded-full capitalize">${engKey}</span>
+                  </div>
                 </div>
-                <span class="text-[10px] text-slate-300 font-mono bg-slate-900/90 px-2.5 py-0.5 rounded-md border border-slate-800/90 shrink-0 font-medium whitespace-nowrap" title="${agent.location}">${formatLocationBadge(agent.location)}</span>
+                <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${statusDotClass}" title="${agent.state || 'active'} • ${agent.location}"></span>
               </div>
 
-              <!-- Identity Block: Avatar, Full Name & Role -->
-              <div class="flex items-start gap-3 mb-3.5">
-                <div onclick="openDirectChatWithAgent('${agent.name}')" class="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg shadow-inner group-hover:scale-105 transition-transform shrink-0 cursor-pointer font-sans" style="background: ${agent.color}1f; color: ${agent.color}; border: 1px solid ${agent.color}55; box-shadow: 0 0 12px ${agent.color}1a;">
-                  ${agent.name[0]}
-                </div>
-                <div class="min-w-0 flex-1">
-                  <h3 onclick="openDirectChatWithAgent('${agent.name}')" class="font-bold text-sm text-slate-100 hover:text-emerald-400 transition font-sans truncate cursor-pointer tracking-tight" title="${agent.name}">${agent.name}</h3>
-                  <p class="text-[11px] text-slate-400 font-mono mt-1 leading-relaxed line-clamp-2 min-h-[34px]" title="${agent.role}">
-                    ${agent.role}
-                  </p>
-                </div>
-              </div>
+              <!-- Role Description (Clean Sans-Serif) -->
+              <p class="text-[13px] text-slate-400 leading-relaxed line-clamp-2 min-h-[40px] mb-4" title="${agent.role}">
+                ${agent.role}
+              </p>
 
-              <!-- Spec Matrix (Engine, Model, Workspace, Status) -->
-              <div class="bg-[#080d18]/90 p-3 rounded-xl border border-slate-800/90 mb-4 space-y-2 font-mono text-[11px]">
-                <div class="flex justify-between items-center gap-2">
-                  <span class="text-slate-500 text-[10px] uppercase tracking-wider shrink-0">Engine</span>
-                  <span class="text-slate-200 uppercase font-bold text-[10px] bg-slate-900/90 px-2 py-0.5 rounded border border-slate-800">${engKey}</span>
-                </div>
-                <div class="flex justify-between items-center gap-2">
-                  <span class="text-slate-500 text-[10px] uppercase tracking-wider shrink-0">Model</span>
-                  <button type="button" onclick="openQuickModelPickerModal('${safeName}', '${engKey}', '${safeModel}', '${safeFleet}')" class="text-cyan-300 hover:text-cyan-200 font-medium truncate max-w-[165px] bg-slate-900/90 hover:bg-cyan-950/80 px-2 py-0.5 rounded border border-slate-800 hover:border-cyan-600 text-right text-[10px] cursor-pointer transition flex items-center gap-1" title="Active LLM: ${modelName} — Click to switch">
-                    <span>🧠</span>
-                    <span class="truncate">${formatModelDisplay(modelName)}</span>
-                    <span class="text-[8px] text-slate-400">▾</span>
+              <!-- Hairline Metadata Rows (Zero Nested Boxes) -->
+              <div class="pt-3.5 border-t border-white/[0.06] space-y-2.5 mb-4">
+                <div class="flex items-center justify-between gap-2 text-[12px]">
+                  <button type="button" onclick="openQuickModelPickerModal('${safeName}', '${engKey}', '${safeModel}', '${safeFleet}')" class="font-mono text-slate-200 hover:text-emerald-300 truncate max-w-[185px] text-left cursor-pointer transition" title="Active LLM: ${modelName} — Click to switch">
+                    ${formatModelDisplay(modelName)}
+                  </button>
+                  <button type="button" onclick="if(typeof openAgentModelModal==='function') openAgentModelModal('${safeName}'); else ${configAction};" class="text-[11.5px] text-slate-500 hover:text-slate-200 shrink-0 cursor-pointer transition" title="Edit primary model &amp; direct failover chain">
+                    ${totalFallbacks > 0 ? `${totalFallbacks} fallback${totalFallbacks === 1 ? '' : 's'}` : 'Global chain'}
                   </button>
                 </div>
-                <div class="flex justify-between items-center gap-2">
-                  <span class="text-slate-500 text-[10px] uppercase tracking-wider shrink-0">Workspace</span>
-                  <span class="text-slate-300 truncate max-w-[160px] bg-slate-900/90 px-2 py-0.5 rounded border border-slate-800 text-right text-[10px]" title="/workspace/${agent.workspace || agent.id}">/ws/${agent.workspace || agent.id}</span>
-                </div>
-                <div class="flex justify-between items-center gap-2">
-                  <span class="text-slate-500 text-[10px] uppercase tracking-wider shrink-0">Status</span>
-                  <span class="${statusTextClass} capitalize font-semibold flex items-center gap-1.5 text-[10px] shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full ${statusDotClass}"></span>
-                    ${agent.state || 'active'}
-                  </span>
+
+                <!-- Ultra-Slim 3px Context Meter -->
+                <div class="flex items-center gap-3" title="${ctxTitle}">
+                  <div class="flex-1 h-[3px] rounded-full bg-white/[0.07] overflow-hidden">
+                    <div class="h-full rounded-full ${ctxBarColor} transition-all duration-300" style="width: ${ctxPct !== null ? Math.max(ctxPct, 4) : 0}%"></div>
+                  </div>
+                  <span class="text-[11px] font-mono text-slate-400 shrink-0">${memMatch ? `${memMatch.utilization_percent}% · ${String(memMatch.max_context_label || '').replace(/.*\(([^)]+)\).*/, '$1') || memMatch.max_context_label}` : '—'}</span>
                 </div>
               </div>
             </div>
 
-            <!-- Tidy Two-Tier Action Menu -->
-            <div class="pt-3 border-t border-slate-800/80 flex flex-col gap-2">
-              <button type="button" onclick="openDirectChatWithAgent('${agent.name}')" class="w-full py-2 px-3 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/90 border border-emerald-700/60 hover:border-emerald-500/80 text-emerald-300 hover:text-emerald-200 text-xs font-mono font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm group/btn whitespace-nowrap" title="Open 1-on-1 Direct Chat with ${agent.name}">
-                <span>💬</span>
-                <span>1-on-1 Chat</span>
-                <span class="text-emerald-400/60 group-hover/btn:translate-x-1 transition-transform">→</span>
+            <!-- Quiet Ghost Footer Actions -->
+            <div class="pt-3 border-t border-white/[0.06] grid grid-cols-3 gap-1">
+              <button type="button" onclick="openDirectChatWithAgent('${agent.name}')" class="py-1.5 px-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer" title="Open 1-on-1 Direct Chat with ${agent.name}">
+                <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>Chat</span>
               </button>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="openAgentMemory('${agent.id}')" class="py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap" title="View workspace memory & notes">
-                  <span>🧠</span> <span>Memory</span>
-                </button>
-                <button type="button" onclick="${configAction}" title="Configure agent prompt, endpoint, model &amp; workstation settings" class="py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-cyan-300 text-[11px] font-mono font-medium flex items-center justify-center gap-1.5 transition cursor-pointer shadow-sm whitespace-nowrap">
-                  <span>⚙️</span> <span>Configure</span>
-                </button>
-              </div>
+              <button type="button" onclick="openAgentMemory('${agent.id}')" class="py-1.5 px-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer" title="Open Memory &amp; Skills for ${agent.name}">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                <span>Memory</span>
+              </button>
+              <button type="button" onclick="${configAction}" class="py-1.5 px-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer" title="Configure agent role, model &amp; workstation">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Configure</span>
+              </button>
             </div>
           </div>
         `;

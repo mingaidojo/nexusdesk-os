@@ -1,34 +1,102 @@
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Press+Start+2P&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap');
 
     :root {
-      --oceanic-canvas: #0d1117;
-      --oceanic-surface: #161b22;
-      --oceanic-elevated: #21262d;
-      --oceanic-border: #30363d;
+      --oceanic-canvas: #090b0f;
+      --oceanic-surface: #11141b;
+      --oceanic-elevated: #171b24;
+      --oceanic-border: rgba(255, 255, 255, 0.07);
       --oceanic-primary: #58a6ff;
-      --oceanic-green: #3fb950;
-      --oceanic-purple: #bc8cff;
-      --oceanic-amber: #d29922;
-      --oceanic-red: #f85149;
-      --oceanic-text: #f0f6fc;
-      --oceanic-muted: #8b949e;
+      --oceanic-green: #10b981;
+      --oceanic-purple: #a78bfa;
+      --oceanic-amber: #f59e0b;
+      --oceanic-red: #f43f5e;
+      --oceanic-text: #f1f5f9;
+      --oceanic-muted: #8a94a6;
     }
 
     html {
       color-scheme: dark;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
     body {
-      background-color: #0d1117 !important;
-      color: #f0f6fc !important;
-      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090b0f !important;
+      color: #f1f5f9 !important;
+      font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Ensure top-level tab panels & popout-hidden chrome always obey .hidden even when .flex is present */
+    main > div.hidden,
+    #main-sidebar.hidden,
+    #main-footer.hidden {
+      display: none !important;
+    }
+
+    /* Obsidian Glass utility surfaces */
+    .og-card {
+      background: #11141b;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+      transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    }
+    .og-card:hover {
+      border-color: rgba(255, 255, 255, 0.13);
+    }
+    .og-underline-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      padding-bottom: 0;
+    }
+    .og-underline-tab {
+      position: relative;
+      padding: 10px 2px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #8a94a6;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: color 150ms ease;
+    }
+    .og-underline-tab:hover { color: #e2e8f0; }
+    .og-underline-tab.active {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    .og-underline-tab.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: #f8fafc;
+      border-radius: 2px;
+    }
+    /* Collapsed rail centering & Direction B frosted-glass active pill */
+    #main-sidebar.is-collapsed .sidebar-nav-btn {
+      justify-content: center;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      width: 40px;
+      height: 40px;
+      margin-left: auto;
+      margin-right: auto;
+      border-radius: 10px;
+    }
+    #main-sidebar.is-collapsed .sidebar-group-divider {
+      display: block !important;
     }
 
     /* Modernized high-legibility header font (replaces retro arcade font on UI chrome) */
     .font-pixel {
-      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif !important;
-      letter-spacing: -0.015em;
-      font-weight: 700;
+      font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+      letter-spacing: -0.02em;
+      font-weight: 600;
     }
 
     /* Reserved for authentic retro pixel elements (canvas sprites, retro badges) */
@@ -289,7 +357,13 @@
       display: flex !important;
       flex-direction: column !important;
     }
-    body.console-active-mode #main-footer.console-docked-footer {
+    body.console-active-mode.floor-popout-mode main {
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-height: 100vh !important;
+      max-height: 100dvh !important;
+    }
+    body.console-active-mode #main-footer.console-docked-footer:not(.hidden) {
       height: 1.75rem !important;
       min-height: 1.75rem !important;
       max-height: 1.75rem !important;
@@ -302,7 +376,8 @@
       border-top: 1px solid rgba(51, 65, 85, 0.4) !important;
       background: #0d1117 !important;
     }
-    body.console-active-mode #tab-console {
+    body.console-active-mode #tab-console:not(.hidden),
+    body.console-active-mode #tab-floor:not(.hidden) {
       flex: 1 1 0% !important;
       height: auto !important;
       max-height: 100% !important;
@@ -310,7 +385,7 @@
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
-      gap: 0.35rem !important;
+      gap: 0.5rem !important;
     }
     body.console-active-mode #console-warroom-view,
     body.console-active-mode #console-direct-view {
