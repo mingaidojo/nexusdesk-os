@@ -15,9 +15,7 @@ from core.config import (
     NEXUSDESK_PORT,
     get_app_version,
     get_build_id,
-    get_edition_capabilities,
     discover_instances,
-    invalidate_discovery_cache,
     get_instance_user_context,
     detect_user_engines,
     resolve_fleet_primary_engine,
@@ -30,26 +28,20 @@ router = APIRouter(tags=["fleet"])
 
 @router.get("/api/version")
 async def get_version_info():
-    """Return canonical NexusDesk semantic version, frontend build ID, and OSS/Pro edition info."""
-    ed = get_edition_capabilities()
+    """Return canonical NexusDesk semantic version and frontend build ID."""
     return {
         "name": "NexusDesk",
         "version": get_app_version(),
         "build": get_build_id(),
-        "edition": ed["edition"],
-        "edition_info": ed,
     }
 
 @router.get("/api/system")
 async def get_system_health():
     vm = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
-    ed = get_edition_capabilities()
     return {
         "version": get_app_version(),
         "build": get_build_id(),
-        "edition": ed["edition"],
-        "edition_info": ed,
         "cpu_percent": psutil.cpu_percent(interval=None),
         "ram_used_mb": round(vm.used / (1024 * 1024), 1),
         "ram_total_mb": round(vm.total / (1024 * 1024), 1),
@@ -86,7 +78,7 @@ def _detect_network_interfaces() -> List[dict]:
 
 @router.get("/api/system/daemon/status")
 def get_daemon_status():
-    """Retrieve live systemd daemon status for nexusdesk (or container status)."""
+    """Retrieve live systemd daemon status for nexusdesk (or container/foreground status)."""
     if Path("/.dockerenv").exists() or os.environ.get("CODESPACES") == "true":
         return {
             "service": "nexusdesk (container)",
@@ -125,7 +117,7 @@ def get_daemon_status():
                 "port": NEXUSDESK_PORT,
                 "available_interfaces": _detect_network_interfaces(),
             }
-        
+
         # Get uptime / start info
         show_proc = subprocess.run(
             ["systemctl", "show", "nexusdesk", "--property=ActiveEnterTimestamp,MainPID,MemoryCurrent"],
@@ -299,7 +291,7 @@ def list_instances():
     all_instances = discover_instances()
     result = []
     for k in all_instances:
-        ctx = get_instance_user_context(k, all_instances=all_instances)
+        ctx = get_instance_user_context(k)
         cfg_path = ctx["home"] / "config.yaml"
         exists = cfg_path.exists()
         agent_count = 0
@@ -310,16 +302,6 @@ def list_instances():
                     agent_count = len(data.get("agents", []))
             except Exception:
                 pass
-        try:
-            from services.native_agent.spawner import list_native_agents
-            agent_count += len(list_native_agents(include_secrets=False, fleet_key=k))
-        except Exception:
-            pass
-        try:
-            from routers.agents import load_cli_agents
-            agent_count += len(load_cli_agents(instance_key=k))
-        except Exception:
-            pass
         
         engines = detect_user_engines(ctx["user"])
         is_online = any(e.get("daemon_running") for e in engines.values())
@@ -350,28 +332,28 @@ def get_fleet_status():
     status = {}
     all_instances = discover_instances()
     for key in all_instances:
-        ctx = get_instance_user_context(key, all_instances=all_instances)
+        ctx = get_instance_user_context(key)
         home = ctx["home"]
         cfg_file = home / "config.yaml"
         cron_file = home / "cron" / "jobs.json"
         
         cfg = {}
-        if cfg_file.exists():
-            try:
+        try:
+            if cfg_file.exists():
                 with open(cfg_file, "r") as f:
                     cfg = yaml.safe_load(f) or {}
-            except Exception:
-                pass
+        except Exception:
+            pass
                 
         cron_count = 0
-        if cron_file.exists():
-            try:
+        try:
+            if cron_file.exists():
                 with open(cron_file, "r") as f:
                     import json
                     crons = json.load(f).get("jobs", [])
                     cron_count = len(crons)
-            except Exception:
-                pass
+        except Exception:
+            pass
                 
         primary_eng, _, _ = resolve_fleet_primary_engine(ctx["user"])
         overrides = get_specialist_overrides()
@@ -586,7 +568,6 @@ def initialize_fleet_workspace(request: Request, instance: Optional[str] = None)
             set_instance_perms(mem_file, inst_key)
             created_paths.append(str(mem_file))
 
-    invalidate_discovery_cache()
     return {
         "status": "initialized",
         "instance": inst_key,
