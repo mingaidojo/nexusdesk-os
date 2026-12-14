@@ -37,10 +37,11 @@ print_banner() {
 
 usage() {
   print_banner
-  echo -e "${YELLOW}Usage:${NC} $0 {install|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
+  echo -e "${YELLOW}Usage:${NC} $0 {install|run|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
   echo ""
   echo "Commands:"
   echo -e "  ${GREEN}install${NC}         - Create .venv (if needed), install requirements.txt, init .env & build frontend"
+  echo -e "  ${GREEN}run${NC}             - Run NexusDesk in foreground using .venv/python3 (no sudo needed)"
   echo -e "  ${GREEN}start${NC}           - Start the systemd service"
   echo -e "  ${GREEN}stop${NC}            - Stop the systemd service"
   echo -e "  ${GREEN}restart${NC}         - Reload daemon configuration and restart the service"
@@ -70,6 +71,12 @@ case "$1" in
     fi
     "$PYTHON_BIN" frontend/build.py
     echo -e "${GREEN}✓ Dependencies installed and frontend built.${NC}"
+    ;;
+
+  run)
+    echo -e "${CYAN}Starting NexusDesk using $PYTHON_BIN...${NC}"
+    cd "$PROJECT_DIR"
+    exec "$PYTHON_BIN" "$SERVER_SCRIPT"
     ;;
 
   start)

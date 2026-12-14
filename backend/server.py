@@ -4,6 +4,12 @@ from pathlib import Path
 from typing import Optional
 from contextlib import asynccontextmanager
 
+# Auto-relaunch using local .venv if present and not already active
+_ROOT_DIR = Path(__file__).resolve().parent.parent
+_VENV_PY = _ROOT_DIR / ".venv" / "bin" / "python"
+if _VENV_PY.is_file() and Path(sys.prefix).resolve() != (_ROOT_DIR / ".venv").resolve():
+    os.execv(str(_VENV_PY), [str(_VENV_PY), *sys.argv])
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
