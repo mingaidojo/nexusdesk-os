@@ -507,7 +507,13 @@ def _resolve_engine_exec_user(engine: str, requested_user: str) -> str:
         "codex": "thecodexer",
         "hermes": "agents_bs",
     }
-    return canonical_owners.get(eng, req_u)
+    owner = canonical_owners.get(eng, req_u)
+    try:
+        import pwd
+        pwd.getpwnam(owner)
+        return owner
+    except KeyError:
+        return req_u
 
 def sanitize_engine_output(raw_output: str, engine: str, agent_name: str) -> str:
     """Strip CLI banners, telemetry lines, session IDs, and extract true assistant replies."""
