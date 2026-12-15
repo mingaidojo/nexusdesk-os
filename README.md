@@ -85,7 +85,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for topology and WebSocket co
 | **Chat Agents & WhatsApp Studio** (Baileys multi-SIM, `.xlsx` sync) | — | ✅ |
 | **Omnichannel Gateways** (WhatsApp & Telegram `/global` & `/room`) | — | ✅ |
 | **Self-Evolving Hub & Snapshot Vault** | — | ✅ |
-| **Managed Cloud Hosting, Team RBAC & Billing** | — | ✅ |
+| **Multi-Tenant SaaS Starter, White-Label, Team RBAC & Billing** *(Coming Soon)* | — | 🔜 |
 
 ---
 
