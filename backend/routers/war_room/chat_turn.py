@@ -1110,10 +1110,48 @@ async def _run_parallel_wave(
 # 2. Primary Chat Turn Chain & REST Endpoints
 # ---------------------------------------------------------------------------
 
-@router.post("/api/war-room/chat")
-async def war_room_chat(req: WarRoomChatRequest, request: Request = None):
-    """Interrupt-safe FastAPI wrapper around the multi-turn War Room engine."""
-    safe_rid = _safe_room_key(req.room_id)
+async def _persist_incoming_user_message(req: WarRoomChatRequest) -> Dict[str, Any]:
+    """Validates and persists the incoming user directive to the room JSONL transcript immediately."""
+    user_msg = (req.message or "").strip()
+    if not user_msg:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    room_id = req.room_id or "general"
+    echo = await asyncio.to_thread(_check_acoustic_echo, user_msg, room_id)
+    if echo:
+        return echo
+
+    special_user = parse_special_mentions(user_msg)
+    raw_mentions = re.findall(r"@([A-Za-z0-9_\-]+)", user_msg)
+    seen_m = set()
+    mention_labels = []
+    for m_tok in raw_mentions:
+        low = m_tok.lower()
+        if low in ("everyone", "everyagents", "user", "min") or low in seen_m:
+            continue
+        seen_m.add(low)
+        mention_labels.append(m_tok)
+    if special_user["is_broadcast"]:
+        mention_labels.insert(0, "everyone")
+
+    user_msg_entry = {
+        "id": str(uuid.uuid4()),
+        "room_id": room_id,
+        "sender": get_operator_name(),
+        "sender_type": "user",
+        "text": user_msg,
+        "engine": "human",
+        "color": "#10b981",
+        "mentions": mention_labels,
+        "timestamp": time.time(),
+        "origin_channel": req.origin_channel or "web",
+    }
+    await asyncio.to_thread(append_war_room_message, user_msg_entry, room_id=room_id)
+    await broadcast_event("war_room_message", user_msg_entry)
+    return {"status": "persisted", "message_id": user_msg_entry["id"], "room_id": room_id}
+
+
+async def _run_tracked_war_room_task(req: WarRoomChatRequest, request: Optional[Request], safe_rid: str) -> Dict[str, Any]:
+    """Runs _war_room_chat_impl while registered in ACTIVE_WAR_ROOM_TASKS for cancellation/state tracking."""
     task = asyncio.current_task()
     if task:
         ACTIVE_WAR_ROOM_TASKS.setdefault(safe_rid, set()).add(task)
@@ -1137,6 +1175,26 @@ async def war_room_chat(req: WarRoomChatRequest, request: Request = None):
             "total_turns": 0,
             "max_turns": 0,
         }
+    except Exception as exc:
+        room_id = req.room_id or "general"
+        print(f"[WAR_ROOM] Unhandled error in tracked task for {room_id}: {exc}")
+        try:
+            err_note = {
+                "id": str(uuid.uuid4()),
+                "room_id": room_id,
+                "sender": "NexusDesk Moderator",
+                "sender_type": "system",
+                "text": f"⚠️ **War Room Execution Error**: {exc}",
+                "timestamp": time.time(),
+            }
+            append_war_room_message(err_note, room_id=room_id)
+            await broadcast_event("war_room_message", err_note)
+        except Exception:
+            pass
+        await broadcast_event("war_room_speaker_stop", {"room_id": room_id, "agent": "all"})
+        await broadcast_event("agent_state", {"agent": "all", "state": "idle"})
+        await broadcast_event("war_room_dispatch_complete", {"room_id": room_id, "status": "error"})
+        return {"status": "error", "room_id": room_id, "detail": str(exc)}
     finally:
         if task:
             tasks_set = ACTIVE_WAR_ROOM_TASKS.get(safe_rid)
@@ -1144,6 +1202,28 @@ async def war_room_chat(req: WarRoomChatRequest, request: Request = None):
                 tasks_set.discard(task)
                 if not tasks_set:
                     ACTIVE_WAR_ROOM_TASKS.pop(safe_rid, None)
+
+
+@router.post("/api/war-room/chat")
+async def war_room_chat(req: WarRoomChatRequest, request: Request = None):
+    """Interrupt-safe FastAPI wrapper around the multi-turn War Room engine."""
+    safe_rid = _safe_room_key(req.room_id)
+    if req.async_dispatch:
+        persisted = {"status": "persisted", "message_id": None, "room_id": req.room_id or "general"}
+        if not req.skip_user_echo:
+            persisted = await _persist_incoming_user_message(req)
+            if persisted.get("status") == "suppressed":
+                return persisted
+        bg_req = req.model_copy(update={"skip_user_echo": True, "async_dispatch": False})
+        bg_task = asyncio.create_task(_run_tracked_war_room_task(bg_req, None, safe_rid))
+        ACTIVE_WAR_ROOM_TASKS.setdefault(safe_rid, set()).add(bg_task)
+        return {
+            "status": "dispatched",
+            "room_id": req.room_id or "general",
+            "message_id": persisted.get("message_id"),
+        }
+
+    return await _run_tracked_war_room_task(req, request, safe_rid)
 
 
 async def _war_room_chat_impl(req: WarRoomChatRequest, request: Optional[Request] = None):
