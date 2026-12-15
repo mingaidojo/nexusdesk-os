@@ -130,6 +130,13 @@
       }
     }
 
+    function toggleLoginPasswordVisibility() {
+      const input = document.getElementById('auth-login-password');
+      if (input) {
+        input.type = input.type === 'password' ? 'text' : 'password';
+      }
+    }
+
     function copyRecoveryCommand() {
       const cmd = document.getElementById('recovery-cmd-text').innerText;
       navigator.clipboard.writeText(cmd).then(() => {

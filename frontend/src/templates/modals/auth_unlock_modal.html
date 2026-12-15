@@ -27,9 +27,14 @@
           </div>
           <div class="space-y-1.5">
             <label for="auth-login-password" class="block text-[11.5px] font-medium text-slate-300">Password</label>
-            <input id="auth-login-password" type="password" autocomplete="current-password" placeholder="Enter password"
-                   class="w-full bg-[#090b0f] border border-white/[0.09] focus:border-white/25 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none"
-                   onkeydown="if(event.key==='Enter') submitUserLogin()" />
+            <div class="relative">
+              <input id="auth-login-password" type="password" autocomplete="current-password" placeholder="Enter password"
+                     class="w-full bg-[#090b0f] border border-white/[0.09] focus:border-white/25 rounded-xl px-3.5 py-2.5 pr-10 text-xs text-white placeholder-slate-500 focus:outline-none"
+                     onkeydown="if(event.key==='Enter') submitUserLogin()" />
+              <button type="button" onclick="toggleLoginPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition cursor-pointer" title="Show / hide password">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
           </div>
           <div id="auth-login-error" class="hidden text-[11.5px] text-rose-400 font-medium"></div>
           <button type="button" onclick="submitUserLogin()" id="auth-login-btn"
