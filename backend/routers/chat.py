@@ -19,6 +19,9 @@ from core.config import (
     chat_history,
     connected_websockets,
     verify_token,
+    verify_session_token,
+    SESSION_COOKIE_NAME,
+    is_auth_enabled,
     set_instance_perms,
     NEXUSDESK_AUTH_ENABLED,
     resolve_fleet_primary_engine,
@@ -824,9 +827,11 @@ async def interrupt_direct_chat(req: Dict[str, Any]):
 
 @router.websocket("/ws/events")
 async def websocket_events(websocket: WebSocket, token: Optional[str] = Query(None)):
-    if NEXUSDESK_AUTH_ENABLED and not verify_token(token):
-        await websocket.close(code=1008)
-        return
+    if is_auth_enabled():
+        sess_cookie = websocket.cookies.get(SESSION_COOKIE_NAME)
+        if not verify_session_token(sess_cookie) and not verify_token(token):
+            await websocket.close(code=1008)
+            return
     await websocket.accept()
     connected_websockets.append(websocket)
     try:

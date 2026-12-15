@@ -295,6 +295,41 @@ def save_operator_name(display_name: str) -> str:
     return save_user_profile(display_name=display_name)["display_name"]
 
 NEXUSDESK_SECRET_KEY, NEXUSDESK_AUTH_ENABLED = load_or_create_secret_key()
+AUTH_USER_FILE = DATA_DIR / "auth_user.json"
+SESSION_COOKIE_NAME = "nexusdesk_session"
+SESSION_TTL_SECONDS = 7 * 86400
+
+
+def is_auth_enabled() -> bool:
+    return bool(NEXUSDESK_AUTH_ENABLED)
+
+
+def get_secret_key() -> str:
+    return NEXUSDESK_SECRET_KEY
+
+
+def _upsert_env_file(updates: Dict[str, str]) -> None:
+    lines: List[str] = []
+    if ENV_FILE.exists():
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    remaining = dict(updates)
+    out: List[str] = []
+    for raw in lines:
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip()
+            if k in remaining:
+                out.append(f"{k}={remaining.pop(k)}")
+                continue
+        out.append(raw)
+    for k, v in remaining.items():
+        out.append(f"{k}={v}")
+    ENV_FILE.write_text("\n".join(out) + "\n", encoding="utf-8")
+    try:
+        ENV_FILE.chmod(0o600)
+    except Exception:
+        pass
+
 
 def set_auth_config(enabled: bool, key: Optional[str] = None):
     global NEXUSDESK_AUTH_ENABLED, NEXUSDESK_SECRET_KEY
@@ -302,14 +337,116 @@ def set_auth_config(enabled: bool, key: Optional[str] = None):
     if key:
         NEXUSDESK_SECRET_KEY = key
     try:
-        with open(ENV_FILE, "w") as f:
-            f.write("# NexusDesk Master Security Configuration\n")
-            f.write("# Updated via Mission Control Settings Menu\n")
-            f.write(f"NEXUSDESK_AUTH_ENABLED={'true' if NEXUSDESK_AUTH_ENABLED else 'false'}\n")
-            f.write(f"NEXUSDESK_SECRET_KEY={NEXUSDESK_SECRET_KEY}\n")
-        ENV_FILE.chmod(0o600)
+        _upsert_env_file({
+            "NEXUSDESK_AUTH_ENABLED": "true" if NEXUSDESK_AUTH_ENABLED else "false",
+            "NEXUSDESK_SECRET_KEY": NEXUSDESK_SECRET_KEY,
+        })
     except Exception as e:
         print(f"[SECURITY] Warning updating .env: {e}")
+
+
+def hash_password(password: str) -> Dict[str, Any]:
+    import hashlib
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return {
+        "algo": "scrypt",
+        "n": 16384,
+        "r": 8,
+        "p": 1,
+        "salt": salt.hex(),
+        "hash": dk.hex(),
+    }
+
+
+def verify_password(password: str, stored: Dict[str, Any]) -> bool:
+    import hashlib, hmac
+    try:
+        if not stored or stored.get("algo") != "scrypt":
+            return False
+        salt = bytes.fromhex(stored["salt"])
+        expected = bytes.fromhex(stored["hash"])
+        dk = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=int(stored.get("n", 16384)),
+            r=int(stored.get("r", 8)),
+            p=int(stored.get("p", 1)),
+            dklen=len(expected),
+        )
+        return hmac.compare_digest(dk, expected)
+    except Exception:
+        return False
+
+
+def get_auth_user() -> Optional[Dict[str, Any]]:
+    try:
+        if AUTH_USER_FILE.exists():
+            data = json.loads(AUTH_USER_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("username") and data.get("password"):
+                return data
+    except Exception:
+        pass
+    return None
+
+
+def set_auth_user(username: str, password: str) -> Dict[str, Any]:
+    clean_user = username.strip()
+    if not clean_user or len(clean_user) > 64:
+        raise ValueError("Username must be between 1 and 64 characters.")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    record = {
+        "username": clean_user,
+        "password": hash_password(password),
+        "updated_at": int(time.time()),
+    }
+    AUTH_USER_FILE.parent.mkdir(parents=True, exist_ok=True)
+    AUTH_USER_FILE.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    try:
+        AUTH_USER_FILE.chmod(0o600)
+    except Exception:
+        pass
+    return record
+
+
+def create_session_token(username: str, ttl_seconds: int = SESSION_TTL_SECONDS) -> str:
+    import hashlib, hmac, base64
+    exp = int(time.time()) + int(ttl_seconds)
+    u_b64 = base64.urlsafe_b64encode(username.encode("utf-8")).decode("ascii").rstrip("=")
+    payload = f"{u_b64}.{exp}"
+    sig = hmac.new(NEXUSDESK_SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def verify_session_token(cookie_val: Optional[str]) -> Optional[str]:
+    import hashlib, hmac, base64
+    if not cookie_val or "." not in cookie_val:
+        return None
+    parts = cookie_val.strip().split(".")
+    if len(parts) != 3:
+        return None
+    u_b64, exp_str, sig = parts
+    try:
+        exp = int(exp_str)
+    except ValueError:
+        return None
+    if exp < int(time.time()):
+        return None
+    payload = f"{u_b64}.{exp_str}"
+    expected_sig = hmac.new(NEXUSDESK_SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected_sig):
+        return None
+    try:
+        padded = u_b64 + "=" * (-len(u_b64) % 4)
+        username = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        user_rec = get_auth_user()
+        if user_rec and user_rec.get("username") == username:
+            return username
+        return None
+    except Exception:
+        return None
+
 
 def verify_token(raw_token: Optional[str]) -> bool:
     if not NEXUSDESK_AUTH_ENABLED:
@@ -317,6 +454,32 @@ def verify_token(raw_token: Optional[str]) -> bool:
     if not raw_token:
         return False
     return secrets.compare_digest(raw_token.strip(), NEXUSDESK_SECRET_KEY.strip())
+
+
+def verify_request_auth(request: Request) -> Tuple[bool, Optional[str]]:
+    """Verify HTTP request via signed session cookie or Master Secret Key."""
+    if not NEXUSDESK_AUTH_ENABLED:
+        user_rec = get_auth_user()
+        return True, (user_rec["username"] if user_rec else None)
+
+    cookie_val = request.cookies.get(SESSION_COOKIE_NAME)
+    session_user = verify_session_token(cookie_val)
+    if session_user:
+        return True, session_user
+
+    auth_header = request.headers.get("Authorization")
+    token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+    elif request.headers.get("X-NexusDesk-Token"):
+        token = request.headers.get("X-NexusDesk-Token").strip()
+    elif "token" in request.query_params:
+        token = request.query_params.get("token").strip()
+
+    if verify_token(token):
+        user_rec = get_auth_user()
+        return True, (user_rec["username"] if user_rec else "master-key")
+    return False, None
 
 # Multi-instance discovery - Generic default fleet for OSS users
 _CURRENT_USER = pwd.getpwuid(os.getuid()).pw_name

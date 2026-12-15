@@ -3,11 +3,118 @@
       const modal = document.getElementById('auth-unlock-modal');
       if (modal) {
         modal.classList.remove('hidden');
-        const input = document.getElementById('auth-token-input');
-        if (input) {
-          input.value = localStorage.getItem('nexusdesk_token') || '';
-          input.focus();
+        const userIn = document.getElementById('auth-login-username');
+        const passIn = document.getElementById('auth-login-password');
+        const keyBox = document.getElementById('auth-key-fallback-box');
+        if (globalSecurityConfig && globalSecurityConfig.has_user_account === false && keyBox) {
+          keyBox.classList.remove('hidden');
         }
+        if (userIn && !userIn.value) {
+          userIn.focus();
+        } else if (passIn) {
+          passIn.focus();
+        }
+      }
+    }
+
+    function toggleAuthKeyFallback() {
+      const box = document.getElementById('auth-key-fallback-box');
+      const chev = document.getElementById('auth-key-fallback-chevron');
+      if (!box) return;
+      const hidden = box.classList.toggle('hidden');
+      if (chev) chev.innerText = hidden ? '▾' : '▴';
+    }
+
+    async function submitUserLogin() {
+      const userEl = document.getElementById('auth-login-username');
+      const passEl = document.getElementById('auth-login-password');
+      const errEl = document.getElementById('auth-login-error');
+      const btn = document.getElementById('auth-login-btn');
+      const username = (userEl ? userEl.value : '').trim();
+      const password = passEl ? passEl.value : '';
+      if (!username || !password) {
+        if (errEl) { errEl.innerText = 'Please enter both username and password.'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.innerText = 'Signing in...'; }
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          if (errEl) errEl.classList.add('hidden');
+          if (passEl) passEl.value = '';
+          closeAuthUnlockModal();
+          if (typeof fetchAuthStatus === 'function') await fetchAuthStatus();
+          if (typeof initWebSocket === 'function') initWebSocket();
+          if (typeof refreshTelemetry === 'function') refreshTelemetry();
+          if (typeof syncLiveHermesAgentActivity === 'function') syncLiveHermesAgentActivity();
+        } else {
+          if (errEl) { errEl.innerText = data.detail || 'Invalid username or password.'; errEl.classList.remove('hidden'); }
+        }
+      } catch (e) {
+        if (errEl) { errEl.innerText = 'Error contacting server: ' + e.message; errEl.classList.remove('hidden'); }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Sign In'; }
+      }
+    }
+
+    async function logoutUserSession() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch (_) {}
+      localStorage.removeItem('nexusdesk_token');
+      globalSecurityConfig.authenticated = false;
+      updateSecurityBadge(globalSecurityConfig);
+      if (globalSecurityConfig.auth_enabled) {
+        showAuthUnlockModal();
+      }
+    }
+
+    async function saveAdminAccount() {
+      const userEl = document.getElementById('tab-sec-admin-username');
+      const passEl = document.getElementById('tab-sec-admin-password');
+      const confEl = document.getElementById('tab-sec-admin-password-confirm');
+      const msgEl = document.getElementById('tab-sec-account-msg');
+      const btn = document.getElementById('btn-save-admin-account');
+      const username = (userEl ? userEl.value : '').trim();
+      const password = passEl ? passEl.value : '';
+      const confirmPwd = confEl ? confEl.value : '';
+      if (!username) {
+        if (msgEl) { msgEl.innerText = 'Username is required.'; msgEl.className = 'text-[11.5px] font-mono text-rose-400'; }
+        return;
+      }
+      if (password.length < 8) {
+        if (msgEl) { msgEl.innerText = 'Password must be at least 8 characters.'; msgEl.className = 'text-[11.5px] font-mono text-rose-400'; }
+        return;
+      }
+      if (password !== confirmPwd) {
+        if (msgEl) { msgEl.innerText = 'Passwords do not match.'; msgEl.className = 'text-[11.5px] font-mono text-rose-400'; }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.innerText = 'Saving...'; }
+      try {
+        const res = await fetch('/api/auth/account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Failed to save admin account');
+        if (passEl) passEl.value = '';
+        if (confEl) confEl.value = '';
+        if (msgEl) { msgEl.innerText = `Admin account "${data.username}" saved.`; msgEl.className = 'text-[11.5px] font-mono text-emerald-400'; }
+        globalSecurityConfig.has_user_account = true;
+        globalSecurityConfig.configured_username = data.username;
+        globalSecurityConfig.username = data.username;
+        syncSecuritySettingsTab();
+      } catch (e) {
+        if (msgEl) { msgEl.innerText = e.message || 'Save failed'; msgEl.className = 'text-[11.5px] font-mono text-rose-400'; }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Save Admin Account'; }
       }
     }
 
@@ -205,6 +312,39 @@
 
       const urlInput = document.getElementById('tab-sec-url-input');
       if (urlInput) urlInput.value = secKey ? `${origin}/?token=${secKey}` : origin;
+
+      // Sync Admin Account status, Sign Out buttons & dynamic footprint
+      const accStatus = document.getElementById('tab-sec-account-status');
+      const accUserIn = document.getElementById('tab-sec-admin-username');
+      const cfgUser = globalSecurityConfig.configured_username || globalSecurityConfig.username || '';
+      if (accStatus) {
+        if (globalSecurityConfig.has_user_account && cfgUser) {
+          accStatus.innerText = `Configured: ${cfgUser}`;
+          accStatus.className = 'px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10.5px] text-emerald-300 font-mono';
+        } else {
+          accStatus.innerText = 'Not configured';
+          accStatus.className = 'px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10.5px] text-slate-400 font-mono';
+        }
+      }
+      if (accUserIn && cfgUser && !accUserIn.value) {
+        accUserIn.value = cfgUser;
+      }
+      const showSignOut = isAuthActive && !!globalSecurityConfig.authenticated;
+      const hdrSignOut = document.getElementById('header-signout-btn');
+      const tabSignOut = document.getElementById('tab-sec-signout-btn');
+      if (hdrSignOut) hdrSignOut.classList.toggle('hidden', !showSignOut);
+      if (tabSignOut) tabSignOut.classList.toggle('hidden', !showSignOut);
+
+      const instNameEl = document.getElementById('tab-sec-instance-name');
+      const fleetLbl = document.getElementById('fleet-selector-label');
+      if (instNameEl && fleetLbl && fleetLbl.innerText) {
+        instNameEl.innerText = fleetLbl.innerText.trim();
+      }
+      const daemonModeEl = document.getElementById('tab-sec-daemon-mode');
+      const hdrDaemonStatus = document.getElementById('header-daemon-status');
+      if (daemonModeEl && hdrDaemonStatus && hdrDaemonStatus.innerText) {
+        daemonModeEl.innerText = hdrDaemonStatus.innerText.trim();
+      }
     }
 
     function toggleTabSecKeyVisibility() {

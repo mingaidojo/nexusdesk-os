@@ -19,6 +19,48 @@
         </span>
       </div>
 
+      <!-- Admin Account (Username & Password Login) -->
+      <div class="og-card p-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Admin Login Account</h3>
+            <p class="text-[12px] text-slate-400 mt-0.5">Set your username and password for browser sign-in (scrypt-hashed in <code class="font-mono text-slate-300">backend/data/auth_user.json</code>, 7-day HttpOnly session cookie).</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="tab-sec-account-status" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10.5px] text-slate-300 font-mono">Not configured</span>
+            <button type="button" id="tab-sec-signout-btn" onclick="logoutUserSession()" class="hidden px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-medium transition cursor-pointer">
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <label class="flex flex-col gap-1.5 text-xs text-slate-300">
+            <span class="text-[11px] text-slate-400 font-medium">Admin Username</span>
+            <input id="tab-sec-admin-username" type="text" maxlength="64" placeholder="e.g. admin"
+                   class="bg-[#090b0f] border border-white/[0.09] focus:border-white/25 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none" />
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs text-slate-300">
+            <span class="text-[11px] text-slate-400 font-medium">New Password (min 8 chars)</span>
+            <input id="tab-sec-admin-password" type="password" placeholder="••••••••"
+                   class="bg-[#090b0f] border border-white/[0.09] focus:border-white/25 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none" />
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs text-slate-300">
+            <span class="text-[11px] text-slate-400 font-medium">Confirm Password</span>
+            <input id="tab-sec-admin-password-confirm" type="password" placeholder="••••••••"
+                   class="bg-[#090b0f] border border-white/[0.09] focus:border-white/25 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none" />
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span id="tab-sec-account-msg" class="text-[11.5px] font-mono text-slate-400"></span>
+          <button type="button" id="btn-save-admin-account" onclick="saveAdminAccount()"
+                  class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold shadow-sm transition cursor-pointer">
+            Save Admin Account
+          </button>
+        </div>
+      </div>
+
       <!-- Main Security Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
@@ -102,15 +144,15 @@
             </div>
           </div>
 
-          <!-- Runtime Footprint Summary -->
-          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 text-xs font-mono text-slate-400 space-y-1">
+          <!-- Runtime Footprint Summary (Dynamic) -->
+          <div class="bg-[#090b0f] p-3 rounded-xl border border-white/[0.07] text-xs font-mono text-slate-400 space-y-1">
             <div class="flex justify-between">
-              <span>Instance:</span>
-              <span class="text-cyan-400 font-semibold">agents_bs (BibleStoryApp)</span>
+              <span>Active Fleet:</span>
+              <span id="tab-sec-instance-name" class="text-slate-200 font-semibold">—</span>
             </div>
             <div class="flex justify-between">
-              <span>Daemon Status:</span>
-              <span class="text-emerald-400 font-semibold">Systemd Active (nexusdesk.service)</span>
+              <span>Service Status:</span>
+              <span id="tab-sec-daemon-mode" class="text-emerald-400 font-semibold">Running</span>
             </div>
           </div>
         </div>

@@ -54,6 +54,11 @@
         <!-- Mobile TTS IDs kept hidden for sync compatibility -->
         <span class="hidden" aria-hidden="true"><svg id="tts-icon-on-mob"></svg><svg id="tts-icon-off-mob"></svg></span>
 
+        <!-- Quiet Sign Out Button (Shown only when User Login / Auth is enforced) -->
+        <button type="button" id="header-signout-btn" onclick="logoutUserSession()" class="hidden px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11.5px] text-slate-300 hover:text-white font-medium transition cursor-pointer" title="Sign Out">
+          Sign Out
+        </button>
+
         <!-- Clean Monochrome Help Button -->
         <button type="button" id="header-guide-btn" onclick="openFeatureGuide()" class="w-7 h-7 rounded-full border border-white/[0.1] text-slate-400 hover:text-slate-100 hover:border-white/[0.2] hover:bg-white/[0.04] text-[12px] font-medium flex items-center justify-center transition cursor-pointer" title="Help &amp; Playbook (Ctrl+/)">
           ?

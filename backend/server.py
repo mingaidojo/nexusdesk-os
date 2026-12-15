@@ -32,6 +32,7 @@ from core.config import (
     NEXUSDESK_AUTH_ENABLED,
     FRONTEND_DIST,
     verify_token,
+    verify_request_auth,
     discover_instances,
     broadcast_event,
 )
@@ -191,21 +192,13 @@ async def auth_and_cache_middleware(request: Request, call_next):
     path = request.url.path
 
     # Check auth for protected API routes
-    if path.startswith("/api/") and path not in ("/api/auth/status", "/api/auth/verify", "/api/auth/toggle"):
-        auth_header = request.headers.get("Authorization")
-        token = None
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
-        elif request.headers.get("X-NexusDesk-Token"):
-            token = request.headers.get("X-NexusDesk-Token").strip()
-        elif "token" in request.query_params:
-            token = request.query_params.get("token").strip()
-
-        if not verify_token(token):
+    if path.startswith("/api/") and path not in ("/api/auth/status", "/api/auth/verify", "/api/auth/login", "/api/auth/logout"):
+        is_authed, _ = verify_request_auth(request)
+        if not is_authed:
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 content={
-                    "detail": "Unauthorized: Invalid or missing NexusDesk secret key",
+                    "detail": "Unauthorized: Please sign in or provide a valid NexusDesk secret key",
                     "auth_required": True,
                     "recovery_hint": f"cat {BACKEND_DIR.parent / '.env'} | grep NEXUSDESK_SECRET_KEY"
                 }
