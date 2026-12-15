@@ -6,7 +6,7 @@ without requiring host Linux users or external CLI installations.
 
 Includes:
   - Automatic Endpoint Base URL normalizer (strips accidental `/chat/completions`, `/models`, etc.)
-  - Hermes Provider Credential & Model Cache Bridge (`/home/agents_bs/.hermes/.env`, `config.yaml`,
+  - Hermes Provider Credential & Model Cache Bridge (`~/.hermes/.env`, `config.yaml`,
     and `provider_models_cache.json`) so existing NVIDIA NIM, Abacus RouteLLM, OpenRouter, Groq,
     and Cloudflare keys work out-of-the-box.
   - Open-Core OSS vs. Pro edition gating.
@@ -33,13 +33,14 @@ from core.config import (
     get_env_value,
     get_workspace_locations,
     repair_directory_multi_engine_permissions,
+    resolve_hermes_home_dir,
 )
 
 NATIVE_AGENTS_FILE = DATA_DIR / "native_agents.json"
 NATIVE_SESSIONS_DIR = DATA_DIR / "native_sessions"
 NATIVE_SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
 
-HERMES_HOME_DIR = Path("/home/agents_bs/.hermes") if Path("/home/agents_bs/.hermes").is_dir() else (Path.home() / ".hermes")
+HERMES_HOME_DIR = resolve_hermes_home_dir()
 HERMES_ENV_FILE = HERMES_HOME_DIR / ".env"
 HERMES_CONFIG_FILE = HERMES_HOME_DIR / "config.yaml"
 HERMES_MODELS_CACHE_FILE = HERMES_HOME_DIR / "provider_models_cache.json"
@@ -226,7 +227,7 @@ def _safe_read_file_text(path: Path) -> str:
 
 
 def _get_hermes_secrets() -> Dict[str, Any]:
-    """Load and cache API keys from `/home/agents_bs/.hermes/.env` and `config.yaml` (`providers:` block)."""
+    """Load and cache API keys from the active Hermes `.env` and `config.yaml` (`providers:` block)."""
     now = time.time()
     if _HERMES_SECRETS_CACHE["ts"] and (now - _HERMES_SECRETS_CACHE["ts"] < 60.0):
         return _HERMES_SECRETS_CACHE
@@ -355,7 +356,7 @@ def resolve_native_api_key(
     Resolve the active bearer/API key from:
       1. Direct inline override_key
       2. NexusDesk os.environ / `.env` via env var name
-      3. Hermes `/home/agents_bs/.hermes/.env` & `config.yaml` via env var name
+      3. Active Hermes `.env` & `config.yaml` via env var name
       4. Stored inline `agent_cfg["api_key"]`
       5. Hermes `config.yaml` provider match by base_url or provider ID
     """
@@ -680,7 +681,7 @@ def delete_native_agent(agent_id: str) -> Dict[str, Any]:
 
 
 def _lookup_hermes_cached_models(clean_url: str) -> List[str]:
-    """Fallback to `/home/agents_bs/.hermes/provider_models_cache.json` if live `/models` fails or is blocked."""
+    """Fallback to active Hermes `provider_models_cache.json` if live `/models` fails or is blocked."""
     txt = _safe_read_file_text(HERMES_MODELS_CACHE_FILE)
     if not txt:
         return []

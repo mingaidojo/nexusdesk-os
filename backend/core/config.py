@@ -68,15 +68,18 @@ def get_env_value(key: str, default: str = "") -> str:
 
 
 def resolve_shared_root() -> Path:
-    """Resolve shared workspace root: NEXUSDESK_SHARED_DIR -> writable /home/nexus_shared -> DATA_DIR/shared."""
-    env_dir = get_env_value("NEXUSDESK_SHARED_DIR")
+    """Resolve shared workspace root: NEXUSDESK_SHARED_DIR / NEXUS_SHARED_ROOT -> writable shared dir -> DATA_DIR/shared."""
+    env_dir = get_env_value("NEXUSDESK_SHARED_DIR") or get_env_value("NEXUS_SHARED_ROOT")
     if env_dir:
         p = Path(env_dir).expanduser()
-        p.mkdir(parents=True, exist_ok=True)
+        try:
+            p.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
         return p
-    vps_shared = Path("/home/nexus_shared")
-    if vps_shared.is_dir() and os.access(vps_shared, os.W_OK):
-        return vps_shared
+    host_shared = Path("/home") / "nexus_shared"
+    if host_shared.is_dir() and (os.geteuid() == 0 or os.access(host_shared, os.W_OK)):
+        return host_shared
     fallback = DATA_DIR / "shared"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
@@ -502,13 +505,46 @@ def verify_request_auth(request: Request) -> Tuple[bool, Optional[str]]:
         return True, (user_rec["username"] if user_rec else "master-key")
     return False, None
 
-# Multi-instance discovery - Generic default fleet for OSS users
-_CURRENT_USER = pwd.getpwuid(os.getuid()).pw_name
-_CURRENT_HOME = Path.home()
-APPROVED_FLEETS = [_CURRENT_USER]
+# Dynamic host user & fleet profile discovery (zero hardcoded host accounts)
+FLEET_PROFILES_FILE = DATA_DIR / "fleet_profiles.json"
 
 # Subprocess execution timeout ceiling for agent directives in War Room & Chat (seconds) - 2700s (45 mins)
 AGENT_SUBPROCESS_TIMEOUT = int(os.environ.get("AGENT_SUBPROCESS_TIMEOUT", 2700))
+
+
+def get_current_os_user() -> str:
+    """Return the Linux/POSIX username running this NexusDesk process."""
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except Exception:
+        return os.environ.get("USER") or "root"
+
+
+def get_user_home_dir(username: str) -> Path:
+    """Resolve the home directory of a POSIX username via passwd, falling back to /home/<user>."""
+    if not username:
+        return Path.home()
+    try:
+        return Path(pwd.getpwnam(username).pw_dir)
+    except KeyError:
+        return Path("/home") / username
+
+
+def load_fleet_profiles() -> Dict[str, Any]:
+    """Load optional per-host fleet display labels/default instance from backend/data/fleet_profiles.json."""
+    try:
+        if FLEET_PROFILES_FILE.exists():
+            data = json.loads(FLEET_PROFILES_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+_CURRENT_USER = get_current_os_user()
+_CURRENT_HOME = Path.home()
+APPROVED_FLEETS = [_CURRENT_USER]
 
 BASE_INSTANCES = {
     _CURRENT_USER: {
@@ -520,6 +556,147 @@ BASE_INSTANCES = {
         "color": "emerald"
     }
 }
+
+
+def _iter_host_candidate_users(preferred_user: Optional[str] = None) -> List[str]:
+    """Return ordered list of real OS usernames to inspect for locally installed CLI engines."""
+    ordered: List[str] = []
+    seen: set = set()
+
+    def _add(uname: Optional[str]):
+        u = (uname or "").strip()
+        if not u or u in seen or u == "nobody":
+            return
+        try:
+            pw = pwd.getpwnam(u)
+            if not Path(pw.pw_dir).is_dir():
+                return
+        except KeyError:
+            return
+        seen.add(u)
+        ordered.append(u)
+
+    _add(preferred_user)
+    profiles = load_fleet_profiles()
+    _add(profiles.get("default_instance"))
+    for fk in (profiles.get("fleets") or {}).keys():
+        _add(fk)
+    if _CURRENT_USER != "root":
+        _add(_CURRENT_USER)
+    try:
+        for entry in sorted(pwd.getpwall(), key=lambda e: e.pw_uid):
+            if entry.pw_uid < 1000 or entry.pw_name == "nobody":
+                continue
+            if Path(entry.pw_dir).is_dir():
+                _add(entry.pw_name)
+    except Exception:
+        pass
+    return ordered
+
+
+def _engine_user_binary_candidates(engine: str, user_home: Path) -> List[Path]:
+    eng = (engine or "").lower().strip()
+    if eng == "claude":
+        return [user_home / ".local/bin/claude"]
+    if eng == "agy":
+        return [user_home / ".local/bin/agy"]
+    if eng == "opencode":
+        return [user_home / ".opencode/bin/opencode", user_home / ".local/bin/opencode"]
+    if eng == "codex":
+        return [user_home / ".local/bin/codex"]
+    if eng == "hermes":
+        return [user_home / ".local/bin/hermes", user_home / ".hermes/bin/hermes"]
+    if eng == "colab":
+        return [user_home / ".local/bin/colab"]
+    return [user_home / f".local/bin/{eng}"] if eng else []
+
+
+def _engine_user_config_markers(engine: str, user_home: Path) -> List[Path]:
+    eng = (engine or "").lower().strip()
+    if eng == "claude":
+        return [user_home / ".claude/.credentials.json", user_home / ".claude.json"]
+    if eng == "agy":
+        return [user_home / ".gemini/antigravity-cli"]
+    if eng == "opencode":
+        return [user_home / ".config/opencode/opencode.json", user_home / ".opencode"]
+    if eng == "codex":
+        return [user_home / ".codex/config.toml", user_home / ".codex/models_cache.json", user_home / ".config/openai/codex.json"]
+    if eng == "hermes":
+        return [user_home / ".hermes/config.yaml", user_home / ".hermes/.env"]
+    if eng == "colab":
+        return [user_home / ".config/colab-cli/gdrive_cache_sa.json", user_home / ".config/colab-cli"]
+    return []
+
+
+def find_engine_owner_and_binary(
+    engine: str,
+    preferred_user: Optional[str] = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Auto-detect which local OS user owns an installed CLI engine and return (username, binary_path).
+    Checks user-local binaries first (preferring `preferred_user`), then system PATH binaries matched
+    to the user who holds credentials/config for that engine. Returns (None, None) if not installed.
+    """
+    eng = (engine or "").lower().strip()
+    if not eng:
+        return None, None
+    candidates = _iter_host_candidate_users(preferred_user)
+
+    bare_match: Optional[Tuple[str, str]] = None
+    for u in candidates:
+        uh = get_user_home_dir(u)
+        for bp in _engine_user_binary_candidates(eng, uh):
+            if safe_path_exists(bp):
+                markers = _engine_user_config_markers(eng, uh)
+                if not markers or any(safe_path_exists(mp) for mp in markers):
+                    return u, str(bp)
+                if bare_match is None:
+                    bare_match = (u, str(bp))
+    if bare_match is not None:
+        return bare_match
+
+    sys_bin: Optional[str] = None
+    for sp in (Path(f"/usr/local/bin/{eng}"), Path(f"/usr/bin/{eng}")):
+        if safe_path_exists(sp):
+            sys_bin = str(sp)
+            break
+    if not sys_bin:
+        sys_bin = shutil.which(eng)
+    if sys_bin:
+        for u in candidates:
+            uh = get_user_home_dir(u)
+            if any(safe_path_exists(mp) for mp in _engine_user_config_markers(eng, uh)):
+                return u, sys_bin
+        fallback_u = candidates[0] if candidates else _CURRENT_USER
+        return fallback_u, sys_bin
+
+    return None, None
+
+
+def find_engine_config_home(
+    engine: str,
+    preferred_user: Optional[str] = None,
+) -> Tuple[Optional[str], Optional[Path]]:
+    """Find the OS user and home directory holding config/cache files for `engine`."""
+    owner, _ = find_engine_owner_and_binary(engine, preferred_user=preferred_user)
+    if owner:
+        uh = get_user_home_dir(owner)
+        markers = _engine_user_config_markers(engine, uh)
+        if not markers or any(safe_path_exists(mp) for mp in markers):
+            return owner, uh
+    for u in _iter_host_candidate_users(preferred_user):
+        uh = get_user_home_dir(u)
+        if any(safe_path_exists(mp) for mp in _engine_user_config_markers(engine, uh)):
+            return u, uh
+    return None, None
+
+
+def resolve_hermes_home_dir(preferred_user: Optional[str] = None) -> Path:
+    """Resolve the active Hermes config directory (.hermes) on this host."""
+    _, uh = find_engine_config_home("hermes", preferred_user=preferred_user)
+    if uh and safe_path_exists(uh / ".hermes"):
+        return uh / ".hermes"
+    return Path.home() / ".hermes"
 
 def safe_path_exists(p: Any) -> bool:
     if not p:
@@ -884,14 +1061,14 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
     from concurrent.futures import ThreadPoolExecutor
 
     def _fetch_agy_live() -> List[Dict[str, str]]:
-        agy_bin = Path("/home/myvirtualcoder/.local/bin/agy")
-        if not safe_path_exists(agy_bin):
+        agy_user, agy_bin_str = find_engine_owner_and_binary("agy")
+        if not agy_bin_str or not safe_path_exists(agy_bin_str):
             return []
         try:
             cmd = (
-                ["su", "-", "myvirtualcoder", "-c", f"{agy_bin} models"]
-                if os.geteuid() == 0
-                else [str(agy_bin), "models"]
+                ["su", "-", agy_user, "-c", f"{agy_bin_str} models"]
+                if (os.geteuid() == 0 and agy_user and agy_user != "root")
+                else [agy_bin_str, "models"]
             )
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
             if res.returncode != 0 or not res.stdout:
@@ -918,14 +1095,14 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
             return []
 
     def _fetch_opencode_live() -> List[Dict[str, str]]:
-        oc_bin = Path("/home/freecoder/.opencode/bin/opencode")
-        if not safe_path_exists(oc_bin):
+        oc_user, oc_bin_str = find_engine_owner_and_binary("opencode")
+        if not oc_bin_str or not safe_path_exists(oc_bin_str):
             return []
         try:
             cmd = (
-                ["su", "-", "freecoder", "-c", f"{oc_bin} models"]
-                if os.geteuid() == 0
-                else [str(oc_bin), "models"]
+                ["su", "-", oc_user, "-c", f"{oc_bin_str} models"]
+                if (os.geteuid() == 0 and oc_user and oc_user != "root")
+                else [oc_bin_str, "models"]
             )
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
             if res.returncode != 0 or not res.stdout:
@@ -953,7 +1130,10 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
         found: List[Dict[str, str]] = []
         seen: set = set()
         active_slug = ""
-        cfg_toml = Path("/home/thecodexer/.codex/config.toml")
+        _, codex_user_home = find_engine_config_home("codex")
+        if not codex_user_home:
+            return []
+        cfg_toml = codex_user_home / ".codex" / "config.toml"
         if safe_path_exists(cfg_toml):
             try:
                 txt = cfg_toml.read_text(encoding="utf-8", errors="ignore")
@@ -962,7 +1142,7 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
                     active_slug = m_act.group(1).strip()
             except Exception:
                 pass
-        cache_file = Path("/home/thecodexer/.codex/models_cache.json")
+        cache_file = codex_user_home / ".codex" / "models_cache.json"
         if safe_path_exists(cache_file):
             try:
                 data = json.loads(cache_file.read_text(encoding="utf-8", errors="ignore"))
@@ -1002,8 +1182,9 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
     def _fetch_claude_live() -> List[Dict[str, str]]:
         found: List[Dict[str, str]] = []
         seen: set = set()
-        claude_json = Path("/home/freecoder/.claude.json")
-        if safe_path_exists(claude_json):
+        _, claude_user_home = find_engine_config_home("claude")
+        claude_json = (claude_user_home / ".claude.json") if claude_user_home else None
+        if claude_json and safe_path_exists(claude_json):
             try:
                 data = json.loads(claude_json.read_text(encoding="utf-8", errors="ignore"))
                 for item in data.get("additionalModelOptionsCache") or []:
@@ -1051,7 +1232,7 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
         import yaml
         found: List[Dict[str, str]] = []
         seen: set = set()
-        hermes_home = Path("/home/agents_bs/.hermes")
+        hermes_home = resolve_hermes_home_dir()
         cfg_file = hermes_home / "config.yaml"
         cache_file = hermes_home / "provider_models_cache.json"
 
@@ -1313,60 +1494,101 @@ def resolve_fleet_primary_engine(username: str) -> Tuple[str, str, str]:
 def discover_instances() -> Dict[str, Dict[str, Any]]:
     """
     BL-SYS-24: Autonomous Dynamic Linux User & Fleet Instance Discovery.
-    Discovers all approved base fleets as well as any Linux system users with UID >= 1000
-    who have an active AI daemon, a .hermes folder, or an agent workspace directory.
+    Discovers configured fleets and any Linux system users with UID >= 1000
+    who have an active AI daemon, a .hermes folder, a local CLI binary, or an agent workspace.
+    Falls back to the current running OS user on single-user fresh installs.
     """
-    instances = {}
+    instances: Dict[str, Dict[str, Any]] = {}
+    profiles_cfg = load_fleet_profiles()
+    fleet_meta: Dict[str, Any] = profiles_cfg.get("fleets") if isinstance(profiles_cfg.get("fleets"), dict) else {}
+    env_fleets_raw = get_env_value("NEXUSDESK_FLEETS", "")
+    env_fleets = [x.strip() for x in env_fleets_raw.split(",") if x.strip()]
 
-    # 1. First populate registered base instances
-    for fleet_key in APPROVED_FLEETS:
-        if fleet_key in BASE_INSTANCES:
-            cfg = dict(BASE_INSTANCES[fleet_key])
-            user_dir = Path(f"/home/{fleet_key}")
-            ws_dir = user_dir / "workspace"
-            if safe_path_exists(ws_dir):
-                cfg["workspace"] = ws_dir
-            instances[fleet_key] = cfg
+    def _register_user_fleet(uname: str, home_dir: Path, custom_meta: Optional[Dict[str, Any]] = None):
+        has_hermes = safe_path_exists(home_dir / ".hermes")
+        has_workspace = safe_path_exists(home_dir / "workspace")
+        engines = detect_user_engines(uname)
+        has_running_engine = any(e.get("daemon_running") for e in engines.values())
+        engine_id, color, _ = resolve_fleet_primary_engine(uname)
+        ws_path = home_dir / "workspace" if has_workspace else home_dir
+        meta = custom_meta if isinstance(custom_meta, dict) else {}
+        instances[uname] = {
+            "user": uname,
+            "home": Path(meta["home"]) if meta.get("home") else (home_dir / ".hermes" if has_hermes else home_dir),
+            "workspace": Path(meta["workspace"]) if meta.get("workspace") else ws_path,
+            "label": meta.get("label") or uname.capitalize(),
+            "badge": meta.get("badge") or (engine_id.upper() if has_running_engine else "FLEET"),
+            "color": meta.get("color") or ("cyan" if engine_id == "codex" else ("emerald" if color == "#10b981" else "indigo")),
+        }
 
-    # 2. Dynamically scan all system users (UID >= 1000) for agent environments or daemons
+    for fk in list(fleet_meta.keys()) + [u for u in env_fleets if u not in fleet_meta]:
+        hdir = get_user_home_dir(fk)
+        if safe_path_exists(hdir):
+            _register_user_fleet(fk, hdir, custom_meta=fleet_meta.get(fk))
+
     try:
         for entry in pwd.getpwall():
             uname = entry.pw_name
             if entry.pw_uid < 1000 or uname == "nobody" or uname in instances:
                 continue
-            
             home_dir = Path(entry.pw_dir)
-            if not home_dir.is_absolute() or not str(home_dir).startswith("/home/"):
+            if not home_dir.is_dir():
                 continue
 
             has_hermes = safe_path_exists(home_dir / ".hermes")
             has_workspace = safe_path_exists(home_dir / "workspace")
-            
-            # Check if any user-owned engine is actively running or configured
             engines = detect_user_engines(uname)
             has_running_engine = any(e.get("daemon_running") for e in engines.values())
             has_configured_engine = any(e.get("config_found") for e in engines.values())
+            has_local_non_hermes_cli = any(
+                safe_path_exists(bp)
+                for eng_id in ("agy", "claude", "opencode", "codex")
+                for bp in _engine_user_binary_candidates(eng_id, home_dir)
+            )
 
-            if has_hermes or has_workspace or has_running_engine or has_configured_engine:
-                engine_id, color, theme = resolve_fleet_primary_engine(uname)
-                ws_path = home_dir / "workspace" if has_workspace else home_dir
-                instances[uname] = {
-                    "user": uname,
-                    "home": home_dir / ".hermes" if has_hermes else home_dir,
-                    "workspace": ws_path,
-                    "label": uname.capitalize(),
-                    "badge": engine_id.upper() if has_running_engine else "FLEET",
-                    "color": "cyan" if engine_id == "codex" else ("emerald" if color == "#10b981" else "indigo")
-                }
+            if has_hermes or has_workspace or has_running_engine or has_configured_engine or has_local_non_hermes_cli:
+                _register_user_fleet(uname, home_dir, custom_meta=fleet_meta.get(uname))
     except Exception as e:
         print(f"[DISCOVERY] Warning during dynamic user scan: {e}")
 
+    if not instances:
+        cur_u = get_current_os_user()
+        cur_h = get_user_home_dir(cur_u)
+        instances[cur_u] = {
+            "user": cur_u,
+            "home": cur_h / ".hermes",
+            "workspace": BASE_DIR,
+            "label": "Default Fleet",
+            "badge": "LOCAL",
+            "color": "emerald",
+        }
+
     return instances
 
-def get_instance_user_context(inst_key: Optional[str] = None) -> Dict[str, Any]:
-    all_instances = discover_instances()
+def get_default_instance_key(all_instances: Optional[Dict[str, Dict[str, Any]]] = None) -> str:
+    """Auto-detect the primary/default fleet instance key for this host."""
+    if all_instances is None:
+        all_instances = discover_instances()
+    env_default = get_env_value("NEXUSDESK_DEFAULT_INSTANCE", "")
+    if env_default and env_default in all_instances:
+        return env_default
+    profiles = load_fleet_profiles()
+    prof_default = str(profiles.get("default_instance") or "").strip()
+    if prof_default and prof_default in all_instances:
+        return prof_default
+    for k, inst in all_instances.items():
+        if safe_path_exists(Path(inst["home"]) / "config.yaml"):
+            return k
+    if all_instances:
+        return next(iter(all_instances.keys()))
+    return get_current_os_user()
+
+
+def get_instance_user_context(inst_key: Optional[str] = None, all_instances: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+    if all_instances is None:
+        all_instances = discover_instances()
     if not inst_key or inst_key not in all_instances:
-        inst_key = "agents_bs" if "agents_bs" in all_instances else list(all_instances.keys())[0]
+        inst_key = get_default_instance_key(all_instances)
     inst = all_instances[inst_key]
     user = inst["user"]
     try:
@@ -1374,7 +1596,7 @@ def get_instance_user_context(inst_key: Optional[str] = None) -> Dict[str, Any]:
         uid = pw.pw_uid
         gid = pw.pw_gid
     except KeyError:
-        uid, gid = 1000, 1000
+        uid, gid = os.getuid(), os.getgid()
 
     xdg_runtime = f"/run/user/{uid}" if Path(f"/run/user/{uid}").exists() else "/tmp"
 
@@ -1391,6 +1613,7 @@ def get_instance_user_context(inst_key: Optional[str] = None) -> Dict[str, Any]:
         "color": inst.get("color", "emerald")
     }
 
+
 def resolve_instance_key(request: Optional[Request] = None, inst_param: Optional[str] = None) -> str:
     if inst_param and str(inst_param).strip():
         return str(inst_param).strip()
@@ -1401,9 +1624,10 @@ def resolve_instance_key(request: Optional[Request] = None, inst_param: Optional
         qp = request.query_params.get("instance")
         if qp and qp.strip():
             return qp.strip()
-    return "agents_bs"
+    return get_default_instance_key()
 
-def set_instance_perms(path: Path, inst_key: str = "agents_bs"):
+
+def set_instance_perms(path: Path, inst_key: Optional[str] = None):
     ctx = get_instance_user_context(inst_key)
     try:
         shutil.chown(path, user=ctx["user"], group=ctx["user"])
@@ -1431,7 +1655,6 @@ AGENT_PALETTE: Dict[str, Dict[str, Any]] = {
     "agy": {"color": "#0284c7", "theme": "sky", "voice": {"voiceName": "en-US-AriaNeural", "pitch": 1.0, "rate": 1.05, "gender": "female"}},
     "opencode": {"color": "#a855f7", "theme": "violet", "voice": {"voiceName": "en-US-SteffanNeural", "pitch": 0.95, "rate": 1.0, "gender": "male"}},
     "codex": {"color": "#06b6d4", "theme": "cyan", "voice": {"voiceName": "en-US-GuyNeural", "pitch": 0.95, "rate": 1.0, "gender": "male"}},
-    "thecodexer": {"color": "#06b6d4", "theme": "cyan", "voice": {"voiceName": "en-US-GuyNeural", "pitch": 0.95, "rate": 1.0, "gender": "male"}},
     "desktop": {"color": "#eab308", "theme": "yellow", "voice": {"voiceName": "en-US-RogerNeural", "pitch": 0.95, "rate": 1.0, "gender": "male"}},
 }
 

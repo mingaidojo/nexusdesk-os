@@ -17,9 +17,11 @@ from core.config import (
     SHARED_ROOT,
     AGENT_PALETTE,
     discover_instances,
+    find_engine_owner_and_binary,
+    get_default_instance_key,
     get_instance_user_context,
     get_specialist_overrides,
-    get_engine_active_model
+    get_engine_active_model,
 )
 
 ROOMS_META_FILE = DATA_DIR / "war_room_rooms.json"
@@ -135,7 +137,53 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "workspace_dir": a.get("workspace_dir") or str(ctx["workspace"])
             })
 
-    # In OSS edition, only list actually registered/active fleet, CLI, and Native agents (no hardcoded local specialists).
+    # Auto-detect installed CLI specialists dynamically on this host (only includes engines whose binaries actually exist)
+    default_fleet = get_default_instance_key(all_instances)
+    specialist_specs = [
+        ("Claude", "Architect & Systems Engineering Specialist", "claude"),
+        ("Agy", "Research & Antigravity Autonomy Specialist", "agy"),
+        ("OpenCode", "Open-Source Multi-Model Code Specialist", "opencode"),
+        ("Codex", "OpenAI Codex Autonomous Engineering Specialist", "codex"),
+    ]
+    for sp_name, sp_role, sp_eng in specialist_specs:
+        owner_u, bin_path = find_engine_owner_and_binary(sp_eng)
+        if not bin_path:
+            continue
+        lower_name = sp_name.lower()
+        if lower_name in seen_names:
+            continue
+        resolved_u = owner_u or default_fleet
+        resolved_fleet = resolved_u if resolved_u in all_instances else default_fleet
+        sp = {
+            "name": sp_name,
+            "role": sp_role,
+            "engine": sp_eng,
+            "fleet": resolved_fleet,
+            "user": resolved_u,
+            "model": get_engine_active_model(sp_eng, resolved_u, agent_name=lower_name),
+        }
+        if lower_name in overrides and isinstance(overrides[lower_name], dict):
+            sp.update({k: v for k, v in overrides[lower_name].items() if v})
+        palette = AGENT_PALETTE.get(lower_name, {
+            "color": "#38bdf8",
+            "theme": "sky",
+            "voice": {"pitch": 1.0, "rate": 1.0, "gender": "neutral"},
+        })
+        ctx = get_instance_user_context(sp["fleet"], all_instances=all_instances)
+        participants.append({
+            "id": lower_name,
+            "name": sp["name"],
+            "role": sp["role"],
+            "engine": sp["engine"],
+            "model": sp.get("model") or get_engine_active_model(sp["engine"], sp["user"], agent_name=sp["name"]),
+            "fleet": sp["fleet"],
+            "user": sp["user"],
+            "color": palette["color"],
+            "theme": palette["theme"],
+            "voice": palette["voice"],
+            "workspace_dir": str(ctx["workspace"]),
+        })
+        seen_names.add(lower_name)
 
     # Include non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
     try:
@@ -152,6 +200,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
             ov = overrides.get(f"{str(ca.get('instance') or '').lower()}:{ca_name.lower()}") or overrides.get(ca_name.lower())
             if isinstance(ov, dict) and ov.get("model"):
                 ca_model = ov["model"]
+            _owner_u, _ = find_engine_owner_and_binary(ca_eng, preferred_user=ca.get("instance"))
             participants.append({
                 "id": ca_id,
                 "name": ca_name,
@@ -159,7 +208,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "engine": ca_eng,
                 "model": ca_model,
                 "fleet": ca.get("instance") or "cli_registry",
-                "user": next(iter(all_instances.keys()), "default"),
+                "user": _owner_u or default_fleet,
                 "color": ca.get("color") or "#a855f7",
                 "theme": ca.get("theme") or "developer",
                 "voice": ca.get("voice") or {"pitch": 1.0, "rate": 1.0, "gender": "female"},

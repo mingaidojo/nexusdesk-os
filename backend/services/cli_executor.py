@@ -14,7 +14,16 @@ import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 
-from core.config import AGENT_SUBPROCESS_TIMEOUT, safe_path_exists, broadcast_event
+from core.config import (
+    AGENT_SUBPROCESS_TIMEOUT,
+    SANDBOXES_DIR,
+    SHARED_ROOT,
+    broadcast_event,
+    find_engine_owner_and_binary,
+    get_current_os_user,
+    get_default_instance_key,
+    safe_path_exists,
+)
 
 # Registry of active child subprocesses by room/session key for real-time operator interruption (BL-WAR-38)
 ACTIVE_AGENT_PROCS: Dict[str, asyncio.subprocess.Process] = {}
@@ -426,95 +435,26 @@ async def _run_tracked_proc(
         ACTIVE_AGENT_PROCS.pop(reg_key, None)
 
 def find_engine_binary(engine: str, user: str) -> Optional[str]:
-    """Locate the executable path for a given agent CLI engine."""
-    candidates = []
-    if engine == "claude":
-        candidates = [
-            Path(f"/home/{user}/.local/bin/claude"),
-            Path("/usr/local/bin/claude"),
-            Path("/usr/bin/claude"),
-            Path("/home/freecoder/.local/bin/claude")
-        ]
-    elif engine == "agy":
-        candidates = [
-            Path(f"/home/{user}/.local/bin/agy"),
-            Path("/usr/local/bin/agy"),
-            Path("/usr/bin/agy"),
-            Path("/home/myvirtualcoder/.local/bin/agy")
-        ]
-    elif engine == "opencode":
-        candidates = [
-            Path(f"/home/{user}/.opencode/bin/opencode"),
-            Path(f"/home/{user}/.local/bin/opencode"),
-            Path("/usr/local/bin/opencode"),
-            Path("/usr/bin/opencode"),
-            Path("/home/freecoder/.opencode/bin/opencode")
-        ]
-    elif engine == "codex":
-        candidates = [
-            Path(f"/home/{user}/.local/bin/codex"),
-            Path("/usr/local/bin/codex"),
-            Path("/usr/bin/codex")
-        ]
-    elif engine == "hermes":
-        candidates = [
-            Path(f"/home/{user}/.local/bin/hermes"),
-            Path("/usr/local/bin/hermes"),
-            Path("/usr/bin/hermes")
-        ]
-
-    for p in candidates:
-        if safe_path_exists(p):
-            return str(p)
-
-    which_val = shutil.which(engine)
-    if which_val:
-        return which_val
-
-    # Default fallbacks
-    if engine == "claude":
-        return "/home/freecoder/.local/bin/claude"
-    if engine == "agy":
-        return "/home/myvirtualcoder/.local/bin/agy"
-    if engine == "opencode":
-        return "/home/freecoder/.opencode/bin/opencode"
-    return None
+    """Locate the executable path for a given agent CLI engine using dynamic host discovery."""
+    _, bin_path = find_engine_owner_and_binary(engine, preferred_user=user)
+    return bin_path
 
 
 def _resolve_engine_exec_user(engine: str, requested_user: str) -> str:
     """
-    Ensure cross-fleet CLI agents (e.g. an opencode agent deployed in the thecodexer fleet)
-    execute under the Linux user that actually owns that engine's binary & auth credentials
-    when `requested_user` does not have the engine installed locally.
+    Ensure cross-fleet CLI agents execute under the Linux user that actually owns
+    that engine's binary & auth credentials when `requested_user` does not have it locally.
     """
-    eng = (engine or "").lower().strip()
-    req_u = (requested_user or "agents_bs").strip()
-    user_home = Path(f"/home/{req_u}")
+    req_u = (requested_user or "").strip() or get_default_instance_key()
+    owner, _ = find_engine_owner_and_binary(engine, preferred_user=req_u)
+    return owner or req_u
 
-    local_markers = {
-        "opencode": [user_home / ".opencode/bin/opencode", user_home / ".local/bin/opencode"],
-        "claude": [user_home / ".claude/.credentials.json"],
-        "agy": [user_home / ".local/bin/agy", user_home / ".gemini/antigravity-cli"],
-        "codex": [user_home / ".codex/config.toml", user_home / ".local/bin/codex"],
-        "hermes": [user_home / ".hermes/config.yaml"],
-    }
-    if any(safe_path_exists(p) for p in local_markers.get(eng, [])):
-        return req_u
 
-    canonical_owners = {
-        "opencode": "freecoder",
-        "claude": "freecoder",
-        "agy": "myvirtualcoder",
-        "codex": "thecodexer",
-        "hermes": "agents_bs",
-    }
-    owner = canonical_owners.get(eng, req_u)
-    try:
-        import pwd
-        pwd.getpwnam(owner)
-        return owner
-    except KeyError:
-        return req_u
+def _build_exec_prefix(exec_user: str, env_args: List[str]) -> List[str]:
+    """Build sudo prefix for cross-user execution, or direct env execution on single-user hosts."""
+    if os.geteuid() != 0 and exec_user == get_current_os_user():
+        return (["env"] + env_args) if env_args else []
+    return ["sudo", "-u", exec_user, "-H"] + env_args + ["--"]
 
 def sanitize_engine_output(raw_output: str, engine: str, agent_name: str) -> str:
     """Strip CLI banners, telemetry lines, session IDs, and extract true assistant replies."""
@@ -733,11 +673,13 @@ async def run_agent_cli(
 
     env_args = [f"{k}={v}" for k, v in extra_env.items()]
     exec_user = _resolve_engine_exec_user(agent_engine, ctx["user"])
+    shared_str = str(SHARED_ROOT)
 
     if agent_engine == "claude":
         claude_bin = find_engine_binary("claude", exec_user)
-        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
-            "--",
+        if not claude_bin:
+            return "", f"⚠️ [CLAUDE] Engine binary not currently installed for {agent_name}."
+        cmd = _build_exec_prefix(exec_user, env_args) + [
             claude_bin,
             "-p", prompt,
             "--dangerously-skip-permissions",
@@ -753,8 +695,9 @@ async def run_agent_cli(
     elif agent_engine == "agy":
         from core.config import normalize_agy_model_slug
         agy_bin = find_engine_binary("agy", exec_user)
-        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
-            "--",
+        if not agy_bin:
+            return "", f"⚠️ [AGY] Engine binary not currently installed for {agent_name}."
+        cmd = _build_exec_prefix(exec_user, env_args) + [
             agy_bin,
             "-p", prompt,
             "--dangerously-skip-permissions",
@@ -766,8 +709,9 @@ async def run_agent_cli(
 
     elif agent_engine == "opencode":
         opencode_bin = find_engine_binary("opencode", exec_user)
-        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
-            "--",
+        if not opencode_bin:
+            return "", f"⚠️ [OPENCODE] Engine binary not currently installed for {agent_name}."
+        cmd = _build_exec_prefix(exec_user, env_args) + [
             opencode_bin,
             "run",
             "--auto",
@@ -780,10 +724,7 @@ async def run_agent_cli(
         codex_bin = find_engine_binary("codex", exec_user)
         if not codex_bin:
             return "", f"⚠️ [CODEX] Engine binary not currently installed for {agent_name}."
-        from core.config import SHARED_ROOT
-        shared_str = str(SHARED_ROOT)
-        cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
-            "--",
+        cmd = _build_exec_prefix(exec_user, env_args) + [
             codex_bin,
             "exec",
             "--dangerously-bypass-approvals-and-sandbox",
@@ -801,11 +742,10 @@ async def run_agent_cli(
     else:  # hermes (default)
         is_stateless = (session_name == "__stateless__")
         s_name = session_name or f"nexusdesk_{re.sub(r'[^a-zA-Z0-9_-]', '_', agent_name.lower())}"
-        cmd = [
-            "sudo", "-u", exec_user, "-H",
-            f"XDG_RUNTIME_DIR={ctx['xdg_runtime']}"
-        ] + env_args + [
-            "hermes", "chat",
+        hermes_bin = find_engine_binary("hermes", exec_user) or "hermes"
+        hermes_env = [f"XDG_RUNTIME_DIR={ctx['xdg_runtime']}"] + env_args
+        cmd = _build_exec_prefix(exec_user, hermes_env) + [
+            hermes_bin, "chat",
             "--in", workspace_dir,
         ]
         if is_stateless:
@@ -868,8 +808,7 @@ async def run_agent_cli(
 
             # Resilient fallback: if selected model is rejected on ChatGPT account, retry with native default model
             if not stdout_clean and ("model is not supported" in stderr_clean or "model_not_found" in stderr_clean or "bwrap" in stderr_clean):
-                retry_cmd = ["sudo", "-u", ctx["user"], "-H"] + env_args + [
-                    "--",
+                retry_cmd = _build_exec_prefix(exec_user, env_args) + [
                     codex_bin,
                     "exec",
                     "--dangerously-bypass-approvals-and-sandbox",

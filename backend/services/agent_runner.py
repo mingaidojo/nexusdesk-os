@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from core.config import (
     discover_instances,
+    get_default_instance_key,
     get_instance_user_context,
     backup_file,
     set_instance_perms,
@@ -70,11 +71,12 @@ class WorkflowRunnerEngine:
         self._active_runs: Dict[str, asyncio.Task] = {}
         self._approval_events: Dict[str, asyncio.Event] = {}
 
-    def _get_runs_file(self, inst_key: str = "agents_bs") -> Path:
-        ctx = get_instance_user_context(inst_key)
+    def _get_runs_file(self, inst_key: Optional[str] = None) -> Path:
+        ctx = get_instance_user_context(inst_key or get_default_instance_key())
         return ctx["workspace"] / "workflow_runs.json"
 
-    def get_runs(self, inst_key: str = "agents_bs", limit: int = 20) -> List[Dict[str, Any]]:
+    def get_runs(self, inst_key: Optional[str] = None, limit: int = 20) -> List[Dict[str, Any]]:
+        inst_key = inst_key or get_default_instance_key()
         runs_file = self._get_runs_file(inst_key)
         if not runs_file.exists():
             return []
@@ -87,11 +89,12 @@ class WorkflowRunnerEngine:
         except Exception:
             return []
 
-    def get_run(self, run_id: str, inst_key: str = "agents_bs") -> Optional[Dict[str, Any]]:
-        runs = self.get_runs(inst_key, limit=100)
+    def get_run(self, run_id: str, inst_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        runs = self.get_runs(inst_key or get_default_instance_key(), limit=100)
         return next((r for r in runs if r.get("run_id") == run_id), None)
 
-    def _save_run_record(self, run_record: Dict[str, Any], inst_key: str = "agents_bs"):
+    def _save_run_record(self, run_record: Dict[str, Any], inst_key: Optional[str] = None):
+        inst_key = inst_key or get_default_instance_key()
         runs_file = self._get_runs_file(inst_key)
         try:
             runs_data = {"runs": []}
@@ -114,7 +117,8 @@ class WorkflowRunnerEngine:
         except Exception as e:
             print(f"[WORKFLOW_RUNNER] Error persisting run record: {e}")
 
-    async def start_workflow(self, workflow: Dict[str, Any], trigger_source: str = "manual", inst_key: str = "agents_bs") -> str:
+    async def start_workflow(self, workflow: Dict[str, Any], trigger_source: str = "manual", inst_key: Optional[str] = None) -> str:
+        inst_key = inst_key or get_default_instance_key()
         run_id = f"run_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         steps = workflow.get("steps", [])
         
@@ -150,7 +154,8 @@ class WorkflowRunnerEngine:
             return True
         return False
 
-    async def cancel_run(self, run_id: str, inst_key: str = "agents_bs") -> bool:
+    async def cancel_run(self, run_id: str, inst_key: Optional[str] = None) -> bool:
+        inst_key = inst_key or get_default_instance_key()
         task = self._active_runs.get(run_id)
         if task and not task.done():
             task.cancel()
@@ -469,7 +474,7 @@ class WorkflowRunnerEngine:
 
         ws_dir = str(target_ctx["workspace"] / agent_name.lower())
         Path(ws_dir).mkdir(parents=True, exist_ok=True)
-        set_instance_perms(Path(ws_dir), target_ctx.get("instance_key", "agents_bs"))
+        set_instance_perms(Path(ws_dir), target_ctx.get("key") or target_ctx.get("instance_key") or get_default_instance_key())
 
         session_name = f"wf_step_{agent_name.lower()}_{int(time.time())}"
 

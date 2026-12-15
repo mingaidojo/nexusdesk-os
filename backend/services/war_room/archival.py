@@ -4,7 +4,7 @@ NexusDesk War Room Archive-Before-Delete Service
 Orchestrates the 4-step safe deletion pipeline for custom War Rooms:
 1. Summarize the full conversation & deliverables into `warroom-readme.md`.
 2. Prune duplicate files (SHA-256) and temporary scratch/backup clutter.
-3. Archive README, transcript, metadata, and deliverables to `/home/nexus_shared/archives/*.zip` and verify integrity.
+3. Archive README, transcript, metadata, and deliverables to `{ARCHIVES_DIR}/*.zip` and verify integrity.
 4. Abort any active processes and delete the sandbox, transcript, and all room-scoped state.
 """
 
@@ -361,7 +361,7 @@ def archive_room_to_zip(
     readme_text: str,
     messages: List[Dict[str, Any]],
 ) -> Path:
-    """Packages README, metadata, transcript, and sandbox files into `/home/nexus_shared/archives/*.zip` and verifies integrity."""
+    """Packages README, metadata, transcript, and sandbox files into an archives/*.zip file and verifies integrity."""
     ARCHIVES_ROOT.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(ARCHIVES_ROOT, 0o777)
@@ -499,7 +499,7 @@ def execute_archive_and_delete(
         keep_last_versions=keep_last_versions,
     )
 
-    # Step 3: Archive to /home/nexus_shared/archives/*.zip and verify
+    # Step 3: Archive to archives/*.zip and verify
     zip_path = archive_room_to_zip(room_id, room_meta, sandbox_path, readme_text, messages)
     zip_size_mb = round(zip_path.stat().st_size / (1024 * 1024), 2)
 

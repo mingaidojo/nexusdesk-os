@@ -344,7 +344,7 @@ class TelemetryEventRecordRequest(BaseModel):
 
 class SelfEvolvingSynthesizeRequest(BaseModel):
     force: Optional[bool] = False
-    inst_key: Optional[str] = "agents_bs"
+    inst_key: Optional[str] = None
 
 class SelfEvolvingItemUpdateRequest(BaseModel):
     item_id: str
