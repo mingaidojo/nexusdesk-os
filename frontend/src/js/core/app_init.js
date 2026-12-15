@@ -271,10 +271,16 @@
         }
       });
 
-      // Auto-hide sidebar nav buttons whose tab partial is not included in this edition (e.g. OSS)
+      // Auto-hide sidebar nav & underline tab buttons whose tab partial is not included in this edition (e.g. OSS)
       document.querySelectorAll('.sidebar-nav-btn[data-tab]').forEach((btn) => {
         const tabId = btn.getAttribute('data-tab');
         if (tabId && !document.getElementById(`tab-${tabId}`)) {
+          btn.style.display = 'none';
+        }
+      });
+      document.querySelectorAll('.og-underline-tab[onclick]').forEach((btn) => {
+        const m = (btn.getAttribute('onclick') || '').match(/switchMainTab\(['"]([^'"]+)['"]\)/);
+        if (m && m[1] && !document.getElementById(`tab-${m[1]}`)) {
           btn.style.display = 'none';
         }
       });
