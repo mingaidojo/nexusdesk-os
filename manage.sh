@@ -37,11 +37,12 @@ print_banner() {
 
 usage() {
   print_banner
-  echo -e "${YELLOW}Usage:${NC} $0 {install|run|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
+  echo -e "${YELLOW}Usage:${NC} $0 {install|run|bg-run|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
   echo ""
   echo "Commands:"
   echo -e "  ${GREEN}install${NC}         - Create .venv (if needed), install requirements.txt, init .env & build frontend"
   echo -e "  ${GREEN}run${NC}             - Run NexusDesk in foreground using .venv/python3 (no sudo needed)"
+  echo -e "  ${GREEN}bg-run${NC}          - Run NexusDesk in background via nohup (survives terminal close)"
   echo -e "  ${GREEN}start${NC}           - Start the systemd service"
   echo -e "  ${GREEN}stop${NC}            - Stop the systemd service"
   echo -e "  ${GREEN}restart${NC}         - Reload daemon configuration and restart the service"
@@ -80,6 +81,15 @@ case "$1" in
     echo -e "${CYAN}Starting NexusDesk using $PYTHON_BIN...${NC}"
     cd "$PROJECT_DIR"
     exec "$PYTHON_BIN" "$SERVER_SCRIPT"
+    ;;
+
+  bg-run)
+    echo -e "${CYAN}Stopping any existing NexusDesk process...${NC}"
+    pkill -f "$PROJECT_DIR/backend/server.py" 2>/dev/null || true
+    sleep 1
+    cd "$PROJECT_DIR"
+    nohup "$PYTHON_BIN" "$SERVER_SCRIPT" > "$PROJECT_DIR/nexusdesk.log" 2>&1 &
+    echo -e "${GREEN}✓ NexusDesk started in background (PID $!). Logs: $PROJECT_DIR/nexusdesk.log${NC}"
     ;;
 
   start)
