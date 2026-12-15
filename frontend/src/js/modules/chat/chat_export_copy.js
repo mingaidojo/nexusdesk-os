@@ -1,17 +1,52 @@
     // --- BL-CHAT-26: One-Click Message & Code Block Clipboard Copy ---
+    async function _copyTextWithFallback(text) {
+      if (!text) return false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Fall through to execCommand fallback (e.g. HTTP Tailscale/LAN or permission block)
+        }
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (__) {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
+
     function copyMessageBubble(btn) {
       if (!btn) return;
-      const bubble = btn.closest('div[class*="flex"]') || btn.closest('.msg-bubble-card') || btn.parentElement;
+      // Walk up to the outer message bubble that stores _rawText (avoid stopping at inner flex wrappers)
+      let bubble = btn.parentElement;
+      while (bubble && !bubble._rawText && bubble !== document.body) {
+        bubble = bubble.parentElement;
+      }
       let text = '';
-      if (bubble && bubble._rawText) {
+      if (bubble && typeof bubble._rawText === 'string' && bubble._rawText) {
         text = bubble._rawText;
       } else {
-        const prose = btn.closest('div[class*="bg-"]')?.querySelector('.prose');
-        text = prose ? (prose.innerText || prose.textContent || '') : '';
+        const card = btn.closest('div[class*="bg-"]');
+        const prose = card ? card.querySelector('.prose') : null;
+        text = prose ? (prose.innerText || prose.textContent || '') : (card ? (card.innerText || card.textContent || '') : '');
       }
       if (!text) return;
 
-      navigator.clipboard.writeText(text).then(() => {
+      _copyTextWithFallback(text).then((ok) => {
+        if (!ok) return;
         const lbl = btn.querySelector('.copy-lbl');
         const origText = lbl ? lbl.innerText : 'Copy';
         if (lbl) lbl.innerText = 'Copied!';
@@ -38,7 +73,8 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           const codeText = code ? code.innerText : pre.innerText;
-          navigator.clipboard.writeText(codeText).then(() => {
+          _copyTextWithFallback(codeText).then((ok) => {
+            if (!ok) return;
             btn.innerText = '✓ Copied!';
             btn.className = 'code-copy-btn px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-900 text-emerald-300 border border-emerald-600 transition cursor-pointer shadow-sm';
             setTimeout(() => {
@@ -442,7 +478,8 @@
         content += `[${time}] ${sender}: ${m.text || ''}\n\n`;
       });
 
-      navigator.clipboard.writeText(content).then(() => {
+      _copyTextWithFallback(content).then((ok) => {
+        if (!ok) return;
         const btn = document.getElementById('btn-copy-full-transcript');
         const lbl = document.getElementById('label-copy-full-transcript');
         if (lbl) lbl.innerText = '✓ Copied to Clipboard!';
