@@ -1514,26 +1514,31 @@ async function sendWarRoomChat() {
         warRoomExternalInFlight = true;
         warRoomIdlePolls = 0;
       }
-      // Reconcile optimistic user bubble with server-persisted message_id right away
-      await syncWarRoomMessages(activeWarRoomId);
+      // Reconcile optimistic user bubble with server-persisted message_id right away (never fail dispatch if sync throws)
+      try { await syncWarRoomMessages(activeWarRoomId); } catch (_) {}
     } else {
       if (mySeq === warRoomDispatchSeq) isAgentTurnInFlight = false;
       clearInterval(inFlightSyncTimer);
-      await syncWarRoomMessages(activeWarRoomId);
+      try { await syncWarRoomMessages(activeWarRoomId); } catch (_) {}
       if (handsFreeVoiceActive && !isAnyTtsActive()) {
         scheduleBiDirectionalListen(1400);
       }
     }
   } catch (e) {
     clearTimeout(dispatchAckTimer);
+    if (dispatchedAsync) {
+      // POST already succeeded; do not restore prompt or mark failed
+      return;
+    }
     if (mySeq === warRoomDispatchSeq) {
       isAgentTurnInFlight = false;
       warRoomExternalInFlight = false;
     }
     clearInterval(inFlightSyncTimer);
-    await syncWarRoomMessages(activeWarRoomId);
-    const serverPersisted = (currentWarRoomHistory || []).some(
-      m => m.sender_type === 'user' && !String(m.id || '').startsWith('usr-') && (m.text || '').trim() === text && (Date.now() / 1000 - (m.timestamp || 0) < 30)
+    try { await syncWarRoomMessages(activeWarRoomId); } catch (_) {}
+    const recentTail = (currentWarRoomHistory || []).slice(-6);
+    const serverPersisted = recentTail.some(
+      m => m.sender_type === 'user' && !String(m.id || '').startsWith('usr-') && (m.text || '').trim() === text
     );
     if (!serverPersisted) {
       document.querySelector(`#warroom-conversation [data-msg-id="${optimisticMsgId}"]`)?.remove();
