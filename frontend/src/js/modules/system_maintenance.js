@@ -984,8 +984,38 @@
       }
     }
 
+    let _updaterRestartTimer = null;
+
+    function cancelNexusDeskAutoRestart() {
+      if (_updaterRestartTimer) {
+        clearInterval(_updaterRestartTimer);
+        _updaterRestartTimer = null;
+      }
+      const badge = document.getElementById('updater-status-badge');
+      if (badge) badge.textContent = '✓ Updated (Auto-restart cancelled)';
+      const ctrl = document.getElementById('updater-restart-controls');
+      if (ctrl) ctrl.innerHTML = '<span class="text-slate-400">Auto-restart cancelled. Restart manually when ready.</span>';
+    }
+
+    async function triggerNexusDeskRestartNow() {
+      if (_updaterRestartTimer) {
+        clearInterval(_updaterRestartTimer);
+        _updaterRestartTimer = null;
+      }
+      const badge = document.getElementById('updater-status-badge');
+      if (badge) badge.textContent = 'Restarting NexusDesk...';
+      try {
+        await fetch('/api/system/restart', { method: 'POST' });
+      } catch (_) {}
+      setTimeout(() => location.reload(), 4500);
+    }
+
     async function applyNexusDeskUpdate() {
       if (!confirm('Pull latest updates from GitHub (git pull --ff-only), install dependencies, and rebuild frontend?')) return;
+      if (_updaterRestartTimer) {
+        clearInterval(_updaterRestartTimer);
+        _updaterRestartTimer = null;
+      }
       const badge = document.getElementById('updater-status-badge');
       const box = document.getElementById('updater-commits-box');
       if (badge) badge.textContent = 'Pulling & rebuilding...';
@@ -996,14 +1026,30 @@
           if (badge) badge.textContent = `Blocked: ${data.detail || 'Update failed'}`;
           return;
         }
+        let sec = 30;
         if (badge) {
-          badge.textContent = '✓ Updated! Please restart NexusDesk.';
+          badge.textContent = `✓ Updated! Restarting in ${sec}s...`;
           badge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-mono font-bold';
         }
         if (box) {
-          box.textContent = (data.output || 'Updated.') + '\n\nRestart NexusDesk to load backend changes.';
+          const safeOut = (data.output || 'Updated.').replace(/</g, '&lt;');
+          box.innerHTML = `<pre class="whitespace-pre-wrap">${safeOut}</pre>` +
+            `<div id="updater-restart-controls" class="mt-2 pt-2 border-t border-slate-800 flex items-center gap-2 flex-wrap">` +
+            `<span class="text-emerald-300">Auto-restarting service in <strong id="updater-countdown">${sec}</strong>s...</span>` +
+            `<button type="button" onclick="cancelNexusDeskAutoRestart()" class="px-2 py-0.5 rounded bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 font-mono text-[10px]">Cancel Restart</button>` +
+            `<button type="button" onclick="triggerNexusDeskRestartNow()" class="px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-200 font-mono text-[10px]">Restart Now</button>` +
+            `</div>`;
           box.classList.remove('hidden');
         }
+        _updaterRestartTimer = setInterval(() => {
+          sec -= 1;
+          const cd = document.getElementById('updater-countdown');
+          if (cd) cd.textContent = String(Math.max(sec, 0));
+          if (badge) badge.textContent = `✓ Updated! Restarting in ${Math.max(sec, 0)}s...`;
+          if (sec <= 0) {
+            triggerNexusDeskRestartNow();
+          }
+        }, 1000);
       } catch (e) {
         if (badge) badge.textContent = 'Update failed';
       }
