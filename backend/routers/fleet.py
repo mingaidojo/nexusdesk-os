@@ -592,7 +592,7 @@ def check_system_updates():
         rem = subprocess.run(["git", "rev-parse", "--short", "@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
         cnt = subprocess.run(["git", "rev-list", "--count", "HEAD..@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
         log = subprocess.run(["git", "log", "--oneline", "-n", "10", "HEAD..@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
-        st = subprocess.run(["git", "status", "--porcelain"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+        st = subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
 
         behind = int(cnt.stdout.strip()) if cnt.returncode == 0 and cnt.stdout.strip().isdigit() else 0
         commits = [line.strip() for line in log.stdout.splitlines() if line.strip()] if log.returncode == 0 else []
