@@ -37,7 +37,7 @@ print_banner() {
 
 usage() {
   print_banner
-  echo -e "${YELLOW}Usage:${NC} $0 {install|run|bg-run|start|stop|restart|reload|status|logs|build|rebuild|run-foreground|help}"
+  echo -e "${YELLOW}Usage:${NC} $0 {install|run|bg-run|start|stop|restart|reload|status|logs|build|rebuild|help}"
   echo ""
   echo "Commands:"
   echo -e "  ${GREEN}install${NC}         - Create .venv (if needed), install requirements.txt, init .env & build frontend"
@@ -51,7 +51,6 @@ usage() {
   echo -e "  ${GREEN}logs${NC}            - Tail live systemd service journal logs (Ctrl+C to exit)"
   echo -e "  ${GREEN}build${NC}           - Compile the frontend bundle (frontend/dist/index.html)"
   echo -e "  ${GREEN}rebuild${NC}         - Compile frontend + daemon-reload + restart service"
-  echo -e "  ${GREEN}run-foreground${NC}  - Run backend manually in foreground (stops background service first)"
   echo -e "  ${GREEN}help${NC}            - Show this help message"
   echo ""
 }
