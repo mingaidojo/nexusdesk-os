@@ -57,7 +57,6 @@ DEFAULT_AGENT_VOICES = {
     "solaris": {"edge_voice": "en-US-EricNeural", "piper_voice": "en_US-lessac-medium", "pitch": 1.0, "rate": 1.0, "gender": "male"},
     "claude": {"edge_voice": "en-US-ChristopherNeural", "piper_voice": "en_US-lessac-medium", "pitch": 1.0, "rate": 1.0, "gender": "male"},
     "codex": {"edge_voice": "en-US-GuyNeural", "piper_voice": "en_US-lessac-medium", "pitch": 0.95, "rate": 1.0, "gender": "male"},
-    "thecodexer": {"edge_voice": "en-US-GuyNeural", "piper_voice": "en_US-lessac-medium", "pitch": 0.95, "rate": 1.0, "gender": "male"},
     "agy": {"edge_voice": "en-US-AriaNeural", "piper_voice": "en_US-lessac-medium", "pitch": 1.0, "rate": 1.05, "gender": "female"},
     "pylon": {"edge_voice": "en-GB-RyanNeural", "piper_voice": "en_US-lessac-medium", "pitch": 0.9, "rate": 0.95, "gender": "male"},
     "chroma": {"edge_voice": "en-US-AnaNeural", "piper_voice": "en_US-lessac-medium", "pitch": 1.1, "rate": 1.05, "gender": "female"},

@@ -624,9 +624,11 @@ def list_system_crontabs_readonly() -> List[Dict[str, Any]]:
     Strictly READ-ONLY audit of Linux OS user crontabs across known NexusDesk/agent Linux accounts.
     Ensures zero hidden VPS shell crons go unnoticed alongside NexusDesk DAG & War Room schedulers.
     """
+    from core.config import discover_instances, get_current_os_user
     from services.cron_formatter import format_cron_schedule
 
-    users = ["myvirtualcoder", "agents_bs", "freecoder", "thecodexer"]
+    cur_os_user = get_current_os_user()
+    users = list(dict.fromkeys([u for u in [cur_os_user, *discover_instances().keys()] if u and u != "root"]))
     results: List[Dict[str, Any]] = []
     seen_sigs = set()
 
@@ -641,7 +643,7 @@ def list_system_crontabs_readonly() -> List[Dict[str, Any]]:
             except Exception:
                 continue
 
-        if not raw_lines and usr == "myvirtualcoder":
+        if not raw_lines and usr == cur_os_user:
             try:
                 proc = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=2.5)
                 if proc.returncode == 0 and proc.stdout.strip():

@@ -16,6 +16,7 @@ from core.config import (
     get_app_version,
     get_build_id,
     discover_instances,
+    get_default_instance_key,
     get_instance_user_context,
     detect_user_engines,
     resolve_fleet_primary_engine,
@@ -324,7 +325,7 @@ def list_instances():
             "engines": engines,
             "active_engine_count": active_engine_count
         })
-    default_key = "agents_bs" if any(r.get("key") == "agents_bs" for r in result) else (result[0]["key"] if result else "default")
+    default_key = get_default_instance_key(all_instances) if result else "default"
     return {"instances": result, "default": default_key}
 
 @router.get("/api/fleet")

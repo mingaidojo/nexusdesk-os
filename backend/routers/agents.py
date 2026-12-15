@@ -253,7 +253,7 @@ async def update_agent(agent_name: str, req: AgentUpdateRequest, request: Reques
             save_specialist_override("claude", {"model": override_payload["model"]})
         elif "opencode" in lower_agent and "model" in override_payload:
             save_specialist_override("opencode", {"model": override_payload["model"]})
-        elif ("agy" in lower_agent or (inst_key == "myvirtualcoder" and "developer" in lower_agent)) and "model" in override_payload:
+        elif ("agy" in lower_agent or ("developer" in lower_agent and override_payload.get("engine") == "agy")) and "model" in override_payload:
             save_specialist_override("agy", {"model": override_payload["model"]})
         elif "codex" in lower_agent and "model" in override_payload:
             save_specialist_override("codex", {"model": override_payload["model"]})

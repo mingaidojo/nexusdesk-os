@@ -409,7 +409,8 @@ def resolve_agent_linux_uid(agent: Optional[Dict[str, Any]]) -> Optional[int]:
     if not agent:
         return None
     try:
-        ctx = get_instance_user_context(agent.get("fleet", "agents_bs"))
+        from core.config import get_default_instance_key
+        ctx = get_instance_user_context(agent.get("fleet") or get_default_instance_key())
         uname = (ctx or {}).get("user")
         if uname:
             return pwd.getpwnam(uname).pw_uid
@@ -498,7 +499,8 @@ async def execute_agent_war_room_turn(
     agent_role = agent.get("role", "Specialist Agent")
     agent_engine = agent.get("engine", "hermes").lower().strip()
     agent_model = agent.get("model", "")
-    inst_key = agent.get("fleet", "agents_bs")
+    from core.config import get_default_instance_key
+    inst_key = agent.get("fleet") or get_default_instance_key()
     ctx = get_instance_user_context(inst_key)
 
     rid = (room_id or "general").strip()

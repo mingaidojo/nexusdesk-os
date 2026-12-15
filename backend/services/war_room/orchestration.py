@@ -70,7 +70,7 @@ def save_dispatcher_config(config_data: Dict[str, Any]) -> bool:
         print(f"[WAR_ROOM_DISPATCHER] Error saving config: {e}")
         return False
 
-def get_llm_provider_creds(provider_name: str = "abacus", inst_key: str = "agents_bs") -> Optional[Dict[str, str]]:
+def get_llm_provider_creds(provider_name: str = "abacus", inst_key: Optional[str] = None) -> Optional[Dict[str, str]]:
     """Retrieves API key and base_url for the selected provider from hermes config."""
     try:
         import yaml
@@ -108,7 +108,7 @@ def get_available_dispatcher_agents() -> List[Dict[str, Any]]:
     
     providers = {}
     try:
-        ctx = get_instance_user_context("agents_bs")
+        ctx = get_instance_user_context()
         cfg_file = ctx["home"] / "config.yaml"
         if cfg_file.exists():
             with open(cfg_file, "r", encoding="utf-8") as f:
@@ -234,7 +234,7 @@ def get_available_dispatcher_agents() -> List[Dict[str, Any]]:
 
     return results
 
-def resolve_agent_model_creds(agent_name: str, model_override: Optional[str] = None, inst_key: str = "agents_bs") -> Optional[Dict[str, Any]]:
+def resolve_agent_model_creds(agent_name: str, model_override: Optional[str] = None, inst_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     BL-WAR-41: Utilizes an agent's configured LLM credentials for the dispatcher.
     Dynamically maps any fleet agent (Solaris, Claude, Agy, OpenCode, Codex, Chroma, Pylon, etc.)
@@ -565,7 +565,7 @@ def clean_stt_transcript_with_dispatcher(
     return raw_text
 
 
-def _get_all_fast_llm_candidates(cfg: Dict[str, Any], inst_key: str = "agents_bs") -> List[Dict[str, str]]:
+def _get_all_fast_llm_candidates(cfg: Dict[str, Any], inst_key: Optional[str] = None) -> List[Dict[str, str]]:
     """Builds an ordered multi-provider candidate list so credit exhaustion on one provider fails over automatically."""
     candidates: List[Dict[str, str]] = []
     seen = set()

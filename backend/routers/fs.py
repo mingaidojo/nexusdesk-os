@@ -23,7 +23,7 @@ from core.config import (
 
 router = APIRouter(tags=["filesystem_artifacts"])
 
-# BL-FILE-12: Strict whitelist restriction: downloads and previews must come from /home/nexus_shared or configured workspace roots
+# BL-FILE-12: Strict whitelist restriction: downloads and previews must come from SHARED_ROOT or configured workspace roots
 ALLOWED_ROOTS = [
     SHARED_ROOT,
 ]

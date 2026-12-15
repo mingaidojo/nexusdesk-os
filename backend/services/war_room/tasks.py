@@ -29,6 +29,8 @@ from core.config import (
     resolve_prune_reference_ts,
     SHARED_ROOT,
     SANDBOXES_DIR,
+    find_engine_owner_and_binary,
+    get_default_instance_key,
 )
 
 BACKGROUND_TASKS_FILE = DATA_DIR / "war_room_bg_tasks.json"
@@ -1013,7 +1015,7 @@ async def launch_two_phase_background_task(
     async def _worker():
         start_t = time.time()
         log_path = Path(task_rec["log_file"])
-        inst_key = agent.get("fleet", "agents_bs")
+        inst_key = agent.get("fleet") or get_default_instance_key()
         ctx = get_instance_user_context(inst_key)
         ws_dir = agent.get("workspace_dir") or str(ctx["workspace"])
 
@@ -1563,37 +1565,30 @@ def _build_post_task_inquiry(
     }
 
 
-_ENGINE_TO_OS_USER: Dict[str, str] = {
-    "agy": "myvirtualcoder",
-    "codex": "thecodexer",
-    "claude": "freecoder",
-    "opencode": "freecoder",
-    "hermes": "agents_bs",
-}
-
-_OS_USER_FALLBACK_AGENTS: Dict[str, Dict[str, str]] = {
-    "freecoder": {"name": "OpenCode", "engine": "opencode", "color": "#a855f7", "role": "Open-Source Multi-Model Code Specialist"},
-    "thecodexer": {"name": "Codex", "engine": "codex", "color": "#06b6d4", "role": "Analytical Code & Verification Specialist"},
-    "myvirtualcoder": {"name": "Agy", "engine": "agy", "color": "#0284c7", "role": "Research & Antigravity Autonomy Specialist"},
-    "agents_bs": {"name": "Solaris", "engine": "hermes", "color": "#10b981", "role": "Orchestrator"},
-}
-
 _ENGINE_FALLBACK_AGENTS: Dict[str, Dict[str, str]] = {
     "claude": {"name": "Claude", "engine": "claude", "color": "#f97316", "role": "Senior Systems & Architecture Specialist"},
-    "opencode": _OS_USER_FALLBACK_AGENTS["freecoder"],
-    "codex": _OS_USER_FALLBACK_AGENTS["thecodexer"],
-    "agy": _OS_USER_FALLBACK_AGENTS["myvirtualcoder"],
-    "hermes": _OS_USER_FALLBACK_AGENTS["agents_bs"],
-    "solaris": _OS_USER_FALLBACK_AGENTS["agents_bs"],
+    "opencode": {"name": "OpenCode", "engine": "opencode", "color": "#a855f7", "role": "Open-Source Multi-Model Code Specialist"},
+    "codex": {"name": "Codex", "engine": "codex", "color": "#06b6d4", "role": "Analytical Code & Verification Specialist"},
+    "agy": {"name": "Agy", "engine": "agy", "color": "#0284c7", "role": "Research & Antigravity Autonomy Specialist"},
+    "hermes": {"name": "Solaris", "engine": "hermes", "color": "#10b981", "role": "Orchestrator"},
+    "solaris": {"name": "Solaris", "engine": "hermes", "color": "#10b981", "role": "Orchestrator"},
 }
+
+
+def _get_engine_os_user(engine: str) -> Optional[str]:
+    owner, _ = find_engine_owner_and_binary(engine)
+    return owner.lower() if owner else None
 
 
 def _agent_matches_os_user(agent_meta: Optional[Dict[str, Any]], user_low: str) -> bool:
     """Returns True if an agent's engine runs under `user_low` (or no user constraint exists)."""
     if not agent_meta or not user_low:
         return bool(agent_meta)
+    a_user = str(agent_meta.get("user") or "").lower().strip()
+    if a_user and a_user != "native":
+        return a_user == user_low
     eng = str(agent_meta.get("engine") or "").lower().strip()
-    expected_user = _ENGINE_TO_OS_USER.get(eng)
+    expected_user = _get_engine_os_user(eng)
     return expected_user == user_low if expected_user else True
 
 
@@ -1652,18 +1647,14 @@ def _resolve_agent_for_os_user(
     if default_agent and default_agent.get("name") and _agent_matches_os_user(default_agent, user_low):
         return default_agent
 
-    # 3. Unambiguous OS user -> engine mapping (`freecoder` is shared by claude + opencode)
-    unambiguous_engine = {
-        "thecodexer": "codex",
-        "agents_bs": "hermes",
-        "myvirtualcoder": "agy",
-    }.get(user_low)
-    if unambiguous_engine:
-        matched = next((p for p in participants if p.get("engine") == unambiguous_engine), None)
+    # 3. Unambiguous OS user -> engine mapping (when only one engine is owned by `user_low`)
+    owned_engines = [eng for eng in ("codex", "hermes", "agy", "claude", "opencode") if _get_engine_os_user(eng) == user_low]
+    if len(owned_engines) == 1:
+        matched = next((p for p in participants if p.get("engine") == owned_engines[0]), None)
         if matched:
             return matched
 
-    # 4. Recent room speakers compatible with `os_user` (primarily disambiguates `freecoder`: claude vs opencode)
+    # 4. Recent room speakers compatible with `os_user` (disambiguates shared-user engines like claude vs opencode)
     try:
         from services.war_room.execution import read_war_room_history
         hist = read_war_room_history(room_id=room_id, limit=10)
@@ -1682,13 +1673,14 @@ def _resolve_agent_for_os_user(
     except Exception:
         pass
 
-    # 5. For shared `freecoder`, pick a matching participant before generic static fallback
-    if user_low == "freecoder":
-        matched = next((p for p in participants if _agent_matches_os_user(p, user_low)), None)
-        if matched:
-            return matched
+    # 5. Any matching participant running under `user_low`
+    matched = next((p for p in participants if _agent_matches_os_user(p, user_low)), None)
+    if matched:
+        return matched
 
-    return dict(_OS_USER_FALLBACK_AGENTS.get(user_low, _OS_USER_FALLBACK_AGENTS["agents_bs"]))
+    if owned_engines:
+        return dict(_ENGINE_FALLBACK_AGENTS.get(owned_engines[0], _ENGINE_FALLBACK_AGENTS["hermes"]))
+    return dict(participants[0]) if participants else dict(_ENGINE_FALLBACK_AGENTS["hermes"])
 
 
 async def _monitor_adopted_bg_process(rid: str, task_rec: Dict[str, Any]) -> None:
@@ -1947,7 +1939,7 @@ def discover_and_adopt_sandbox_bg_processes_sync(
 ) -> List[Dict[str, Any]]:
     """
     Scans `/proc` for self-spawned or detached background processes operating inside
-    `/home/nexus_shared/sandboxes/{room_id}` that were launched without an `<async_task>` tag
+    `{SANDBOXES_DIR}/{room_id}` that were launched without an `<async_task>` tag
     (e.g., via `nohup python3 -u .../scratch/script.py > .../scratch/job.log 2>&1 &`),
     adopts them into `war_room_bg_tasks.json`, and reconciles stale 'running' records whose PID exited.
     """

@@ -514,13 +514,17 @@ async def tidy_agent_skill(agent_name: str, req: Dict[str, Any], request: Reques
 def _cli_knowledge_roots(engine: str, ctx: dict) -> list:
     """Return allowed (label, Path) roots for a given CLI engine."""
     import getpass, pwd
+    from core.config import find_engine_config_home
     eng = (engine or "hermes").lower().strip()
-    user_map = {"claude": "freecoder", "opencode": "freecoder", "codex": "thecodexer", "agy": "myvirtualcoder"}
-    cand_user = user_map.get(eng, ctx.get("user") or getpass.getuser())
-    try:
-        home_dir = Path(pwd.getpwnam(cand_user).pw_dir)
-    except KeyError:
-        home_dir = Path.home()
+    owner_u, owner_home = find_engine_config_home(eng, preferred_user=ctx.get("user"))
+    cand_user = owner_u or ctx.get("user") or getpass.getuser()
+    if owner_home:
+        home_dir = owner_home
+    else:
+        try:
+            home_dir = Path(pwd.getpwnam(cand_user).pw_dir)
+        except KeyError:
+            home_dir = Path.home()
 
     ws_dir = Path(ctx.get("workspace") or home_dir)
     if eng == "claude":

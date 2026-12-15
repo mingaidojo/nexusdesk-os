@@ -31,14 +31,25 @@ MAX_PINNED_USER_REQUESTS = 15        # Pin initial mission + up to 14 most recen
 # Track in-flight async compaction tasks per room to prevent duplicate concurrent runs
 ACTIVE_COMPACTION_TASKS: Dict[str, asyncio.Task] = {}
 
-# Map Linux system user accounts to War Room fleet agent handles
-LINUX_USER_TO_AGENT = {
-    "thecodexer": "@Codex",
-    "freecoder": "@Claude",
-    "myvirtualcoder": "@Agy",
-    "agents_bs": "@Solaris/@Hermes",
-    "desktop": "@OpenCode"
-}
+# Dynamically map Linux system user accounts to War Room fleet agent handles
+def _build_linux_user_to_agent_map() -> Dict[str, str]:
+    from core.config import find_engine_owner_and_binary
+    mapping: Dict[str, str] = {"desktop": "@Desktop"}
+    engine_handles = [
+        ("hermes", "@Solaris/@Hermes"),
+        ("agy", "@Agy"),
+        ("codex", "@Codex"),
+        ("opencode", "@OpenCode"),
+        ("claude", "@Claude"),
+    ]
+    for eng, handle in engine_handles:
+        owner, _ = find_engine_owner_and_binary(eng)
+        if owner:
+            mapping[owner] = handle
+    return mapping
+
+
+LINUX_USER_TO_AGENT: Dict[str, str] = {}
 
 
 def _safe_room_id(room_id: str = "general") -> str:
@@ -442,7 +453,8 @@ def scan_room_artifacts_registry(room_id: str = "general", messages: Optional[Li
             else:
                 try:
                     pw_name = pwd.getpwuid(st.st_uid).pw_name
-                    owner_handle = LINUX_USER_TO_AGENT.get(pw_name, pw_name)
+                    user_map = LINUX_USER_TO_AGENT or _build_linux_user_to_agent_map()
+                    owner_handle = user_map.get(pw_name, pw_name)
                 except Exception:
                     owner_handle = "agent"
                 uid_cache[st.st_uid] = owner_handle
@@ -725,7 +737,7 @@ async def maybe_trigger_async_compaction(room_id: str, messages: List[Dict[str, 
 
 def sync_transcript_mirror_to_sandbox(room_id: str, room_jsonl_file: Path) -> Path:
     """
-    Pillar 4: Ensures `/home/nexus_shared/sandboxes/{room_id}/transcript.jsonl` points to or mirrors
+    Pillar 4: Ensures `{SANDBOXES_DIR}/{room_id}/transcript.jsonl` points to or mirrors
     the full untruncated War Room JSONL history with world-readable permissions (0644) for deep recall.
     """
     s_path = get_room_sandbox_path(room_id)

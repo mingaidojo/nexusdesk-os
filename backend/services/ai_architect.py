@@ -6,7 +6,7 @@ import urllib.request
 import difflib
 from pathlib import Path
 from typing import Dict, Any, List, Optional
-from core.config import get_instance_user_context, set_instance_perms, backup_file
+from core.config import BASE_DIR, get_default_instance_key, get_instance_user_context, set_instance_perms, backup_file
 
 AI_ARCHITECT_TIMEOUT = 45
 
@@ -14,8 +14,8 @@ class AIArchitectService:
     def __init__(self):
         pass
 
-    def _get_provider_credentials(self, inst_key: str = "agents_bs") -> Dict[str, Any]:
-        ctx = get_instance_user_context(inst_key)
+    def _get_provider_credentials(self, inst_key: Optional[str] = None) -> Dict[str, Any]:
+        ctx = get_instance_user_context(inst_key or get_default_instance_key())
         cfg_file = ctx["home"] / "config.yaml"
         if not cfg_file.exists():
             return {}
@@ -26,7 +26,7 @@ class AIArchitectService:
         except Exception:
             return {}
 
-    def _call_llm(self, prompt: str, system_prompt: str = "", inst_key: str = "agents_bs") -> str:
+    def _call_llm(self, prompt: str, system_prompt: str = "", inst_key: Optional[str] = None) -> str:
         providers = self._get_provider_credentials(inst_key)
         
         # Priority 1: Abacus Routellm (gemini-2.5-flash / gpt-4o-mini)
@@ -88,7 +88,7 @@ class AIArchitectService:
 
         raise RuntimeError("No working LLM provider available for AI Architect service.")
 
-    def draft_workflow(self, directive: str, available_agents: List[str], inst_key: str = "agents_bs") -> Dict[str, Any]:
+    def draft_workflow(self, directive: str, available_agents: List[str], inst_key: Optional[str] = None) -> Dict[str, Any]:
         agents_str = ", ".join(available_agents) if available_agents else "Solaris, Lore, Chroma, Chorusius, Scribe, Pylon"
         system_prompt = (
             "You are an Expert Multi-Agent System Architect for NexusDesk. "
@@ -144,7 +144,7 @@ class AIArchitectService:
         except Exception as e:
             raise ValueError(f"AI generated invalid workflow schema: {e}\nRaw output: {raw_res[:300]}")
 
-    def tidy_skill(self, original_content: str, skill_name: str, inst_key: str = "agents_bs") -> Dict[str, Any]:
+    def tidy_skill(self, original_content: str, skill_name: str, inst_key: Optional[str] = None) -> Dict[str, Any]:
         system_prompt = (
             "You are a Senior AI Agent Skill Author and Refactor Specialist. "
             "Your task is to tidy, deduplicate, and organize a sprawling SKILL.md file. "
@@ -186,7 +186,7 @@ class AIArchitectService:
             "lint_warnings": lint_warnings
         }
 
-    def _lint_skill_changes(self, orig: str, cleaned: str, inst_key: str = "agents_bs") -> List[str]:
+    def _lint_skill_changes(self, orig: str, cleaned: str, inst_key: Optional[str] = None) -> List[str]:
         warnings = []
         ctx = get_instance_user_context(inst_key)
 
@@ -228,7 +228,7 @@ class AIArchitectService:
         
         affected_files = item.get("affected_files", [])
         if affected_files:
-            files_md = "\n".join([f"- [`{Path(f).name}`](file:///home/myvirtualcoder/nexusdesk/{f})" for f in affected_files])
+            files_md = "\n".join([f"- [`{Path(f).name}`](file://{BASE_DIR}/{f})" for f in affected_files])
         else:
             files_md = "- None specified (System-wide)"
 
@@ -280,7 +280,7 @@ class AIArchitectService:
         self,
         telemetry_entries: List[Dict[str, Any]],
         existing_backlog: Optional[List[Dict[str, Any]]] = None,
-        inst_key: str = "agents_bs"
+        inst_key: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
         Synthesizes raw telemetry events from `telemetry_buffer.jsonl` into
@@ -546,7 +546,7 @@ class AIArchitectService:
         item: Dict[str, Any],
         patch_directive: Optional[str] = None,
         agent_name: str = "Solaris",
-        inst_key: str = "agents_bs"
+        inst_key: Optional[str] = None
     ) -> Dict[str, str]:
         """
         Synthesizes a concrete, working code modification for the target affected files

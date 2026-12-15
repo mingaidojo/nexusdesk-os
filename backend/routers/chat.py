@@ -32,6 +32,9 @@ from core.config import (
     SHARED_ROOT,
     SANDBOXES_DIR,
     UPLOADS_DIR as SHARED_UPLOADS_DIR,
+    discover_instances,
+    get_default_instance_key,
+    get_user_home_dir,
 )
 from services.war_room.reminders import parse_natural_timeout_directive
 from services.cli_executor import run_agent_cli, find_engine_binary, kill_room_agent_proc
@@ -159,7 +162,7 @@ async def upload_chat_file(
         with open(target_path, "wb") as f:
             f.write(contents)
 
-        # Also mirror into /home/nexus_shared so cross-fleet agents can read it directly AND BL-FILE-12 Quick-View can preview it
+        # Also mirror into SHARED_ROOT so cross-fleet agents can read it directly AND BL-FILE-12 Quick-View can preview it
         shared_file_path = shared_dest_dir / stored_name
         local_agent_path = str(target_path)
         try:
@@ -262,7 +265,8 @@ async def trigger_simulation_gossip():
 _live_activity_cache: Dict[str, Dict[str, Any]] = {}
 _LIVE_ACTIVITY_TTL_SEC = 5.0
 
-def get_real_hermes_activity(inst_key: str = "agents_bs"):
+def get_real_hermes_activity(inst_key: Optional[str] = None):
+    inst_key = inst_key or get_default_instance_key()
     now = time.time()
     cached = _live_activity_cache.get(inst_key)
     if cached and (now - cached.get("timestamp", 0)) < _LIVE_ACTIVITY_TTL_SEC:
@@ -465,8 +469,12 @@ def clear_chat_history(req: ChatClearRequest, request: Request):
             QUERY_TIMEOUT = 30
             DELETE_TIMEOUT = 60
 
-            for u in ["agents_bs", "freecoder", "myvirtualcoder"]:
-                db = f"/home/{u}/.hermes/state.db"
+            db_candidates = []
+            for inst_info in discover_instances().values():
+                cand_db = str(get_user_home_dir(inst_info["user"]) / ".hermes" / "state.db")
+                if cand_db not in db_candidates:
+                    db_candidates.append(cand_db)
+            for db in db_candidates:
                 if not Path(db).exists():
                     continue
                 query_cmd = [

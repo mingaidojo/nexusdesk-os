@@ -344,7 +344,7 @@ async def update_agent_model(req: AgentModelUpdateRequest, request: Request):
         save_specialist_override("claude", {"model": clean_model})
     elif "opencode" in lower_agent:
         save_specialist_override("opencode", {"model": clean_model})
-    elif "agy" in lower_agent or (inst_key == "myvirtualcoder" and "developer" in lower_agent):
+    elif "agy" in lower_agent or ("developer" in lower_agent and (req.engine or "").lower() == "agy"):
         save_specialist_override("agy", {"model": clean_model})
     elif "codex" in lower_agent:
         save_specialist_override("codex", {"model": clean_model})
