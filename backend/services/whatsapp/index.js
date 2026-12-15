@@ -423,16 +423,31 @@ function forwardInstructionToNexusDesk(senderPhone, text, sessionId = 'global', 
       };
     }
 
+    let targetPort = Number(process.env.NEXUSDESK_PORT || 9200) || 9200;
+    let secretKey = (process.env.NEXUSDESK_SECRET_KEY || '').trim();
+    try {
+      const envPath = path.resolve(__dirname, '../../../.env');
+      if (fs.existsSync(envPath)) {
+        const envRaw = fs.readFileSync(envPath, 'utf8');
+        const portM = envRaw.match(/^NEXUSDESK_PORT=(\d+)/m);
+        if (portM) targetPort = Number(portM[1]) || targetPort;
+        const keyM = envRaw.match(/^NEXUSDESK_SECRET_KEY=([^\r\n]+)/m);
+        if (keyM && !secretKey) secretKey = keyM[1].trim();
+      }
+    } catch (_) {}
+
     const payload = JSON.stringify(payloadObj);
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(payload)
+    };
+    if (secretKey) reqHeaders['Authorization'] = `Bearer ${secretKey}`;
     const options = {
       hostname: '127.0.0.1',
-      port: 9200,
+      port: targetPort,
       path: targetPath,
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(payload)
-      }
+      headers: reqHeaders
     };
     const req = http.request(options, (res) => {
       let data = '';

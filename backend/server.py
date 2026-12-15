@@ -192,7 +192,9 @@ async def auth_and_cache_middleware(request: Request, call_next):
     path = request.url.path
 
     # Check auth for protected API routes
-    if path.startswith("/api/") and path not in ("/api/auth/status", "/api/auth/verify", "/api/auth/login", "/api/auth/logout"):
+    _is_loopback = bool(request.client and request.client.host in ("127.0.0.1", "::1"))
+    _is_local_wa_bridge = _is_loopback and path in ("/api/system/gateways/whatsapp/inbound", "/api/chat-agents/inbound")
+    if path.startswith("/api/") and not _is_local_wa_bridge and path not in ("/api/auth/status", "/api/auth/verify", "/api/auth/login", "/api/auth/logout"):
         is_authed, _ = verify_request_auth(request)
         if not is_authed:
             return JSONResponse(
