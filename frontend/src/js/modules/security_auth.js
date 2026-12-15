@@ -48,6 +48,8 @@
           if (errEl) errEl.classList.add('hidden');
           if (passEl) passEl.value = '';
           closeAuthUnlockModal();
+          globalSecurityConfig.authenticated = true;
+          updateSecurityBadge(globalSecurityConfig);
           if (typeof fetchAuthStatus === 'function') await fetchAuthStatus();
           if (typeof initWebSocket === 'function') initWebSocket();
           if (typeof refreshTelemetry === 'function') refreshTelemetry();
@@ -336,7 +338,7 @@
       if (accUserIn && cfgUser && !accUserIn.value) {
         accUserIn.value = cfgUser;
       }
-      const showSignOut = isAuthActive && !!globalSecurityConfig.authenticated;
+      const showSignOut = isAuthActive && (globalSecurityConfig.authenticated !== false);
       const hdrSignOut = document.getElementById('header-signout-btn');
       const tabSignOut = document.getElementById('tab-sec-signout-btn');
       if (hdrSignOut) hdrSignOut.classList.toggle('hidden', !showSignOut);
