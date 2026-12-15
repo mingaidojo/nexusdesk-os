@@ -16,6 +16,7 @@
 - **War Rooms (OSS Edition):** Persistent conference rooms (**`#general` + up to 3 custom rooms**, up to 3 agents per room) with participant management, speaker stage, and roundtable deliberation.
 - **Workflows DAG & Crons:** Visual multi-step DAG pipelines and UTC/local schedule management.
 - **Memory / Wiki & Tools:** Local memory vault, session history, and MCP tool configuration.
+- **Omnichannel Gateways:** Control War Rooms and workflows from your phone via **WhatsApp (Baileys QR)**, **Telegram Bot**, **Email**, and **Webhooks** (`/global` & `/room`).
 
 ---
 
@@ -83,7 +84,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for topology and WebSocket co
 | **Workflows DAG, Crons & Memory/Wiki** | ✅ | ✅ |
 | **War Rooms** | `#general` + up to 3 custom rooms (3 agents/room) | **Unlimited** rooms, agents & async sandboxes |
 | **Chat Agents & WhatsApp Studio** (Baileys multi-SIM, `.xlsx` sync) | — | ✅ |
-| **Omnichannel Gateways** (WhatsApp & Telegram `/global` & `/room`) | — | ✅ |
+| **Omnichannel Gateways** (WhatsApp QR, Telegram `/global` & `/room`, Email, Webhooks) | ✅ | ✅ |
 | **Self-Evolving Hub & Snapshot Vault** | — | ✅ |
 | **Multi-Tenant SaaS Starter, White-Label, Team RBAC & Billing** *(Coming Soon)* | — | 🔜 |
 

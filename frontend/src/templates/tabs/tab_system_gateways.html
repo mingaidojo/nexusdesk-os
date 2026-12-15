@@ -1,0 +1,400 @@
+<div id="tab-system-gateways" class="hidden flex flex-col gap-5 max-w-[1380px] w-full mx-auto">
+  <!-- Settings Underline Tabs -->
+  <div class="og-underline-tabs">
+    <button type="button" onclick="switchMainTab('system-profile')" class="og-underline-tab">Profile</button>
+    <button type="button" onclick="switchMainTab('security')" class="og-underline-tab">Security &amp; Keys</button>
+    <button type="button" onclick="switchMainTab('system-gateways')" class="og-underline-tab active">Channels &amp; Gateways</button>
+    <button type="button" onclick="switchMainTab('system-storage')" class="og-underline-tab">Storage &amp; Retention</button>
+    <button type="button" onclick="switchMainTab('system-daemon')" class="og-underline-tab">Service &amp; Logs</button>
+  </div>
+
+  <!-- Top Overview Header (Borderless Obsidian Glass) -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h1 class="text-[20px] font-semibold text-white tracking-tight">Channels &amp; Gateways</h1>
+      <p class="text-[12.5px] text-slate-400 mt-0.5">Unified two-way communication, agent/LLM routing, and deliverables sync across WhatsApp, Telegram, Email, Webhook, and Google Drive.</p>
+    </div>
+    <button onclick="saveGateways()" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-xs font-semibold transition shadow-sm cursor-pointer self-start sm:self-center shrink-0">Save All Gateways</button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MASTER CONTROLLER: OMNICHANNEL BRAIN, AGENT/LLM LINKING & SYNC HUB    -->
+  <!-- ===================================================================== -->
+  <div class="bg-[#161b22] border-2 border-indigo-500/50 rounded-xl p-5 shadow-2xl flex flex-col gap-4 relative overflow-hidden">
+    <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 pb-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-lg">🌐</span>
+        <div class="min-w-0">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="text-xs font-bold text-indigo-300 font-mono tracking-wide">UNIFIED OMNICHANNEL BRAIN &amp; SYNC ROUTER</span>
+            <span id="gw-omni-active-badge" class="text-[9px] px-2 py-0.5 rounded font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-700 font-mono">SYNC ACTIVE</span>
+          </div>
+          <p class="text-[10.5px] font-mono text-slate-400 mt-0.5">
+            Link all inbound/outbound gateways (WhatsApp, Telegram, Email, Webhook) to an autonomous Dispatcher LLM or a dedicated Agent + LLM.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 text-[11px] font-mono text-emerald-300 font-bold cursor-pointer">
+          <input id="gw-omni-enabled" type="checkbox" checked class="accent-emerald-500" />
+          Omnichannel Two-Way Sync Enabled
+        </label>
+      </div>
+    </div>
+
+    <!-- Routing Mode Selector: Option 1 (Dispatcher LLM) vs Option 2 (Dedicated Agent + LLM) -->
+    <div class="grid md:grid-cols-2 gap-3">
+      <!-- Option 1 Card -->
+      <div id="gw-omni-card-dispatcher" onclick="setOmnichannelRoutingMode('dispatcher')" class="p-3.5 rounded-xl border-2 border-indigo-500 bg-indigo-950/25 cursor-pointer transition flex flex-col justify-between gap-2 min-w-0">
+        <div class="space-y-2 min-w-0">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="radio" name="gw-omni-mode-radio" id="gw-omni-radio-dispatcher" value="dispatcher" checked class="accent-indigo-500 shrink-0" />
+              <span class="text-xs font-bold text-indigo-300 font-mono">OPTION 1: AUTONOMOUS DISPATCHER LLM</span>
+            </div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono shrink-0">SMART TRIAGE</span>
+          </div>
+          <p class="text-[10px] font-mono text-slate-400 leading-relaxed">
+            Incoming messages from WhatsApp, Telegram, Email, or Webhook are analyzed by your configured <strong>War Room Dispatcher LLM</strong>, which routes the task to the best specialist in the room (e.g. <code class="text-cyan-300">@Agent1</code>, <code class="text-cyan-300">@Agent2</code>).
+          </p>
+        </div>
+
+        <!-- Read-Only Summary of Current Dispatcher Rules -->
+        <div id="gw-omni-panel-dispatcher" class="p-2.5 rounded-lg bg-slate-950/90 border border-indigo-900/60 text-[10.5px] font-mono space-y-1.5 mt-1 min-w-0" onclick="event.stopPropagation()">
+          <div class="flex items-center justify-between flex-wrap gap-1 border-b border-slate-800/80 pb-1">
+            <span class="text-[9.5px] font-bold text-indigo-300 uppercase tracking-wider">Active Dispatcher Rules Setting</span>
+            <button type="button" onclick="switchMainTab('system-dispatcher')" class="text-[9.5px] text-indigo-400 hover:text-indigo-200 underline cursor-pointer">⚙️ Edit in Dispatcher Rules &rarr;</button>
+          </div>
+          <div class="flex justify-between items-center flex-wrap gap-1">
+            <span class="text-slate-500">Stage 1 LLM Router:</span>
+            <span id="gw-omni-disp-summary-status" class="text-emerald-400 font-bold">ENABLED</span>
+          </div>
+          <div class="flex justify-between items-center flex-wrap gap-1">
+            <span class="text-slate-500">Intelligence Source:</span>
+            <span id="gw-omni-disp-summary-source" class="text-indigo-300 font-semibold">@Dispatcher</span>
+          </div>
+          <div class="flex justify-between items-center flex-wrap gap-1">
+            <span class="text-slate-500">Active Routing Model:</span>
+            <span id="gw-omni-disp-summary-model" class="text-cyan-300 font-bold break-all">default</span>
+          </div>
+          <div class="flex justify-between items-center flex-wrap gap-1">
+            <span class="text-slate-500">Stage 2 Fallback Lead:</span>
+            <span id="gw-omni-disp-summary-fallback" class="text-slate-300">@Lead (Min conf: 70%)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Option 2 Card -->
+      <div id="gw-omni-card-dedicated" onclick="setOmnichannelRoutingMode('dedicated')" class="p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-700 cursor-pointer transition flex flex-col gap-2 min-w-0">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="radio" name="gw-omni-mode-radio" id="gw-omni-radio-dedicated" value="dedicated" class="accent-emerald-500 shrink-0" />
+            <span class="text-xs font-bold text-emerald-300 font-mono">OPTION 2: DEDICATED AGENT &amp; LLM</span>
+          </div>
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono shrink-0">DIRECT PIN</span>
+        </div>
+        <p class="text-[10px] font-mono text-slate-400 leading-relaxed">
+          Pin a specific Fleet Agent and custom LLM to answer all omnichannel messages directly without triage hops. Ideal when you want a single dedicated personal assistant across WhatsApp, Telegram, and Email.
+        </p>
+        <div id="gw-omni-panel-dedicated" class="grid sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800/80 text-[11px] font-mono opacity-60 min-w-0" onclick="event.stopPropagation()">
+          <label class="flex flex-col gap-1 text-slate-300 min-w-0">Dedicated Responder Agent
+            <select id="gw-omni-ded-agent" onchange="onOmniDedicatedAgentChange()" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-emerald-200 focus:outline-none focus:border-emerald-500">
+              <option value="">-- Select Active Agent --</option>
+              <option value="Claude">@Claude [CLAUDE]</option>
+              <option value="Agy">@Agy [AGY]</option>
+              <option value="Codex">@Codex [CODEX]</option>
+              <option value="OpenCode">@OpenCode [OPENCODE]</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-slate-300 min-w-0">Dedicated Agent LLM Override
+            <select id="gw-omni-ded-model" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-emerald-200 focus:outline-none focus:border-emerald-500">
+              <option value="">Use Agent's Default Active Model</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Omnichannel Sync Room & Global Delivery Rules -->
+    <div class="p-3 bg-slate-950/90 rounded-xl border border-slate-800 grid sm:grid-cols-3 gap-3 items-center text-[11px] font-mono min-w-0">
+      <label class="flex flex-col gap-1 text-slate-300 min-w-0">
+        <span>💬 Synchronized War Room Timeline</span>
+        <select id="gw-omni-room" class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-cyan-200 focus:outline-none focus:border-cyan-500">
+          <option value="general">War Room: General (general)</option>
+        </select>
+      </label>
+
+      <div class="sm:col-span-2 flex flex-col gap-1.5 pt-1 min-w-0">
+        <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+          <input id="gw-omni-autoreply" type="checkbox" checked class="accent-emerald-500" />
+          <span><strong>Two-Way Sync Replies:</strong> Automatically mirror agent replies in the synced room back to all enabled channels (WhatsApp, Telegram, Email)</span>
+        </label>
+        <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+          <input id="gw-omni-autofiles" type="checkbox" checked class="accent-cyan-500" />
+          <span><strong>Auto-Deliver Reports &amp; Files:</strong> Automatically attach generated deliverables (<code class="text-cyan-300">.pdf, .csv, .pptx, .zip</code>) to operator channels &amp; Google Drive</span>
+        </label>
+        <label class="flex items-center gap-2 text-emerald-300 cursor-pointer">
+          <input id="gw-omni-strict" type="checkbox" checked class="accent-emerald-500" />
+          <span><strong>Strict Operator Lock (Global):</strong> Only accept instructions from — and only send reports to — your verified operator number/IDs across all channels</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escalation Triggers -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-2.5">
+    <span class="text-xs font-bold text-slate-200 font-mono">🔔 ESCALATION TRIGGERS</span>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-mention" type="checkbox" class="accent-emerald-500" /> An agent tags <code class="text-cyan-300">@user</code> / opens an inquiry and waits for me</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-task-start" type="checkbox" class="accent-emerald-500" /> A background async task starts (process registration alert)</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-task-progress" type="checkbox" class="accent-emerald-500" /> Periodic progress updates for long-running background tasks (every ~3m)</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-task" type="checkbox" class="accent-emerald-500" /> A background async task fails or times out</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-task-success" type="checkbox" class="accent-emerald-500" /> A background async task completes successfully</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-trg-disk" type="checkbox" class="accent-emerald-500" /> Disk usage passes the warning threshold</label>
+    <label class="flex items-center gap-2 text-[11px] font-mono text-amber-200 cursor-pointer"><input id="gw-trg-away" type="checkbox" class="accent-amber-500" /> Only notify when no NexusDesk browser tab is connected <span class="text-slate-500">(active tab silences alerts)</span></label>
+  </div>
+
+  <!-- WhatsApp (Two Modes: API vs QR Scan) -->
+  <div class="bg-[#161b22] border border-emerald-900/60 rounded-xl p-5 shadow-xl flex flex-col gap-4">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-base">💬</span>
+        <span class="text-xs font-bold text-emerald-300 font-mono">WHATSAPP GATEWAY</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-wa-enabled" type="checkbox" class="accent-emerald-500" /> Enabled</label>
+        <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[10px] font-mono">
+          <button type="button" id="gw-wa-tab-api" onclick="setWhatsAppMode('api')" class="px-2.5 py-1 rounded bg-emerald-950 text-emerald-300 font-bold border border-emerald-800 transition">Option 1: API</button>
+          <button type="button" id="gw-wa-tab-qr" onclick="setWhatsAppMode('qr')" class="px-2.5 py-1 rounded text-slate-400 hover:text-slate-200 transition">Option 2: QR Scan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Authorized Operator User Phone & Security Rules (BL-SYS-01) -->
+    <div class="p-3 bg-slate-950/80 rounded-xl border border-emerald-900/60 space-y-2">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-sm">👤</span>
+          <span class="text-xs font-bold text-emerald-300 font-mono">AUTHORIZED OPERATOR WHATSAPP NUMBER</span>
+        </div>
+        <label class="flex items-center gap-1.5 text-[10.5px] font-mono text-emerald-400 cursor-pointer">
+          <input id="gw-wa-strict-user" type="checkbox" checked class="accent-emerald-500" />
+          Strict Lock (Only this number)
+        </label>
+      </div>
+      <p class="text-[10px] font-mono text-slate-400">
+        The personal WhatsApp number of the human operator (Min). NexusDesk will <strong>only accept instructions from this number</strong>, and fleet agents will <strong>exclusively send reports, summaries, and result files to this number</strong>.
+      </p>
+      <div class="flex items-center flex-wrap gap-2">
+        <input id="gw-wa-user-phone" type="text" placeholder="e.g. 6287887664201 (E.164 format without +)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-emerald-200 focus:outline-none focus:border-emerald-500" />
+        <button type="button" onclick="usePairedAsUserNumber()" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10.5px] font-mono cursor-pointer shrink-0">📋 Use Paired Device Number</button>
+      </div>
+    </div>
+
+    <!-- Mode 1: Cloud API / Webhook -->
+    <div id="gw-wa-panel-api" class="space-y-3">
+      <p class="text-[10px] font-mono text-slate-400">Send WhatsApp messages directly via WhatsApp Cloud API (Meta for Developers) or any WhatsApp Business API Gateway.</p>
+      <div class="grid sm:grid-cols-2 gap-3 text-[11px] font-mono">
+        <label class="flex flex-col gap-1 text-slate-400 min-w-0">Recipient Phone Number (E.164 format without +)
+          <input id="gw-wa-phone" type="text" placeholder="62812345678" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+        <label class="flex flex-col gap-1 text-slate-400 min-w-0">Phone Number ID (Optional if custom API URL provided)
+          <input id="gw-wa-phone-id" type="text" placeholder="e.g. 10654023..." class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+        <label class="flex flex-col gap-1 text-slate-400 sm:col-span-2 min-w-0">API URL (Default: Meta Cloud API messages endpoint)
+          <input id="gw-wa-url" type="text" placeholder="https://graph.facebook.com/v21.0/{phone_number_id}/messages" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+        <label class="flex flex-col gap-1 text-slate-400 sm:col-span-2 min-w-0">Permanent Access Token / Bearer Key
+          <input id="gw-wa-token" type="password" autocomplete="off" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      </div>
+    </div>
+
+    <!-- Mode 2: QR Scan Linking -->
+    <div id="gw-wa-panel-qr" class="hidden space-y-3">
+      <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center gap-4">
+        <div id="gw-wa-qr-box" class="w-44 h-44 bg-white rounded-lg p-2 flex items-center justify-center shadow shrink-0">
+          <span class="text-slate-500 text-[11px] font-mono text-center">Click "Generate QR" to link</span>
+        </div>
+        <div class="flex-1 space-y-2 text-[11px] font-mono min-w-0">
+          <div class="flex items-center flex-wrap gap-2">
+            <span class="font-bold text-slate-200">PAIR WITH WHATSAPP ON MOBILE</span>
+            <span id="gw-wa-qr-status" class="text-[9px] px-2 py-0.5 rounded font-bold uppercase bg-slate-800 text-slate-400 border border-slate-700">UNPAIRED</span>
+          </div>
+          <ol class="list-decimal pl-4 space-y-1 text-slate-400 text-[10.5px]">
+            <li>Open WhatsApp on your mobile device.</li>
+            <li>Tap <strong>Settings / Menu (⋮)</strong> &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>.</li>
+            <li>Scan the QR code on the left.</li>
+          </ol>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" onclick="requestWhatsAppQR()" class="px-2.5 py-1 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 cursor-pointer">📱 Generate QR Code</button>
+            <button type="button" onclick="confirmWhatsAppPairingPrompt()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer">🔄 Check Status</button>
+            <button type="button" onclick="disconnectWhatsAppQR()" class="px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 cursor-pointer">✕ Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center flex-wrap gap-2 pt-1">
+      <button onclick="testGateway('whatsapp')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-bold cursor-pointer">📨 Send Test WhatsApp Ping</button>
+      <span id="gw-msg-whatsapp" class="text-[11px] font-mono text-slate-400"></span>
+    </div>
+  </div>
+
+  <!-- Google Drive Deliverables Sync (Activated via API / Service Account) -->
+  <div class="bg-[#161b22] border border-cyan-900/60 rounded-xl p-5 shadow-xl flex flex-col gap-4">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-base">☁️</span>
+        <span class="text-xs font-bold text-cyan-300 font-mono">GOOGLE DRIVE DELIVERABLES SYNC</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-gd-enabled" type="checkbox" class="accent-cyan-500" /> Enabled</label>
+        <select id="gw-gd-auth-type" onchange="toggleGoogleDriveAuthFields()" class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[10.5px] font-mono text-cyan-200 focus:outline-none">
+          <option value="service_account">Google Service Account (JSON Key)</option>
+          <option value="api_key">Google Drive API Key</option>
+        </select>
+      </div>
+    </div>
+    <p class="text-[10px] font-mono text-slate-400">
+      Automatically validates and syncs deliverables from <code class="text-cyan-300">/deliverables</code> directly to your Google Drive folder upon War Room conference conclusion.
+    </p>
+
+    <div class="space-y-3 text-[11px] font-mono">
+      <div id="gw-gd-panel-sa" class="flex flex-col gap-1">
+        <label class="text-slate-400">Service Account JSON Key <span class="text-slate-500">(Paste complete JSON content from Google Cloud Console)</span></label>
+        <textarea id="gw-gd-sa-json" rows="4" placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."}' class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-slate-100 font-mono text-[10px] focus:outline-none focus:border-cyan-500 resize-y custom-scrollbar"></textarea>
+      </div>
+
+      <div id="gw-gd-panel-api" class="hidden flex flex-col gap-1">
+        <label class="text-slate-400">Google Drive API Key</label>
+        <input id="gw-gd-api-key" type="password" placeholder="AIzaSy..." class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" />
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="flex flex-col gap-1 text-slate-400 min-w-0">Target Google Drive Folder ID
+          <input id="gw-gd-folder" type="text" placeholder="e.g. 1bX9yZ... (From Google Drive URL)" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+        <div class="flex items-end pb-1">
+          <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <input id="gw-gd-auto-sync" type="checkbox" class="accent-cyan-500" checked />
+            Auto-sync reports on conference close
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center flex-wrap gap-2 pt-1">
+      <button onclick="testGateway('google_drive')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 text-xs font-mono font-bold cursor-pointer">🔌 Test Google Drive Connection</button>
+      <span id="gw-msg-google_drive" class="text-[11px] font-mono text-slate-400"></span>
+    </div>
+  </div>
+
+  <!-- Telegram -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-3">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-200 font-mono">✈️ TELEGRAM BOT</span>
+        <span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 font-mono">TWO-WAY SYNC + FILE UPLOAD</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 text-[10.5px] font-mono text-emerald-400 cursor-pointer"><input id="gw-tg-strict" type="checkbox" checked class="accent-emerald-500" /> Strict Lock (Only my Chat ID)</label>
+        <label class="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-tg-enabled" type="checkbox" class="accent-emerald-500" /> Enabled</label>
+      </div>
+    </div>
+    <p class="text-[10px] font-mono text-slate-400">Listens for operator directives from your Telegram Chat ID and delivers agent responses &amp; documents back to your Telegram chat.</p>
+    <div class="grid sm:grid-cols-2 gap-3 text-[11px] font-mono">
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Bot token
+        <input id="gw-tg-token" type="password" autocomplete="off" placeholder="123456:ABC…" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Authorized Operator Chat ID
+        <div class="flex items-center gap-1.5 min-w-0">
+          <input id="gw-tg-chat" type="text" autocomplete="off" placeholder="e.g. 123456789" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" />
+          <button type="button" onclick="detectTelegramChatId()" title="Auto-detect chat ID from recent bot messages" class="shrink-0 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-[10px] font-mono whitespace-nowrap">🔍 Auto-Detect</button>
+        </div>
+      </label>
+    </div>
+
+    <!-- Telegram QR Code & Deep Link Card -->
+    <div class="p-3 bg-slate-950/70 border border-slate-800 rounded-lg flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div class="flex flex-col gap-1 min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-200 font-mono">📱 Connect via QR Code / Deep-Link</span>
+          <span id="gw-tg-bot-badge" class="hidden text-[9px] px-1.5 py-0.5 rounded font-mono font-bold bg-sky-950 text-sky-300 border border-sky-800"></span>
+        </div>
+        <p class="text-[10px] font-mono text-slate-400">Generate a one-time 5-digit pairing code &amp; QR. When you tap START or send the code in Telegram, NexusDesk automatically locks your Chat ID and enables the gateway.</p>
+        <div id="gw-tg-code-banner" class="hidden mt-2 p-2 bg-sky-950/40 border border-sky-800/80 rounded flex items-center justify-between gap-3 max-w-sm">
+          <div class="flex flex-col">
+            <span class="text-[9.5px] uppercase tracking-wider text-sky-400 font-mono font-bold">1-Time Pairing Code</span>
+            <span id="gw-tg-code-val" class="text-base font-bold text-white font-mono tracking-widest">-----</span>
+          </div>
+          <span class="text-[10px] text-sky-300 font-mono text-right">Tap START on Telegram to auto-submit</span>
+        </div>
+        <div id="gw-tg-link-container" class="hidden mt-1 text-[11px] font-mono">
+          <a id="gw-tg-link" href="#" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline font-semibold flex items-center gap-1">
+            <span id="gw-tg-link-text">Open in Telegram</span> ↗
+          </a>
+        </div>
+      </div>
+      <div class="flex flex-col sm:flex-row items-center gap-3 shrink-0">
+        <button type="button" onclick="generateTelegramQR()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all shadow-md cursor-pointer">
+          <span>📲</span> <span>Generate QR Code</span>
+        </button>
+        <div id="gw-tg-qr-box" class="w-32 h-32 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-center p-1.5 overflow-hidden">
+          <span class="text-slate-500 text-[10px] font-mono text-center px-2">QR code will appear here</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center flex-wrap gap-2">
+      <button onclick="testGateway('telegram')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-bold cursor-pointer">📨 Send Test Ping</button>
+      <span id="gw-msg-telegram" class="text-[11px] font-mono text-slate-400"></span>
+    </div>
+  </div>
+
+  <!-- Email -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-3">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-slate-200 font-mono">✉️ EMAIL (SMTP)</span>
+        <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 font-mono">SYNC + ATTACHMENTS</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 text-[10.5px] font-mono text-emerald-400 cursor-pointer"><input id="gw-em-strict" type="checkbox" checked class="accent-emerald-500" /> Strict Lock (Only Operator Email)</label>
+        <label class="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-em-enabled" type="checkbox" class="accent-emerald-500" /> Enabled</label>
+      </div>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-[11px] font-mono">
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">SMTP host
+        <input id="gw-em-host" type="text" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Port
+        <input id="gw-em-port" type="number" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Security
+        <select id="gw-em-sec" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">None</option></select></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Username
+        <input id="gw-em-user" type="text" autocomplete="off" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Password / app password
+        <input id="gw-em-pass" type="password" autocomplete="new-password" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">From address
+        <input id="gw-em-from" type="text" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 sm:col-span-2 lg:col-span-1 min-w-0">Authorized Operator Email (Send reports to)
+        <input id="gw-em-to" type="text" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+    </div>
+    <div class="flex items-center flex-wrap gap-2"><button onclick="testGateway('email')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-bold cursor-pointer">📨 Send Test Ping</button><span id="gw-msg-email" class="text-[11px] font-mono text-slate-400"></span></div>
+  </div>
+
+  <!-- Webhook -->
+  <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-3">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <span class="text-xs font-bold text-slate-200 font-mono">🔗 GENERIC WEBHOOK <span class="text-slate-500 font-normal">(Slack, Discord, ntfy, Zapier…)</span></span>
+      <label class="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer"><input id="gw-wh-enabled" type="checkbox" class="accent-emerald-500" /> Enabled</label>
+    </div>
+    <p class="text-[10px] font-mono text-slate-500">Outbound POSTs JSON <code class="text-cyan-300">{source, event, title, text, body}</code>. Inbound webhooks can POST to <code class="text-emerald-300">POST /api/system/gateways/inbound</code>.</p>
+    <div class="grid sm:grid-cols-2 gap-3 text-[11px] font-mono">
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">URL
+        <input id="gw-wh-url" type="text" placeholder="https://…" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+      <label class="flex flex-col gap-1 text-slate-400 min-w-0">Bearer token (optional)
+        <input id="gw-wh-token" type="password" autocomplete="off" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-cyan-500" /></label>
+    </div>
+    <div class="flex items-center flex-wrap gap-2"><button onclick="testGateway('webhook')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono font-bold cursor-pointer">📨 Send Test Ping</button><span id="gw-msg-webhook" class="text-[11px] font-mono text-slate-400"></span></div>
+  </div>
+
+  <div class="flex items-center flex-wrap gap-3">
+    <button onclick="saveGateways()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-mono font-bold transition cursor-pointer">💾 Save All Omnichannel &amp; Gateways</button>
+    <span id="gw-save-msg" class="text-[11px] font-mono text-slate-400"></span>
+  </div>
+
+</div>

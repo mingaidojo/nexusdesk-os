@@ -65,6 +65,14 @@ case "$1" in
     fi
     "$PYTHON_BIN" -m pip install -q --upgrade pip
     "$PYTHON_BIN" -m pip install -q -r "$PROJECT_DIR/requirements.txt"
+    if [ -f "$PROJECT_DIR/backend/services/whatsapp/package.json" ]; then
+      if command -v npm >/dev/null 2>&1; then
+        echo -e "${CYAN}Installing WhatsApp Baileys bridge dependencies (npm)...${NC}"
+        (cd "$PROJECT_DIR/backend/services/whatsapp" && npm install --omit=dev --no-audit --no-fund --silent) || echo -e "${YELLOW}⚠️  npm install failed; WhatsApp QR bridge may require manual 'npm install' in backend/services/whatsapp.${NC}"
+      else
+        echo -e "${YELLOW}ℹ️  Node.js/npm not found — skipping WhatsApp QR bridge dependencies (Telegram/Webhook gateways still work).${NC}"
+      fi
+    fi
     if [ ! -f "$PROJECT_DIR/.env" ] && [ -f "$PROJECT_DIR/.env.example" ]; then
       cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
       echo -e "${GREEN}✓ Created .env from .env.example${NC}"
