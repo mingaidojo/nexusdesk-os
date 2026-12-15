@@ -1084,7 +1084,7 @@ async function handleWarRoomInterruptClick() {
     if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
   }
 
-  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
   const depthSelect = document.getElementById('warroom-turns-depth-select');
   const chosenTurns = depthSelect ? parseInt(depthSelect.value, 10) : 1;
   const effectiveTurns = computeEffectiveWarRoomTurns(text, chosenTurns, warRoomExecMode).effectiveTurns;
@@ -1226,7 +1226,7 @@ window.approveAndLaunchSwarm = async function(btnEl, payloadKeyOrEncoded) {
     btnEl.innerHTML = '<span>⚡</span><span>Launching Swarm...</span>';
     btnEl.classList.add('opacity-70', 'cursor-not-allowed');
   }
-  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
   isAgentTurnInFlight = true;
   updateWarRoomControlsUI(true);
   try {
@@ -1347,7 +1347,7 @@ async function sendWarRoomChat() {
   if (popover) popover.classList.add('hidden');
   dismissWarRoomUserAlert();
 
-  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
   const depthSelect = document.getElementById('warroom-turns-depth-select');
   const chosenTurns = depthSelect ? parseInt(depthSelect.value, 10) : 1;
   const effectiveTurns = computeEffectiveWarRoomTurns(text, chosenTurns, warRoomExecMode).effectiveTurns;

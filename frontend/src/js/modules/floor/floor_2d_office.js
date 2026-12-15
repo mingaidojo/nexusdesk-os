@@ -190,7 +190,7 @@ function renderOfficeCanvas() {
   ctx.fillStyle = th.execPlaqueText;
   ctx.font = 'bold 8px monospace';
 
-  const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'agents_bs'));
+  const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : ''));
   const activeFleetLabel = activeInstObj?.label || (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'FLEET');
   const leadAgent = (typeof agents !== 'undefined' && agents.length > 0) ? agents[0] : null;
   const plaqueText = leadAgent ? `🏛️ ${leadAgent.name.toUpperCase()} • COMMAND SUITE` : `🏛️ ${activeFleetLabel.toUpperCase()} • SUITE`;

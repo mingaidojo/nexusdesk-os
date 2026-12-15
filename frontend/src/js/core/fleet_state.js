@@ -1,8 +1,24 @@
     // --- Adaptive Multi-Instance Fleet State & Management ---
     let isAgentTurnInFlight = false;
     let isFleetInitialLoading = true;
-    let currentInstanceKey = localStorage.getItem('nexusdesk_instance') || 'agents_bs';
+    let currentInstanceKey = localStorage.getItem('nexusdesk_instance') || '';
     let availableInstances = [];
+    window.nexusSharedRoot = window.nexusSharedRoot || '';
+    window.nexusSandboxesDir = window.nexusSandboxesDir || '';
+    window.nexusArchivesDir = window.nexusArchivesDir || '';
+    window.getActiveInstanceKey = function() {
+      return (typeof currentInstanceKey !== 'undefined' && currentInstanceKey)
+        ? currentInstanceKey
+        : (localStorage.getItem('nexusdesk_instance') || '');
+    };
+    window.getSharedRootPath = function() {
+      return (window.nexusSharedRoot || '').replace(/\/+$/, '');
+    };
+    window.getSandboxesBasePath = function() {
+      if (window.nexusSandboxesDir) return window.nexusSandboxesDir.replace(/\/+$/, '');
+      const root = window.getSharedRootPath();
+      return root ? `${root}/sandboxes` : '';
+    };
 
     function toggleFleetDropdown() {
       const menu = document.getElementById('fleet-dropdown-menu');
@@ -19,7 +35,7 @@
     });
 
     async function loadInstances() {
-      const requestedKey = currentInstanceKey || localStorage.getItem('nexusdesk_instance') || 'agents_bs';
+      const requestedKey = currentInstanceKey || localStorage.getItem('nexusdesk_instance') || '';
       try {
         const [res] = await Promise.all([
           fetch('/api/instances'),
@@ -28,9 +44,14 @@
         if (res.ok) {
           const data = await res.json();
           availableInstances = data.instances || [];
+          if (data.shared_root) window.nexusSharedRoot = data.shared_root;
+          if (data.sandboxes_dir) window.nexusSandboxesDir = data.sandboxes_dir;
+          if (data.archives_dir) window.nexusArchivesDir = data.archives_dir;
           
-          // Verify currentInstanceKey is still valid
-          const currentInst = availableInstances.find(i => i.key === currentInstanceKey) || availableInstances[0];
+          // Verify currentInstanceKey is still valid; otherwise adopt server default
+          const currentInst = availableInstances.find(i => i.key === currentInstanceKey)
+            || availableInstances.find(i => i.key === data.default)
+            || availableInstances[0];
           if (currentInst) {
             const changedKey = currentInst.key !== requestedKey;
             currentInstanceKey = currentInst.key;
@@ -147,7 +168,7 @@
     }
 
     async function initializeCurrentFleet() {
-      const inst = currentInstanceKey || localStorage.getItem('nexusdesk_instance') || 'agents_bs';
+      const inst = currentInstanceKey || localStorage.getItem('nexusdesk_instance') || '';
       toggleFleetDropdown();
       try {
         const res = await fetch(`/api/fleet/initialize?instance=${encodeURIComponent(inst)}`, {

@@ -232,7 +232,7 @@
       const templates = {
         filesystem: {
           name: 'filesystem',
-          command: 'npx -y @modelcontextprotocol/server-filesystem /home/myvirtualcoder/nexusdesk/workspace',
+          command: 'npx -y @modelcontextprotocol/server-filesystem ./workspace',
           url: '',
           args: '',
           env: '{}'
@@ -246,7 +246,7 @@
         },
         sqlite: {
           name: 'sqlite',
-          command: 'npx -y @modelcontextprotocol/server-sqlite /home/myvirtualcoder/nexusdesk/database.sqlite',
+          command: 'npx -y @modelcontextprotocol/server-sqlite ./database.sqlite',
           url: '',
           args: '',
           env: '{}'
@@ -260,7 +260,7 @@
         },
         git: {
           name: 'git',
-          command: 'npx -y @modelcontextprotocol/server-git /home/myvirtualcoder/nexusdesk',
+          command: 'npx -y @modelcontextprotocol/server-git .',
           url: '',
           args: '',
           env: '{}'
@@ -393,7 +393,7 @@
       }
 
       try {
-        const inst = localStorage.getItem('nexusdesk_instance') || 'agents_bs';
+        const inst = localStorage.getItem('nexusdesk_instance') || '';
         const res = await fetch('/api/mcp/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -9,10 +9,13 @@ from fastapi import APIRouter, Request, Query, HTTPException
 from pydantic import BaseModel
 from core.config import (
     APP_VERSION,
+    ARCHIVES_DIR,
     ENV_FILE,
     NEXUSDESK_HOST,
     NEXUSDESK_HOSTS,
     NEXUSDESK_PORT,
+    SANDBOXES_DIR,
+    SHARED_ROOT,
     get_app_version,
     get_build_id,
     discover_instances,
@@ -326,7 +329,13 @@ def list_instances():
             "active_engine_count": active_engine_count
         })
     default_key = get_default_instance_key(all_instances) if result else "default"
-    return {"instances": result, "default": default_key}
+    return {
+        "instances": result,
+        "default": default_key,
+        "shared_root": str(SHARED_ROOT),
+        "sandboxes_dir": str(SANDBOXES_DIR),
+        "archives_dir": str(ARCHIVES_DIR),
+    }
 
 @router.get("/api/fleet")
 def get_fleet_status():

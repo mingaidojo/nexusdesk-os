@@ -21,11 +21,14 @@
         }
 
         // BL-EVO-40: Local server deliverables/scratch paths interception
-        if (linkHref && (linkHref.startsWith('/home/nexus_shared/') || linkHref.startsWith('deliverables/') || linkHref.startsWith('scratch/'))) {
+        const _sr = (typeof window.getSharedRootPath === 'function') ? window.getSharedRootPath() : '';
+        const _isSharedAbs = Boolean(linkHref && ((_sr && linkHref.startsWith(_sr + '/')) || linkHref.includes('/sandboxes/')));
+        if (linkHref && (_isSharedAbs || linkHref.startsWith('deliverables/') || linkHref.startsWith('scratch/'))) {
           let absPath = linkHref;
-          if (!absPath.startsWith('/home/nexus_shared/')) {
+          if (!_isSharedAbs) {
             const currentRoom = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
-            absPath = `/home/nexus_shared/sandboxes/${currentRoom}/${linkHref}`;
+            const _sb = (typeof window.getSandboxesBasePath === 'function') ? window.getSandboxesBasePath() : '';
+            absPath = _sb ? `${_sb}/${currentRoom}/${linkHref}` : linkHref;
           }
           const safePath = absPath.replace(/'/g, "\\'");
           const titleAttr = linkTitle ? ` title="${linkTitle}"` : ` title="${absPath}"`;
@@ -68,7 +71,7 @@
 
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const token = localStorage.getItem('nexusdesk_token') || '';
-      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
       const wsUrl = `${proto}//${window.location.host}/ws/events?token=${encodeURIComponent(token)}&instance=${encodeURIComponent(inst)}`;
       const ws = new WebSocket(wsUrl);
       activeWebSocket = ws;

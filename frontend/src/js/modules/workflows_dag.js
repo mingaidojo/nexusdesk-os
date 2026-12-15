@@ -924,7 +924,7 @@
 
       const activeInst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey)
         ? currentInstanceKey
-        : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+        : (localStorage.getItem('nexusdesk_instance') || '');
 
       try {
         const res = await fetch(`/api/workflows/${encodeURIComponent(wfId)}/trigger?instance=${encodeURIComponent(activeInst)}`, {

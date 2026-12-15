@@ -20,10 +20,10 @@
         if (urlString.startsWith('/api/') || urlString.includes('/api/')) {
           options = options || {};
           const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
-          const currentInst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+          const currentInst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
 
-          // Append ?instance= if not present
-          if (!urlString.includes('instance=')) {
+          // Append ?instance= only when a fleet key is resolved (otherwise backend auto-detects default)
+          if (currentInst && !urlString.includes('instance=')) {
             const sep = urlString.includes('?') ? '&' : '?';
             urlString = `${urlString}${sep}instance=${encodeURIComponent(currentInst)}`;
             if (typeof url === 'string') {

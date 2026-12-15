@@ -18,10 +18,10 @@
             <span class="text-slate-400 text-[10px] uppercase tracking-wider">Sandbox Filesystem Path</span>
             <button type="button" onclick="repairActiveWarRoomSandboxPermissions()" class="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/70 text-cyan-200 text-[10px] font-bold transition cursor-pointer">🔧 Repair Multi-Engine Permissions</button>
           </div>
-          <div id="sandbox-path-text" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sky-300 break-all select-all text-[11px]">/home/nexus_shared/sandboxes/...</div>
+          <div id="sandbox-path-text" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sky-300 break-all select-all text-[11px]">sandboxes/...</div>
           <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1 font-sans">
             <span>All 4 Linux engine users share access via <code class="text-slate-300">$WARROOM_SANDBOX</code>.</span>
-            <span id="sandbox-shared-assets-label" class="text-slate-400 font-mono truncate max-w-[200px]" title="Shared Read-Only Datasets">Datasets: /home/nexus_shared/shared_osm_assets</span>
+            <span id="sandbox-shared-assets-label" class="text-slate-400 font-mono truncate max-w-[200px]" title="Shared Read-Only Datasets">Datasets: shared_osm_assets</span>
           </div>
         </div>
 
@@ -46,8 +46,8 @@
             <span id="sandbox-settings-edition-pill" class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
           </div>
           <label class="flex flex-col gap-1 text-[10px] text-slate-400">
-            <span>Custom Sandbox Folder Location (leave blank for default <code id="sandbox-default-path-hint" class="text-slate-300">/home/nexus_shared/sandboxes/...</code>)</span>
-            <input id="sandbox-cfg-custom-path" type="text" placeholder="/home/nexus_shared/sandboxes/general" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500" />
+            <span>Custom Sandbox Folder Location (leave blank for default <code id="sandbox-default-path-hint" class="text-slate-300">sandboxes/...</code>)</span>
+            <input id="sandbox-cfg-custom-path" type="text" placeholder="Leave blank for auto-detected sandbox directory" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-100 focus:outline-none focus:border-cyan-500" />
           </label>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[10px]">
             <label class="flex flex-col gap-1 text-slate-400">

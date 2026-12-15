@@ -41,7 +41,7 @@ function generateMarkdownExport(title, inst, messages) {
   return md;
 }
 
-const mdOut = generateMarkdownExport('War Room', 'agents_bs', mockHistory);
+const mdOut = generateMarkdownExport('War Room', 'default_fleet', mockHistory);
 assert(mdOut.includes('# NexusDesk Conversation Transcript: War Room'), 'Test 1 Failed: Markdown title missing');
 assert(mdOut.includes('### Solaris [HERMES]'), 'Test 1 Failed: Agent engine tag missing');
 assert(mdOut.includes('Allocating 60% SBN'), 'Test 1 Failed: Message body missing');
@@ -57,7 +57,7 @@ function generateJsonExport(title, inst, messages) {
   }, null, 2);
 }
 
-const jsonOut = JSON.parse(generateJsonExport('War Room', 'agents_bs', mockHistory));
+const jsonOut = JSON.parse(generateJsonExport('War Room', 'default_fleet', mockHistory));
 assert.strictEqual(jsonOut.total_messages, 2, 'Test 2 Failed: Incorrect message count');
 assert.strictEqual(jsonOut.messages[1].sender, 'Solaris', 'Test 2 Failed: Incorrect sender in JSON');
 console.log('  ✅ Test 2: Structured JSON Export');
@@ -75,7 +75,7 @@ function generateTextExport(title, inst, messages) {
   return txt;
 }
 
-const txtOut = generateTextExport('War Room', 'agents_bs', mockHistory);
+const txtOut = generateTextExport('War Room', 'default_fleet', mockHistory);
 assert(txtOut.includes('NEXUSDESK TRANSCRIPT: War Room'), 'Test 3 Failed: Text transcript header missing');
 assert(txtOut.includes('Solaris:\nAllocating 60% SBN'), 'Test 3 Failed: Text message missing');
 console.log('  ✅ Test 3: Plain Text Export');

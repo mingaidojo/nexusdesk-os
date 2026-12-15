@@ -153,7 +153,7 @@ window.changeDirectChatAgentModel = async function(newModel) {
   const eng = (selectedAgent.engine || 'hermes').toLowerCase();
   const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey)
     ? currentInstanceKey
-    : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+    : (localStorage.getItem('nexusdesk_instance') || '');
 
   selectedAgent.model = newModel;
   const agInList = agents.find(a => a.name.toLowerCase() === agentName.toLowerCase());
@@ -187,7 +187,7 @@ window.openQuickModelPickerModal = function(agentName, engine, currentModel, fle
   const eng = (engine || 'hermes').toLowerCase();
   document.getElementById('quick-model-picker-agent').value = agentName;
   document.getElementById('quick-model-picker-engine').value = eng;
-  document.getElementById('quick-model-picker-fleet').value = fleetKey || (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'agents_bs');
+  document.getElementById('quick-model-picker-fleet').value = fleetKey || (typeof currentInstanceKey !== 'undefined' && currentInstanceKey ? currentInstanceKey : '');
 
   const effectiveRoomId = roomId || (currentConsoleMode === 'warroom' ? (activeWarRoomId || 'general') : null);
   const isSpecificWarRoom = effectiveRoomId && effectiveRoomId !== 'general';
@@ -298,7 +298,7 @@ window.applyCustomQuickModel = function() {
 window.selectQuickModelForAgent = async function(modelId) {
   const agentName = document.getElementById('quick-model-picker-agent')?.value;
   const eng = document.getElementById('quick-model-picker-engine')?.value || 'hermes';
-  const fleetKey = document.getElementById('quick-model-picker-fleet')?.value || 'agents_bs';
+  const fleetKey = document.getElementById('quick-model-picker-fleet')?.value || (typeof window.getActiveInstanceKey === 'function' ? window.getActiveInstanceKey() : '');
   const fb = document.getElementById('quick-model-picker-feedback');
   if (!agentName || !modelId) return;
 
@@ -563,7 +563,7 @@ async function loadChatMessages(agentName) {
   const container = document.getElementById('chat-conversation');
   currentChatHistory = [];
   try {
-    const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+    const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
     const res = await fetch(`/api/chat/history?agent=${encodeURIComponent(agentName)}&instance=${encodeURIComponent(inst)}`);
     const data = await res.json();
     container.innerHTML = '';
@@ -769,7 +769,7 @@ async function sendConsoleChat() {
   activeDirectChatTimerInterval = setInterval(renderDirectBanner, 1000);
 
   try {
-    const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+    const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
     const targetAgentObj = agents.find(a => a.name === targetAgent) || selectedAgent;
     const targetEngine = targetAgentObj?.engine || 'hermes';
     const selectedModelEl = document.getElementById('chat-agent-model-select');
@@ -850,7 +850,7 @@ window.handleDirectChatInterruptClick = async function() {
   const targetAgent = selectedAgent ? selectedAgent.name : 'Solaris';
   const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey)
     ? currentInstanceKey
-    : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+    : (localStorage.getItem('nexusdesk_instance') || '');
 
   window._directChatWasInterrupted = true;
   if (window._directChatAbortController) {
@@ -883,7 +883,7 @@ async function clearCurrentChat(resetMemory = false) {
     ? `HARD RESET: Completely purge persistent memory and session state for ${targetAgent}?\nThe agent will have zero recall of earlier discussions.`
     : `Clear chat display transcript for ${targetAgent}?`;
   if (!confirm(promptMsg)) return;
-  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+  const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : (localStorage.getItem('nexusdesk_instance') || '');
   try {
     await fetch('/api/chat/clear', {
       method: 'POST',

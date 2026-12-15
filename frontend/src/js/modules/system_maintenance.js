@@ -111,10 +111,11 @@
       }
 
       const locs = d.workspace_locations || {};
-      setVal('loc-shared-root', locs.shared_root || '/home/nexus_shared');
-      setVal('loc-warroom-sandboxes', locs.warroom_sandboxes_dir || '/home/nexus_shared/sandboxes');
-      setVal('loc-shared-assets', locs.shared_assets_dir || '/home/nexus_shared/shared_osm_assets');
-      setVal('loc-chat-workspaces', locs.chat_agents_workspaces_dir || '/home/nexus_shared/chat_workspaces');
+      const srDef = (typeof window.getSharedRootPath === 'function' && window.getSharedRootPath()) ? window.getSharedRootPath() : '';
+      setVal('loc-shared-root', locs.shared_root || srDef);
+      setVal('loc-warroom-sandboxes', locs.warroom_sandboxes_dir || (srDef ? `${srDef}/sandboxes` : ''));
+      setVal('loc-shared-assets', locs.shared_assets_dir || (srDef ? `${srDef}/shared_osm_assets` : ''));
+      setVal('loc-chat-workspaces', locs.chat_agents_workspaces_dir || (srDef ? `${srDef}/chat_workspaces` : ''));
 
       renderArchives(d.archives || []);
     }

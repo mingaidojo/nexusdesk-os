@@ -478,7 +478,7 @@ canvas.addEventListener('click', (e) => {
         { label: 'Engine', val: (hoveredAgent.engine || 'hermes').toUpperCase() },
         { label: 'System Role', val: hoveredAgent.role },
         { label: 'State', val: hoveredAgent.state },
-        { label: 'Workspace Path', val: `/home/${currentInstanceKey || 'agents_bs'}/workspace/${hoveredAgent.id}` },
+        { label: 'Workspace Path', val: hoveredAgent.workspace_dir || `/home/${currentInstanceKey || 'default'}/workspace/${hoveredAgent.id}` },
         { label: 'Theme Tag', val: hoveredAgent.theme || 'custom' },
         { label: 'Desk Coordinates', val: `X:${hoveredAgent.homeX} Y:${hoveredAgent.homeY}` }
       ]
@@ -489,7 +489,7 @@ canvas.addEventListener('click', (e) => {
 
   // 1. Room 1: Command Suite Plaque / Office Area click
   if (mouseX >= 20 && mouseX <= 280 && mouseY >= 20 && mouseY <= 230) {
-    const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'agents_bs'));
+    const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : ''));
     const leadAgent = (typeof agents !== 'undefined' && agents.length > 0) ? agents[0] : null;
     showCanvasInspector('room', {
       title: leadAgent ? `${leadAgent.name.toUpperCase()} COMMAND SUITE` : 'EXECUTIVE COMMAND SUITE',
@@ -497,7 +497,7 @@ canvas.addEventListener('click', (e) => {
       icon: '🏛️',
       badge: 'COMMAND NODE',
       items: [
-        { label: 'Fleet ID', val: currentInstanceKey || 'agents_bs' },
+        { label: 'Fleet ID', val: currentInstanceKey || 'default' },
         { label: 'Lead Agent', val: leadAgent ? `${leadAgent.name} (${leadAgent.role})` : 'Standby' },
         { label: 'Security Domain', val: activeInstObj?.badge || 'PROD' },
         { label: 'Agents Count', val: agents.length ? `${agents.length} active agent(s)` : '0 agents' },
@@ -627,7 +627,7 @@ function openMissionBriefingModal() {
   if (tzEl) tzEl.innerText = `Daily at 08:00 AM (${tzName})`;
 
   // Dynamic Title & Badge
-  const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'agents_bs'));
+  const activeInstObj = (typeof availableInstances !== 'undefined' ? availableInstances : []).find(i => i.key === (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : ''));
   const activeFleetLabel = activeInstObj?.label || (typeof currentInstanceKey !== 'undefined' ? currentInstanceKey : 'FLEET');
   const titleEl = document.getElementById('briefing-pipeline-title');
   const badgeEl = document.getElementById('briefing-pipeline-badge');

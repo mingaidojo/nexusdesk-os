@@ -126,7 +126,7 @@
       const voicePitch = parseFloat(document.getElementById('modal-crud-voice-pitch').value);
       const voiceRate = parseFloat(document.getElementById('modal-crud-voice-rate').value);
       const prompt = document.getElementById('modal-crud-prompt').value.trim();
-      const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
 
       if (!name) return alert('Agent Name is required.');
       if (!role) return alert('Role & Responsibility is required.');
@@ -208,7 +208,7 @@
       const confirmed = confirm(`Are you sure you want to decommission '${origName}' from the fleet?\n\nIts workspace and memories will be SAFELY ARCHIVED with a timestamp in the workspace folder. No data will be lost.`);
       if (!confirmed) return;
 
-      const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
       try {
         const res = await fetch(`/api/agents/${encodeURIComponent(origName)}?instance=${encodeURIComponent(activeInstance)}`, { method: 'DELETE' });
         if (!res.ok) {

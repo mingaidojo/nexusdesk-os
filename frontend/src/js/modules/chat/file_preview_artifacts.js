@@ -13,20 +13,32 @@
 let currentPreviewPath = '';
 let currentPreviewContentText = '';
 
+function _isSharedServerAbsPath(p) {
+  if (!p || !p.startsWith('/')) return false;
+  const sr = (typeof window.getSharedRootPath === 'function') ? window.getSharedRootPath() : '';
+  if (sr && p.startsWith(sr + '/')) return true;
+  return p.includes('/sandboxes/') || p.includes('/uploads/') || p.includes('/chat_workspaces/');
+}
+
+function _buildSandboxArtifactPath(currentRoom, relPath) {
+  const sb = (typeof window.getSandboxesBasePath === 'function') ? window.getSandboxesBasePath() : '';
+  return sb ? `${sb}/${currentRoom}/${relPath}` : relPath;
+}
+
 function prepareAgentMarkdownMedia(text, roomId) {
   if (!text || typeof text !== 'string') return text;
   const currentRoom = roomId || (typeof activeWarRoomId !== 'undefined' ? activeWarRoomId : 'general');
   const token = (typeof NEXUSDESK_TOKEN !== 'undefined' && NEXUSDESK_TOKEN) ? NEXUSDESK_TOKEN : '';
 
-  // Transform markdown image paths: ![alt](/home/nexus_shared/...) -> ![alt](/api/fs/preview?path=...)
+  // Transform markdown image paths: ![alt](<shared_root>/...) -> ![alt](/api/fs/preview?path=...)
   return text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (fullMatch, alt, url) => {
     let cleanUrl = url.trim().replace(/^<|>$/g, '');
-    if (cleanUrl.startsWith('/home/nexus_shared/')) {
-      return `![${alt}](/api/fs/preview?path=${encodeURIComponent(cleanUrl)}${token ? `&token=${encodeURIComponent(token)}` : ''})`;
+    if (_isSharedServerAbsPath(cleanUrl)) {
+      return `![${alt}](/api/fs/preview?path=${encodeURIComponent(cleanUrl)}&room_id=${encodeURIComponent(currentRoom)}${token ? `&token=${encodeURIComponent(token)}` : ''})`;
     }
     if (cleanUrl.startsWith('deliverables/') || cleanUrl.startsWith('scratch/')) {
-      const abs = `/home/nexus_shared/sandboxes/${currentRoom}/${cleanUrl}`;
-      return `![${alt}](/api/fs/preview?path=${encodeURIComponent(abs)}${token ? `&token=${encodeURIComponent(token)}` : ''})`;
+      const abs = _buildSandboxArtifactPath(currentRoom, cleanUrl);
+      return `![${alt}](/api/fs/preview?path=${encodeURIComponent(abs)}&room_id=${encodeURIComponent(currentRoom)}${token ? `&token=${encodeURIComponent(token)}` : ''})`;
     }
     return fullMatch;
   });
@@ -37,8 +49,21 @@ function extractServerFilePaths(text, roomId) {
   const currentRoom = roomId || (typeof activeWarRoomId !== 'undefined' ? activeWarRoomId : 'general');
   const found = new Map(); // baseName -> fullPath
 
-  // 1. Absolute /home/nexus_shared paths
-  const ABS_REGEX = /(?:file:\/\/)?(\/home\/nexus_shared\/[a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]{1,10})/g;
+  // 1. Absolute shared/sandbox paths
+  const sr = (typeof window.getSharedRootPath === 'function') ? window.getSharedRootPath() : '';
+  if (sr) {
+    const escapedSr = sr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const ABS_SR_REGEX = new RegExp(`(?:file://)?(${escapedSr}/[a-zA-Z0-9_\\-\\.\\/]+\\.[a-zA-Z0-9]{1,10})`, 'g');
+    let mSr;
+    while ((mSr = ABS_SR_REGEX.exec(text)) !== null) {
+      let p = mSr[1].replace(/^[<(\['"]+|[>)'\]":;,]+$/g, '');
+      const base = p.split('/').pop();
+      if (!found.has(base) || p.includes('/deliverables/')) {
+        found.set(base, p);
+      }
+    }
+  }
+  const ABS_REGEX = /(?:file:\/\/)?(\/[^\s`'"<>()]+?\/(?:sandboxes|uploads|chat_workspaces)\/[a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]{1,10})/g;
   let match;
   while ((match = ABS_REGEX.exec(text)) !== null) {
     let p = match[1].replace(/^[<(\['"]+|[>)'\]":;,]+$/g, '');
@@ -52,7 +77,7 @@ function extractServerFilePaths(text, roomId) {
   const REL_REGEX = /(?:^|[\s\(`'"])((?:deliverables|scratch)\/[a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]{1,10})(?:$|[\s\)`'":;,])/g;
   while ((match = REL_REGEX.exec(text)) !== null) {
     let rel = match[1].trim();
-    let absPath = `/home/nexus_shared/sandboxes/${currentRoom}/${rel}`;
+    let absPath = _buildSandboxArtifactPath(currentRoom, rel);
     const base = rel.split('/').pop();
     if (!found.has(base) || rel.startsWith('deliverables/')) {
       found.set(base, absPath);
@@ -63,7 +88,7 @@ function extractServerFilePaths(text, roomId) {
   const MD_REGEX = /!?\[[^\]]*\]\(([^)]+)\)/g;
   while ((match = MD_REGEX.exec(text)) !== null) {
     let target = match[1].trim().replace(/^<|>$/g, '');
-    if (target.startsWith('/home/nexus_shared/')) {
+    if (_isSharedServerAbsPath(target)) {
       const p = target.split('?')[0];
       const base = p.split('/').pop();
       if (!found.has(base) || p.includes('/deliverables/')) {
@@ -71,7 +96,7 @@ function extractServerFilePaths(text, roomId) {
       }
     } else if (target.startsWith('deliverables/') || target.startsWith('scratch/')) {
       const p = target.split('?')[0];
-      const absPath = `/home/nexus_shared/sandboxes/${currentRoom}/${p}`;
+      const absPath = _buildSandboxArtifactPath(currentRoom, p);
       const base = p.split('/').pop();
       if (!found.has(base) || p.startsWith('deliverables/')) {
         found.set(base, absPath);
@@ -79,15 +104,15 @@ function extractServerFilePaths(text, roomId) {
     }
   }
 
-  // 4. BL-EVO-41: Explicit deliverables filenames in backticks or quotes (e.g. `OCBC_HSBC_210_v5.pptx`, "report.pdf")
+  // 4. BL-EVO-41: Explicit deliverables filenames in backticks or quotes (e.g. `report.pptx`, "report.pdf")
   const DELIV_EXTS_REGEX = /[`'"]([a-zA-Z0-9_\-\.\/]+\.(?:pptx|ppt|pdf|csv|xlsx|xls|docx|doc|zip|tar\.gz|tgz|png|jpg|jpeg|webp))[`'"]/gi;
   while ((match = DELIV_EXTS_REGEX.exec(text)) !== null) {
     let fn = match[1].trim();
     const base = fn.split('/').pop();
     if (!found.has(base)) {
       const absPath = fn.includes('/') && fn.startsWith('scratch/')
-        ? `/home/nexus_shared/sandboxes/${currentRoom}/${fn}`
-        : `/home/nexus_shared/sandboxes/${currentRoom}/deliverables/${base}`;
+        ? _buildSandboxArtifactPath(currentRoom, fn)
+        : _buildSandboxArtifactPath(currentRoom, `deliverables/${base}`);
       found.set(base, absPath);
     }
   }

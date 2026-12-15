@@ -390,7 +390,8 @@
       const customPathEl = document.getElementById('sandbox-cfg-custom-path');
       if (customPathEl) {
         customPathEl.value = cfg.custom_path || '';
-        customPathEl.placeholder = data.default_sandbox_path || '/home/nexus_shared/sandboxes/general';
+        const sbDefault = (typeof window.getSandboxesBasePath === 'function' && window.getSandboxesBasePath()) ? `${window.getSandboxesBasePath()}/general` : 'sandboxes/general';
+        customPathEl.placeholder = data.default_sandbox_path || sbDefault;
       }
       const quotaSel = document.getElementById('sandbox-cfg-quota-mb');
       if (quotaSel) {

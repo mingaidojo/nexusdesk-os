@@ -164,7 +164,7 @@ function renderTeamsStageGrid() {
     const shortModel = formatShortModelName(currentModel, eng);
     const safeName = p.name.replace(/'/g, "\\'");
     const safeModel = (currentModel || '').replace(/'/g, "\\'");
-    const safeFleet = (p.fleet || 'agents_bs').replace(/'/g, "\\'");
+    const safeFleet = (p.fleet || (typeof window.getActiveInstanceKey === 'function' ? window.getActiveInstanceKey() : '') || 'default').replace(/'/g, "\\'");
 
     const hasRoomModel = Boolean(p.is_room_model);
     const modelBadgeLabel = hasRoomModel ? `[RM] ${shortModel}` : shortModel;
@@ -791,9 +791,11 @@ window.renderManageAgentsModal = async function() {
 
     // Parse fresh participants from backend to ensure immediate, accurate display
     let currentRoomParts = [];
+    let backendParticipantsLoaded = false;
     if (res && res.ok) {
       const data = await res.json();
       if (Array.isArray(data.participants)) {
+        backendParticipantsLoaded = true;
         currentRoomParts = data.participants;
         warRoomParticipants = data.participants;
         const currentTab = consoleTabs.find(t => t.roomId === targetRoom);
@@ -802,7 +804,7 @@ window.renderManageAgentsModal = async function() {
         renderTeamsStageGrid();
       }
     }
-    if (currentRoomParts.length === 0) {
+    if (!backendParticipantsLoaded && currentRoomParts.length === 0) {
       currentRoomParts = getEffectiveWarRoomParticipants();
     }
 
@@ -907,7 +909,7 @@ window.renderManageAgentsModal = async function() {
         availableToInvite.forEach(a => {
           const eng = (a.engine || 'hermes').toLowerCase();
           const engStyle = ENGINE_BADGE_STYLES[eng] || ENGINE_BADGE_STYLES.hermes;
-          const fleetLbl = a.fleet || 'agents_bs';
+          const fleetLbl = a.fleet || (typeof window.getActiveInstanceKey === 'function' ? window.getActiveInstanceKey() : '') || 'default';
           const row = document.createElement('div');
           row.className = 'w-full flex items-center justify-between p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800/80 border border-slate-800 text-left transition';
           row.innerHTML = `

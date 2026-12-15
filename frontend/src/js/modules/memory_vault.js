@@ -222,7 +222,7 @@
       renderWorkspaceFilesList(agentName, cachedWorkspaceFiles);
 
       document.getElementById('editor-filename').innerText = filePath.split('/').pop();
-      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
       document.getElementById('editor-filepath').innerText = `/home/${inst}/workspace/${agents.find(x => x.id === agentName)?.workspace || agentName}/${filePath}`;
 
       try {
@@ -361,7 +361,7 @@
     async function toggleActiveSkillLock() {
       if (memoryStudioMode !== 'skills' || !activeSkillPath) return;
       const newLockState = !activeSkillLocked;
-      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
 
       try {
         const res = await fetch(`/api/agent/${encodeURIComponent(activeEditorAgent)}/skill/lock`, {
@@ -412,7 +412,7 @@
     async function saveActiveFileContent() {
       const content = document.getElementById('editor-textarea').value;
       const toast = document.getElementById('editor-save-toast');
-      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
 
       try {
         if (memoryStudioMode === 'skills') {
@@ -548,7 +548,7 @@
       modal.classList.remove('hidden');
 
       try {
-        const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+        const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
         const res = await fetch(`/api/agent/${encodeURIComponent(activeEditorAgent)}/skill/tidy`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -602,7 +602,7 @@
     async function applySkillTidyChanges() {
       if (!pendingTidyResult || !pendingTidyResult.cleaned_content || !activeSkillPath) return;
 
-      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+      const inst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
       try {
         const res = await fetch(`/api/agent/${encodeURIComponent(activeEditorAgent)}/skill`, {
           method: 'POST',

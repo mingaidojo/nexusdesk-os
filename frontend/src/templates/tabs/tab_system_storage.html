@@ -41,27 +41,27 @@
       <button onclick="repairGlobalStoragePermissions()" class="px-2.5 py-1 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/80 text-cyan-200 text-[11px] font-mono font-bold transition cursor-pointer">🔧 Repair All Multi-Engine Permissions (0777/0666)</button>
     </div>
     <p class="text-[11px] text-slate-400 font-mono leading-relaxed">
-      Configure neutral OS folder locations outside individual Linux user home directories so all 4 engine accounts (<code class="text-cyan-300">myvirtualcoder</code>, <code class="text-cyan-300">freecoder</code>, <code class="text-cyan-300">thecodexer</code>, <code class="text-cyan-300">agents_bs</code>) can read, write, and create HTML dashboards &amp; deliverables without <code class="text-rose-300">Permission denied</code> errors.
+      Configure neutral OS folder locations outside individual Linux user home directories so all active engine service accounts can read, write, and create HTML dashboards &amp; deliverables without <code class="text-rose-300">Permission denied</code> errors.
     </p>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-[11px] font-mono">
       <label class="flex flex-col gap-1 text-slate-300">
         <span>Shared Storage Root (<code class="text-slate-500">shared_root</code>)</span>
-        <input id="loc-shared-root" type="text" placeholder="/home/nexus_shared" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+        <input id="loc-shared-root" type="text" placeholder="Auto-detected shared root (e.g. ~/.nexusdesk/shared)" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
       </label>
       <label class="flex flex-col gap-1 text-slate-300">
         <span>War Room Sandboxes Root (<code class="text-slate-500">warroom_sandboxes_dir</code>)</span>
-        <input id="loc-warroom-sandboxes" type="text" placeholder="/home/nexus_shared/sandboxes" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+        <input id="loc-warroom-sandboxes" type="text" placeholder="Auto-detected sandboxes directory" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
       </label>
       <label class="flex flex-col gap-1 text-slate-300">
         <span>Shared Read-Only Datasets Directory (<code class="text-slate-500">shared_assets_dir</code>)</span>
-        <input id="loc-shared-assets" type="text" placeholder="/home/nexus_shared/shared_osm_assets" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+        <input id="loc-shared-assets" type="text" placeholder="Auto-detected shared assets directory" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
       </label>
       <label id="loc-chat-workspaces-wrap" class="flex flex-col gap-1 text-slate-300">
         <div class="flex items-center justify-between">
           <span>Chat Agents Workspaces Root (<code class="text-slate-500">chat_agents_workspaces_dir</code>)</span>
           <span id="loc-chat-pro-pill" class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-700/70">✨ PRO</span>
         </div>
-        <input id="loc-chat-workspaces" type="text" placeholder="/home/nexus_shared/chat_workspaces" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+        <input id="loc-chat-workspaces" type="text" placeholder="Auto-detected chat workspaces directory" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
       </label>
     </div>
     <label class="flex items-center gap-2 text-[11px] font-mono text-slate-300 cursor-pointer">

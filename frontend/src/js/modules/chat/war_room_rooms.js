@@ -139,7 +139,7 @@ function renderCreateWarRoomParticipantsList(pool, defaultSelectedIds = null) {
     const eng = (p.engine || 'hermes').toLowerCase();
     const engStyle = ENGINE_BADGE_STYLES[eng] || ENGINE_BADGE_STYLES.hermes;
     const color = p.color || '#06b6d4';
-    const fleetLbl = p.fleet || 'agents_bs';
+    const fleetLbl = p.fleet || (typeof window.getActiveInstanceKey === 'function' ? window.getActiveInstanceKey() : '') || 'default';
 
     const row = document.createElement('label');
     row.dataset.agentName = (p.name || '').toLowerCase();
@@ -453,7 +453,7 @@ function renderWarRoomParticipantsRibbon() {
     const shortModel = formatShortModelName(currentModel, eng);
     const safeName = p.name.replace(/'/g, "\\'");
     const safeModel = (currentModel || '').replace(/'/g, "\\'");
-    const safeFleet = (p.fleet || 'agents_bs').replace(/'/g, "\\'");
+    const safeFleet = (p.fleet || (typeof window.getActiveInstanceKey === 'function' ? window.getActiveInstanceKey() : '') || 'default').replace(/'/g, "\\'");
 
     const chipGroup = document.createElement('div');
     chipGroup.className = 'inline-flex items-center rounded-lg bg-slate-900/95 border border-slate-800 hover:border-cyan-500/80 transition select-none shrink-0 shadow-sm overflow-hidden';

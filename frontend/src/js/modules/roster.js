@@ -151,7 +151,7 @@
         const modelName = rawModel;
         const safeName = agent.name.replace(/'/g, "\\'");
         const safeModel = String(rawModel).replace(/'/g, "\\'");
-        const safeFleet = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+        const safeFleet = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
         const engineStyles = {
           hermes: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60 shadow-[0_0_8px_rgba(16,185,129,0.15)]',
           claude: 'bg-amber-950/80 text-amber-300 border-amber-700/60 shadow-[0_0_8px_rgba(245,158,11,0.15)]',

@@ -407,6 +407,10 @@ window.openDeleteWarRoomModal = async function(tabId) {
       const p = await res.json();
       const s = p.sandbox_stats || {};
       statsEl.innerText = `${p.message_count || 0} msgs · ${s.total_mb || 0} MB (${s.deliverables_count || 0} deliverables, ${s.scratch_count || 0} scratch)`;
+      const archDirEl = document.getElementById('delete-room-archive-dir');
+      if (archDirEl && p.archive_dir) {
+        archDirEl.innerText = p.archive_dir.endsWith('/') ? p.archive_dir : `${p.archive_dir}/`;
+      }
     }
   } catch (_) {
     if (statsEl) statsEl.innerText = 'Preview unavailable';
@@ -462,7 +466,8 @@ window.confirmArchiveAndDeleteWarRoom = async function() {
     }
     renderConsoleTabs();
 
-    const msg = `Archived to ${data.archive_path || '/home/nexus_shared/archives/'} (${data.archive_size_mb || 0} MB, pruned ${data.pruned_files || 0} files) and deleted room "${roomDisplayName(tab)}".`;
+    const fallbackArchiveDir = (typeof window !== 'undefined' && window.nexusArchivesDir) ? window.nexusArchivesDir : 'archives/';
+    const msg = `Archived to ${data.archive_path || fallbackArchiveDir} (${data.archive_size_mb || 0} MB, pruned ${data.pruned_files || 0} files) and deleted room "${roomDisplayName(tab)}".`;
     if (typeof showToast === 'function') showToast(msg, 'success');
     else alert(msg);
   } catch (err) {

@@ -5,7 +5,7 @@
 
     async function loadModelsConfig(targetInst) {
       try {
-        const inst = targetInst || (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) || localStorage.getItem('nexusdesk_instance') || 'agents_bs';
+        const inst = targetInst || (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) || localStorage.getItem('nexusdesk_instance') || '';
         const res = await fetch(`/api/config/models?instance=${encodeURIComponent(inst)}&_t=${Date.now()}`);
         const data = await res.json();
         availableAgentsList = data.available_agents || ['Solaris', 'Scribe', 'Pylon', 'Lore', 'Chroma', 'Chorusius'];
@@ -446,7 +446,7 @@
       const fallbackModels = [fb1, fb2, fb3, fb4].filter(m => m.length > 0);
       const activeInstance = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey)
         ? currentInstanceKey
-        : (localStorage.getItem('nexusdesk_instance') || 'agents_bs');
+        : (localStorage.getItem('nexusdesk_instance') || '');
 
       try {
         const res = await fetch('/api/config/agent-model', {

@@ -233,7 +233,7 @@ function showNativeProbeMessage(ok, htmlMsg) {
 function populateNativeFleetScopeSelect(selectedFleet) {
   const sel = document.getElementById('native-agent-fleet');
   if (!sel) return;
-  const activeInst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : 'agents_bs';
+  const activeInst = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
   const instList = (typeof availableInstances !== 'undefined' && Array.isArray(availableInstances) && availableInstances.length)
     ? availableInstances
     : [{ key: activeInst, label: activeInst }];
