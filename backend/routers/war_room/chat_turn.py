@@ -1183,7 +1183,7 @@ async def _war_room_chat_impl(req: WarRoomChatRequest, request: Optional[Request
             "room_id": room_id,
             "sender": "NexusDesk Moderator",
             "sender_type": "system",
-            "text": f"⚠️ {unroped_names} is not in this War Room. Use the **[+ Rope In]** button to invite them into the discussion first.",
+            "text": f"⚠️ {unroped_names} is not in this War Room. Use the **Invite Agent** button in the toolbar to add them first.",
             "timestamp": time.time(),
         }
         append_war_room_message(unroped_note, room_id=room_id)
@@ -1290,7 +1290,7 @@ async def _war_room_chat_impl(req: WarRoomChatRequest, request: Optional[Request
             "room_id": room_id,
             "sender": "NexusDesk Moderator",
             "sender_type": "system",
-            "text": "⚠️ No active agents are in this War Room. Deploy an agent in **Agents Roster** or invite one via **[+ Rope In]**.",
+            "text": "⚠️ No active agents are in this War Room. Deploy an agent in **Agents Roster** or invite one via the **Invite Agent** button.",
             "timestamp": time.time(),
         }
         append_war_room_message(no_agent_note, room_id=room_id)

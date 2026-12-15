@@ -158,7 +158,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "engine": ca_eng,
                 "model": ca_model,
                 "fleet": ca.get("instance") or "cli_registry",
-                "user": next(iter(instances.keys()), "default"),
+                "user": next(iter(all_instances.keys()), "default"),
                 "color": ca.get("color") or "#a855f7",
                 "theme": ca.get("theme") or "developer",
                 "voice": ca.get("voice") or {"pitch": 1.0, "rate": 1.0, "gender": "female"},
