@@ -511,3 +511,115 @@ async def tidy_agent_skill(agent_name: str, req: Dict[str, Any], request: Reques
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _cli_knowledge_roots(engine: str, ctx: dict) -> list:
+    """Return allowed (label, Path) roots for a given CLI engine."""
+    import getpass, pwd
+    eng = (engine or "hermes").lower().strip()
+    user_map = {"claude": "freecoder", "opencode": "freecoder", "codex": "thecodexer", "agy": "myvirtualcoder"}
+    cand_user = user_map.get(eng, ctx.get("user") or getpass.getuser())
+    try:
+        home_dir = Path(pwd.getpwnam(cand_user).pw_dir)
+    except KeyError:
+        home_dir = Path.home()
+
+    ws_dir = Path(ctx.get("workspace") or home_dir)
+    if eng == "claude":
+        return [
+            ("Global CLAUDE.md", home_dir / ".claude" / "CLAUDE.md"),
+            ("Home CLAUDE.md", home_dir / "CLAUDE.md"),
+            ("Claude Skills", home_dir / ".claude" / "skills"),
+            ("Claude Commands", home_dir / ".claude" / "commands"),
+            ("Project CLAUDE.md", ws_dir / "CLAUDE.md"),
+        ]
+    if eng == "codex":
+        return [
+            ("Global AGENTS.md", home_dir / ".codex" / "AGENTS.md"),
+            ("Home AGENTS.md", home_dir / "AGENTS.md"),
+            ("Codex Skills", home_dir / ".codex" / "skills"),
+            ("Project AGENTS.md", ws_dir / "AGENTS.md"),
+        ]
+    if eng == "opencode":
+        return [
+            ("OpenCode AGENTS.md", home_dir / ".config" / "opencode" / "AGENTS.md"),
+            ("OpenCode Skills", home_dir / ".config" / "opencode" / "skills"),
+            ("Project AGENTS.md", ws_dir / "AGENTS.md"),
+        ]
+    if eng == "agy":
+        return [
+            ("Global GEMINI.md", home_dir / ".gemini" / "GEMINI.md"),
+            ("Agy Config Skills", home_dir / ".gemini" / "config" / "skills"),
+            ("Agy CLI Skills", home_dir / ".gemini" / "antigravity-cli" / "skills"),
+        ]
+    return []
+
+
+@router.get("/api/cli-knowledge/files")
+def list_cli_knowledge_files(engine: str = Query(...), request: Request = None, instance: Optional[str] = Query(None)):
+    inst_key = resolve_instance_key(request, instance)
+    ctx = get_instance_user_context(inst_key)
+    roots = _cli_knowledge_roots(engine, ctx)
+    results = []
+    seen = set()
+    for label, target in roots:
+        if target.is_file():
+            rp = str(target.resolve())
+            if rp not in seen:
+                seen.add(rp)
+                results.append({
+                    "name": f"{label} ({target.name})",
+                    "rel_path": target.name,
+                    "abs_path": rp,
+                    "size": target.stat().st_size,
+                    "kind": "memory",
+                })
+        elif target.is_dir():
+            for md in sorted(target.rglob("*.md"))[:120]:
+                if ".system_generated" in md.parts or "node_modules" in md.parts:
+                    continue
+                rp = str(md.resolve())
+                if rp not in seen:
+                    seen.add(rp)
+                    rel = str(md.relative_to(target))
+                    results.append({
+                        "name": f"{label}: {rel}",
+                        "rel_path": rel,
+                        "abs_path": rp,
+                        "size": md.stat().st_size,
+                        "kind": "skill",
+                    })
+    return {"engine": engine.lower(), "files": results, "instance": inst_key}
+
+
+def _validate_cli_path(engine: str, abs_path: str, ctx: dict) -> Path:
+    p = Path(abs_path).resolve()
+    roots = [t.resolve() for _, t in _cli_knowledge_roots(engine, ctx)]
+    for r in roots:
+        if p == r or str(p).startswith(str(r) + os.sep):
+            return p
+    raise HTTPException(status_code=403, detail="Access denied: path outside allowed CLI knowledge roots")
+
+
+@router.get("/api/cli-knowledge/file")
+def read_cli_knowledge_file(engine: str = Query(...), path: str = Query(...), request: Request = None, instance: Optional[str] = Query(None)):
+    inst_key = resolve_instance_key(request, instance)
+    ctx = get_instance_user_context(inst_key)
+    fpath = _validate_cli_path(engine, path, ctx)
+    if not fpath.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return {"engine": engine.lower(), "path": str(fpath), "content": fpath.read_text(encoding="utf-8", errors="replace")}
+
+
+@router.post("/api/cli-knowledge/file")
+def save_cli_knowledge_file(payload: dict, request: Request):
+    engine = str(payload.get("engine") or "")
+    path = str(payload.get("path") or "")
+    content = str(payload.get("content") or "")
+    inst_key = resolve_instance_key(request, payload.get("instance"))
+    ctx = get_instance_user_context(inst_key)
+    fpath = _validate_cli_path(engine, path, ctx)
+    backup_file(fpath)
+    fpath.parent.mkdir(parents=True, exist_ok=True)
+    fpath.write_text(content, encoding="utf-8")
+    return {"status": "saved", "engine": engine.lower(), "path": str(fpath)}
+
+

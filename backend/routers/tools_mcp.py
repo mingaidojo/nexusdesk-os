@@ -195,6 +195,22 @@ def get_mcp_overview(request: Request, instance: Optional[str] = Query(None)):
         except Exception:
             pass
 
+    # 5. Codex MCP Servers (~/.codex/config.toml)
+    codex_cfg = user_home / ".codex" / "config.toml"
+    if safe_path_exists(codex_cfg):
+        try:
+            import tomllib
+            with open(codex_cfg, "rb") as f:
+                cx_data = tomllib.load(f)
+                cx_mcps = cx_data.get("mcp_servers", {}) or {}
+                for cx_name, cx_val in cx_mcps.items():
+                    if cx_name not in servers:
+                        srv = dict(cx_val) if isinstance(cx_val, dict) else {"command": str(cx_val)}
+                        srv["engine"] = "codex"
+                        servers[cx_name] = srv
+        except Exception:
+            pass
+
     return {
         "configured_servers": servers,
         "catalog": MCP_CURATED_CATALOG,

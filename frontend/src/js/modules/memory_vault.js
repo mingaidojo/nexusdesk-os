@@ -1,5 +1,7 @@
     // --- TAB 3: Memory Vault & Agent Skills Studio (BL-OPS-09) ---
     let memoryStudioMode = 'files'; // 'files' | 'skills'
+    let activeKnowledgeEngine = 'hermes'; // 'hermes' | 'claude' | 'codex' | 'opencode' | 'agy'
+    let activeCliKnowledgePath = '';
     let cachedWorkspaceFiles = [];
     let cachedAgentSkills = [];
     let activeSkillPath = '';
@@ -442,6 +444,29 @@
           return;
         }
 
+        if (activeKnowledgeEngine !== 'hermes') {
+          const res = await fetch('/api/cli-knowledge/file', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ engine: activeKnowledgeEngine, path: activeCliKnowledgePath, content, instance: inst })
+          });
+          if (res.ok) {
+            if (toast) {
+              toast.innerText = `Saved (${activeKnowledgeEngine.toUpperCase()})!`;
+              toast.classList.remove('hidden');
+              setTimeout(() => toast.classList.add('hidden'), 3500);
+            }
+            if (typeof marked !== 'undefined') {
+              document.getElementById('editor-preview').innerHTML = marked.parse(content);
+            }
+            renderGroundTruthInspector(extractClientGroundTruthTargets(content));
+          } else {
+            const err = await res.json().catch(() => ({}));
+            alert(`Failed to save ${activeKnowledgeEngine} file: ${err.detail || 'Unknown error'}`);
+          }
+          return;
+        }
+
         const res = await fetch(`/api/agent/${encodeURIComponent(activeEditorAgent)}/file`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -609,3 +634,92 @@
         alert('Failed to apply changes: ' + e);
       }
     }
+
+    function switchKnowledgeEngine(engine) {
+      activeKnowledgeEngine = (engine || 'hermes').toLowerCase();
+      document.querySelectorAll('#knowledge-engine-pills button[data-kengine]').forEach(btn => {
+        const isAct = btn.getAttribute('data-kengine') === activeKnowledgeEngine;
+        btn.className = isAct
+          ? 'px-2.5 py-1 rounded-lg bg-white/[0.08] text-white font-medium transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      });
+      const agentPills = document.getElementById('memory-agent-pills');
+      const summaryBadge = document.getElementById('skills-studio-summary-badge');
+      const lockBtn = document.getElementById('btn-skill-lock-toggle');
+      const tidyBtn = document.getElementById('btn-skill-tidy-ai');
+      if (activeKnowledgeEngine === 'hermes') {
+        if (agentPills) agentPills.classList.remove('hidden');
+        switchMemoryStudioMode(memoryStudioMode);
+      } else {
+        if (agentPills) agentPills.classList.add('hidden');
+        if (lockBtn) lockBtn.classList.add('hidden');
+        if (tidyBtn) tidyBtn.classList.add('hidden');
+        if (summaryBadge) summaryBadge.innerText = `Engine: ${activeKnowledgeEngine.toUpperCase()} Knowledge`;
+        loadCliKnowledgeFiles(activeKnowledgeEngine);
+      }
+    }
+
+    async function loadCliKnowledgeFiles(engine) {
+      const listEl = document.getElementById('memory-file-list');
+      const titleEl = document.getElementById('memory-explorer-title');
+      const subEl = document.getElementById('memory-explorer-subtitle');
+      if (titleEl) titleEl.innerText = `${engine.toUpperCase()} Explorer`;
+      if (subEl) subEl.innerText = 'Rules & Skills';
+      if (listEl) listEl.innerHTML = '<div class="text-slate-500 text-xs p-2">Scanning CLI knowledge files...</div>';
+      try {
+        const res = await fetch(`/api/cli-knowledge/files?engine=${encodeURIComponent(engine)}`);
+        const data = await res.json();
+        const files = data.files || [];
+        if (!files.length) {
+          if (listEl) listEl.innerHTML = `<div class="text-slate-500 text-xs p-2">No ${engine.toUpperCase()} markdown rules or skills found on this host.</div>`;
+          return;
+        }
+        if (listEl) {
+          listEl.innerHTML = files.map((f, idx) => {
+            const safePath = String(f.abs_path).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeName = String(f.name).replace(/</g, '&lt;');
+            const kb = (f.size / 1024).toFixed(1);
+            return `
+              <button type="button" onclick="openCliKnowledgeFile('${safePath}', this)" class="w-full text-left px-3 py-2 rounded-xl border ${idx === 0 ? 'bg-white/[0.06] border-white/[0.12] text-white' : 'bg-transparent border-transparent hover:bg-white/[0.04] text-slate-300'} transition flex items-center justify-between gap-2 cursor-pointer">
+                <span class="truncate text-[11.5px]">${safeName}</span>
+                <span class="text-[10px] text-slate-500 shrink-0">${kb} KB</span>
+              </button>
+            `;
+          }).join('');
+        }
+        await openCliKnowledgeFile(files[0].abs_path);
+      } catch (e) {
+        if (listEl) listEl.innerHTML = `<div class="text-rose-400 text-xs p-2">Error: ${e.message}</div>`;
+      }
+    }
+
+    async function openCliKnowledgeFile(absPath, btnEl) {
+      activeCliKnowledgePath = absPath;
+      if (btnEl && btnEl.parentElement) {
+        btnEl.parentElement.querySelectorAll('button').forEach(b => {
+          b.className = 'w-full text-left px-3 py-2 rounded-xl border bg-transparent border-transparent hover:bg-white/[0.04] text-slate-300 transition flex items-center justify-between gap-2 cursor-pointer';
+        });
+        btnEl.className = 'w-full text-left px-3 py-2 rounded-xl border bg-white/[0.06] border-white/[0.12] text-white transition flex items-center justify-between gap-2 cursor-pointer';
+      }
+      try {
+        const res = await fetch(`/api/cli-knowledge/file?engine=${encodeURIComponent(activeKnowledgeEngine)}&path=${encodeURIComponent(absPath)}`);
+        const data = await res.json();
+        const fnEl = document.getElementById('editor-filename');
+        const fpEl = document.getElementById('editor-filepath');
+        const ta = document.getElementById('editor-textarea');
+        const prev = document.getElementById('editor-preview');
+        if (fnEl) fnEl.innerText = absPath.split('/').pop() || 'MEMORY.md';
+        if (fpEl) fpEl.innerText = absPath;
+        if (ta) ta.value = data.content || '';
+        if (prev && typeof marked !== 'undefined') prev.innerHTML = marked.parse(data.content || '');
+        if (typeof renderGroundTruthInspector === 'function' && typeof extractClientGroundTruthTargets === 'function') {
+          renderGroundTruthInspector(extractClientGroundTruthTargets(data.content || ''));
+        }
+      } catch (e) {
+        console.warn('Failed to open CLI knowledge file:', e);
+      }
+    }
+
+    window.switchKnowledgeEngine = switchKnowledgeEngine;
+    window.loadCliKnowledgeFiles = loadCliKnowledgeFiles;
+    window.openCliKnowledgeFile = openCliKnowledgeFile;

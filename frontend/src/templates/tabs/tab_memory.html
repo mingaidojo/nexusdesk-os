@@ -7,15 +7,24 @@
         <button type="button" onclick="switchMainTab('tools-matrix')" class="og-underline-tab">Privilege Matrix</button>
       </div>
 
-      <!-- Top Mode Switcher Bar: Workspace Memory vs Agent Skills Studio (Borderless Obsidian Glass) -->
+      <!-- Top Mode Switcher Bar: Workspace Memory vs Agent Skills Studio + Engine Scope -->
       <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div class="inline-flex items-center p-0.5 rounded-xl bg-[#11141b] border border-white/[0.08]">
-          <button type="button" id="btn-mode-memory-files" onclick="switchMemoryStudioMode('files')" class="px-3.5 py-1.5 rounded-lg bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-white transition flex items-center gap-1.5 cursor-pointer">
-            <span>Workspace Files</span>
-          </button>
-          <button type="button" id="btn-mode-skills-studio" onclick="switchMemoryStudioMode('skills')" class="px-3.5 py-1.5 rounded-lg bg-transparent border border-transparent text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
-            <span>Agent Skills (SKILL.md)</span>
-          </button>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="inline-flex items-center p-0.5 rounded-xl bg-[#11141b] border border-white/[0.08]">
+            <button type="button" id="btn-mode-memory-files" onclick="switchMemoryStudioMode('files')" class="px-3.5 py-1.5 rounded-lg bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-white transition flex items-center gap-1.5 cursor-pointer">
+              <span>Workspace Files</span>
+            </button>
+            <button type="button" id="btn-mode-skills-studio" onclick="switchMemoryStudioMode('skills')" class="px-3.5 py-1.5 rounded-lg bg-transparent border border-transparent text-xs font-medium text-slate-400 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+              <span>Agent Skills (SKILL.md)</span>
+            </button>
+          </div>
+          <div class="inline-flex items-center p-0.5 rounded-xl bg-[#11141b] border border-white/[0.08] text-[11.5px]" id="knowledge-engine-pills">
+            <button type="button" data-kengine="hermes" onclick="switchKnowledgeEngine('hermes')" class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-white font-medium transition cursor-pointer">Hermes</button>
+            <button type="button" data-kengine="claude" onclick="switchKnowledgeEngine('claude')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Claude</button>
+            <button type="button" data-kengine="codex" onclick="switchKnowledgeEngine('codex')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Codex</button>
+            <button type="button" data-kengine="opencode" onclick="switchKnowledgeEngine('opencode')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">OpenCode</button>
+            <button type="button" data-kengine="agy" onclick="switchKnowledgeEngine('agy')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Agy</button>
+          </div>
         </div>
         <div class="flex items-center gap-2 text-[11.5px] font-mono text-slate-400">
           <span id="skills-studio-summary-badge" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07] text-slate-300">Mode: Workspace Files</span>
@@ -52,7 +61,7 @@
                 <span id="editor-scope-badge" class="hidden text-[9.5px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/[0.08] uppercase">GLOBAL SKILL</span>
                 <span id="editor-save-toast" class="text-[10.5px] text-emerald-400 font-mono hidden bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">Saved to disk</span>
               </div>
-              <span id="editor-filepath" class="text-[11px] text-slate-500 font-mono block truncate mt-0.5">/home/agents_bs/workspace/orchestrator/memory/MEMORY.md</span>
+              <span id="editor-filepath" class="text-[11px] text-slate-500 font-mono block truncate mt-0.5">Select a file or skill from the explorer</span>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
