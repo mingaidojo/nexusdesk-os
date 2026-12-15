@@ -17,13 +17,15 @@ from core.config import (
     get_instance_user_context,
     get_workspace_locations,
     touch_file_atime_preserve_mtime,
+    SHARED_ROOT,
+    SANDBOXES_DIR,
 )
 
 router = APIRouter(tags=["filesystem_artifacts"])
 
 # BL-FILE-12: Strict whitelist restriction: downloads and previews must come from /home/nexus_shared or configured workspace roots
 ALLOWED_ROOTS = [
-    Path("/home/nexus_shared"),
+    SHARED_ROOT,
 ]
 
 
@@ -63,18 +65,18 @@ def validate_and_resolve_path(raw_path: str, room_id: Optional[str] = None) -> P
     if not clean_path.startswith("/"):
         safe_rid = re.sub(r'[^a-zA-Z0-9_\-]', '_', (room_id or "").strip()) if room_id else ""
         if safe_rid:
-            candidate = (Path("/home/nexus_shared/sandboxes") / safe_rid / clean_path).resolve()
+            candidate = (SANDBOXES_DIR / safe_rid / clean_path).resolve()
             if candidate.exists():
                 clean_path = str(candidate)
             else:
-                clean_path = str(Path("/home/nexus_shared/sandboxes") / safe_rid / clean_path)
+                clean_path = str(SANDBOXES_DIR / safe_rid / clean_path)
         else:
             # Fallback to general room or searching sandboxes
-            candidate = (Path("/home/nexus_shared/sandboxes/general") / clean_path).resolve()
+            candidate = (SANDBOXES_DIR / "general" / clean_path).resolve()
             if candidate.exists():
                 clean_path = str(candidate)
             else:
-                clean_path = str(Path("/home/nexus_shared") / clean_path)
+                clean_path = str(SHARED_ROOT / clean_path)
 
     p = Path(clean_path).expanduser().resolve()
 
@@ -93,7 +95,7 @@ def validate_and_resolve_path(raw_path: str, room_id: Optional[str] = None) -> P
 
     if not p.exists() or not p.is_file():
         # Subfolder fallback: if the file lives inside a nested folder under the room's deliverables/ or scratch/
-        sb_match = re.match(r"^(/home/nexus_shared/sandboxes/[^/]+)/(deliverables|scratch)/", str(p))
+        sb_match = re.match(rf"^({re.escape(str(SANDBOXES_DIR.resolve()))}/[^/]+)/(deliverables|scratch)/", str(p))
         if sb_match and p.name:
             sb_root = Path(sb_match.group(1))
             primary_sub = sb_match.group(2)
@@ -648,12 +650,12 @@ def _validate_creatable_target(folder_path: str, filename: str, room_id: Optiona
     raw_dir = (folder_path or "").strip()
     if not raw_dir:
         safe_rid = re.sub(r"[^a-zA-Z0-9_\-]", "_", (room_id or "general").strip())
-        raw_dir = str(Path("/home/nexus_shared/sandboxes") / safe_rid / "scratch")
+        raw_dir = str(SANDBOXES_DIR / safe_rid / "scratch")
     if raw_dir.startswith("file://"):
         raw_dir = raw_dir[7:]
     if not raw_dir.startswith("/"):
         safe_rid = re.sub(r"[^a-zA-Z0-9_\-]", "_", (room_id or "general").strip())
-        raw_dir = str(Path("/home/nexus_shared/sandboxes") / safe_rid / raw_dir)
+        raw_dir = str(SANDBOXES_DIR / safe_rid / raw_dir)
 
     parent_dir = Path(raw_dir).expanduser().resolve()
     for part in parent_dir.parts:

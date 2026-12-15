@@ -419,7 +419,8 @@ async def _process_war_room_chat_agent_bridges(
     room_obj = next((r for r in get_all_rooms() if r.get("id") == room_id), None) or {}
     linked = room_obj.get("linked_chat_workspaces") or []
     link_map = {(str(x.get("agent_id") or "").lower(), str(x.get("scope_id") or "")): x for x in linked if isinstance(x, dict)}
-    sandbox_root = Path(f"/home/nexus_shared/sandboxes/{room_id}")
+    from core.config import SANDBOXES_DIR
+    sandbox_root = SANDBOXES_DIR / room_id
 
     async def _post_sys(text_msg: str) -> None:
         note = {

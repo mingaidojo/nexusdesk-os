@@ -46,7 +46,9 @@ def ensure_bridge_running() -> bool:
         return False
 
     try:
+        from core.config import SHARED_ROOT
         env = os.environ.copy()
+        env.setdefault("NEXUSDESK_SHARED_DIR", str(SHARED_ROOT))
         env["WHATSAPP_PORT"] = "9205"
         env["WHATSAPP_HOST"] = "127.0.0.1"
 

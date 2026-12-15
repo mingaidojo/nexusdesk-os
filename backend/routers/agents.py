@@ -100,8 +100,9 @@ async def create_agent(req: AgentCreateRequest, request: Request):
                 if str(a.get("name", "")).lower() == clean_name.lower() or str(a.get("id", "")).lower() == slug:
                     raise HTTPException(status_code=400, detail=f"Agent '{clean_name}' already exists in CLI registry")
 
+            from core.config import SHARED_ROOT
             locs = get_workspace_locations()
-            ws_root = Path(locs.get("shared_root") or "/home/nexus_shared") / "cli_agents"
+            ws_root = Path(locs.get("shared_root") or SHARED_ROOT) / "cli_agents"
             workspace_dir = ws_root / slug
             memory_dir = workspace_dir / "memory"
             memory_dir.mkdir(parents=True, exist_ok=True)

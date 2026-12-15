@@ -34,8 +34,8 @@ from services.war_room.execution import (
     read_war_room_history,
 )
 
-from core.config import DATA_DIR
-ARCHIVES_ROOT = Path(os.environ.get("NEXUSDESK_ARCHIVES_DIR") or (DATA_DIR / "archives"))
+from core.config import ARCHIVES_DIR
+ARCHIVES_ROOT = ARCHIVES_DIR
 
 
 def _safe_filename(name: str) -> str:

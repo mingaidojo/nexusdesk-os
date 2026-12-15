@@ -92,7 +92,8 @@ function recordSessionContactName(session, rawId, nameVal, notifyVal, verifiedVa
   if (cleanDigits) session.contactNames[cleanDigits] = merged;
 }
 
-const UPLOAD_SCRATCH_DIR = '/home/nexus_shared/sandboxes/general/scratch';
+const SHARED_ROOT = process.env.NEXUSDESK_SHARED_DIR || path.join(__dirname, '../../data/shared');
+const UPLOAD_SCRATCH_DIR = path.join(SHARED_ROOT, 'sandboxes/general/scratch');
 
 function unwrapWhatsAppMessage(rawContent) {
   let curr = rawContent;

@@ -270,7 +270,8 @@ def generate_room_briefing(room_id: str) -> str:
             cleaned = re.sub(r"<async_task>.*?</async_task>", "", cleaned, flags=re.DOTALL | re.IGNORECASE).strip()
             last_summary = cleaned[:240]
 
-    deliv_dir = Path(f"/home/nexus_shared/sandboxes/{room_id}/deliverables")
+    from core.config import SANDBOXES_DIR
+    deliv_dir = SANDBOXES_DIR / room_id / "deliverables"
     recent_delivs = []
     if deliv_dir.exists():
         for fp in deliv_dir.iterdir():

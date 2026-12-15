@@ -27,11 +27,13 @@ from core.config import (
     repair_directory_multi_engine_permissions,
     normalize_scratch_prune_mode,
     resolve_prune_reference_ts,
+    SHARED_ROOT,
+    SANDBOXES_DIR,
 )
 
 BACKGROUND_TASKS_FILE = DATA_DIR / "war_room_bg_tasks.json"
 WAR_ROOM_SANDBOX_SETTINGS_FILE = DATA_DIR / "war_room_sandbox_settings.json"
-SANDBOX_BASE = Path("/home/nexus_shared/sandboxes")
+SANDBOX_BASE = SANDBOXES_DIR
 
 DEFAULT_ROOM_SANDBOX_SETTINGS: Dict[str, Any] = {
     "custom_path": "",
@@ -689,7 +691,7 @@ def get_sandbox_stats(room_id: str, force_refresh: bool = False) -> Dict[str, An
             "room_id": rid,
             "sandbox_path": str(s_path),
             "default_sandbox_path": str(Path(locs.get("warroom_sandboxes_dir", str(SANDBOX_BASE))) / rid),
-            "shared_assets_dir": locs.get("shared_assets_dir", "/home/nexus_shared/shared_osm_assets"),
+            "shared_assets_dir": locs.get("shared_assets_dir", str(SHARED_ROOT / "shared_osm_assets")),
             "edition_info": get_edition_capabilities(),
             "settings": cfg,
             "total_bytes": total_bytes,

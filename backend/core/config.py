@@ -67,6 +67,27 @@ def get_env_value(key: str, default: str = "") -> str:
     return default
 
 
+def resolve_shared_root() -> Path:
+    """Resolve shared workspace root: NEXUSDESK_SHARED_DIR -> writable /home/nexus_shared -> DATA_DIR/shared."""
+    env_dir = get_env_value("NEXUSDESK_SHARED_DIR")
+    if env_dir:
+        p = Path(env_dir).expanduser()
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    vps_shared = Path("/home/nexus_shared")
+    if vps_shared.is_dir() and os.access(vps_shared, os.W_OK):
+        return vps_shared
+    fallback = DATA_DIR / "shared"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
+
+
+SHARED_ROOT = resolve_shared_root()
+SANDBOXES_DIR = SHARED_ROOT / "sandboxes"
+UPLOADS_DIR = SHARED_ROOT / "uploads"
+ARCHIVES_DIR = SHARED_ROOT / "archives"
+
+
 NEXUSDESK_HOST = get_env_value("NEXUSDESK_HOST", "127.0.0.1")
 _raw_hosts = get_env_value("NEXUSDESK_HOSTS", NEXUSDESK_HOST)
 NEXUSDESK_HOSTS: List[str] = []

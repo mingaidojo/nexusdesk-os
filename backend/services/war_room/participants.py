@@ -14,6 +14,7 @@ import yaml
 
 from core.config import (
     DATA_DIR,
+    SHARED_ROOT,
     AGENT_PALETTE,
     discover_instances,
     get_instance_user_context,
@@ -162,7 +163,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "color": ca.get("color") or "#a855f7",
                 "theme": ca.get("theme") or "developer",
                 "voice": ca.get("voice") or {"pitch": 1.0, "rate": 1.0, "gender": "female"},
-                "workspace_dir": ca.get("workspace_dir") or "/home/nexus_shared/cli_agents",
+                "workspace_dir": ca.get("workspace_dir") or str(SHARED_ROOT / "cli_agents"),
             })
     except Exception as e:
         print(f"[WAR_ROOM_PARTICIPANTS] Warning loading cli_agents: {e}")
@@ -192,7 +193,7 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
                 "color": na.get("color") or "#06b6d4",
                 "theme": na.get("theme") or "native",
                 "voice": na.get("voice") or {"voiceName": "en-US-GuyNeural", "pitch": 1.0, "rate": 1.0, "gender": "male"},
-                "workspace_dir": na.get("workspace_dir") or "/home/nexus_shared/native_agents",
+                "workspace_dir": na.get("workspace_dir") or str(SHARED_ROOT / "native_agents"),
                 "base_url": na.get("base_url") or "",
                 "provider": na.get("provider") or "custom",
                 "allow_subagents": bool(na.get("allow_subagents", False)),

@@ -28,7 +28,10 @@ from core.config import (
     get_engine_active_model,
     get_agent_override_model,
     normalize_agy_model_slug,
-    AGENT_SUBPROCESS_TIMEOUT
+    AGENT_SUBPROCESS_TIMEOUT,
+    SHARED_ROOT,
+    SANDBOXES_DIR,
+    UPLOADS_DIR as SHARED_UPLOADS_DIR,
 )
 from services.war_room.reminders import parse_natural_timeout_directive
 from services.cli_executor import run_agent_cli, find_engine_binary, kill_room_agent_proc
@@ -40,11 +43,9 @@ ACTIVE_DIRECT_CHAT_TASKS: Dict[str, set] = {}
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 UPLOADS_DIR = DATA_DIR / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-SHARED_UPLOADS_DIR = Path("/home/nexus_shared/uploads")
-SANDBOX_BASE_DIR = Path("/home/nexus_shared/sandboxes")
+SANDBOX_BASE_DIR = SANDBOXES_DIR
 try:
     SHARED_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    os.chmod(SHARED_UPLOADS_DIR, 0o777)
 except Exception:
     pass
 

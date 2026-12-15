@@ -315,8 +315,9 @@ def _write_store(agents_list: List[Dict[str, Any]]) -> None:
 
 
 def get_native_workspaces_root() -> Path:
+    from core.config import SHARED_ROOT
     locs = get_workspace_locations()
-    root = Path(locs.get("shared_root") or "/home/nexus_shared") / "native_agents"
+    root = Path(locs.get("shared_root") or SHARED_ROOT) / "native_agents"
     try:
         root.mkdir(parents=True, exist_ok=True)
         os.chmod(str(root), 0o777)

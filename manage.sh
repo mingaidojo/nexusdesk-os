@@ -77,6 +77,22 @@ case "$1" in
       cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
       echo -e "${GREEN}✓ Created .env from .env.example${NC}"
     fi
+    if [ -f "$PROJECT_DIR/.env" ] && ! grep -q '^NEXUSDESK_SHARED_DIR=' "$PROJECT_DIR/.env"; then
+      if [ -d "/home/nexus_shared" ] && [ -w "/home/nexus_shared" ]; then
+        DEFAULT_SHARED="/home/nexus_shared"
+      else
+        DEFAULT_SHARED="$PROJECT_DIR/backend/data/shared"
+      fi
+      if [ -t 0 ]; then
+        read -r -p "Shared workspace directory (NEXUSDESK_SHARED_DIR) [$DEFAULT_SHARED]: " USER_SHARED
+        CHOSEN_SHARED="${USER_SHARED:-$DEFAULT_SHARED}"
+      else
+        CHOSEN_SHARED="$DEFAULT_SHARED"
+      fi
+      mkdir -p "$CHOSEN_SHARED"
+      echo "NEXUSDESK_SHARED_DIR=$CHOSEN_SHARED" >> "$PROJECT_DIR/.env"
+      echo -e "${GREEN}✓ Set NEXUSDESK_SHARED_DIR=$CHOSEN_SHARED in .env${NC}"
+    fi
     "$PYTHON_BIN" frontend/build.py
     echo -e "${GREEN}✓ Dependencies installed and frontend built.${NC}"
     ;;

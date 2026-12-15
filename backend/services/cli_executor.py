@@ -107,8 +107,9 @@ def _inspect_proc_group_activity(pgid: int, room_id: Optional[str], start_ts: fl
     latest_file_activity = None
     latest_file_mtime = 0.0
     if room_id:
+        from core.config import SANDBOXES_DIR
         for sub in ("deliverables", "scratch"):
-            sdir = Path(f"/home/nexus_shared/sandboxes/{room_id}/{sub}")
+            sdir = SANDBOXES_DIR / room_id / sub
             if sdir.exists():
                 try:
                     for fp in sdir.iterdir():
@@ -779,6 +780,8 @@ async def run_agent_cli(
         codex_bin = find_engine_binary("codex", exec_user)
         if not codex_bin:
             return "", f"⚠️ [CODEX] Engine binary not currently installed for {agent_name}."
+        from core.config import SHARED_ROOT
+        shared_str = str(SHARED_ROOT)
         cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
             "--",
             codex_bin,
@@ -786,9 +789,9 @@ async def run_agent_cli(
             "--dangerously-bypass-approvals-and-sandbox",
             "--skip-git-repo-check",
             "--color", "never",
-            "--add-dir", "/home/nexus_shared"
+            "--add-dir", shared_str
         ]
-        if exec_cwd and not exec_cwd.startswith("/home/nexus_shared"):
+        if exec_cwd and not exec_cwd.startswith(shared_str):
             cmd.extend(["--add-dir", exec_cwd])
         # Only pass explicit -m if not default or placeholder
         if agent_model and agent_model not in ("default", "none", "gpt-5.3-codex"):
@@ -872,7 +875,7 @@ async def run_agent_cli(
                     "--dangerously-bypass-approvals-and-sandbox",
                     "--skip-git-repo-check",
                     "--color", "never",
-                    "--add-dir", "/home/nexus_shared",
+                    "--add-dir", shared_str,
                     prompt
                 ]
                 try:
