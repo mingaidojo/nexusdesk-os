@@ -613,13 +613,16 @@ def check_system_updates():
 @router.post("/api/system/updates/apply")
 def apply_system_updates():
     """Safely run `git pull --ff-only`, install requirements, and rebuild frontend."""
+    import shutil
     import sys
     from core.config import BASE_DIR
-    st = subprocess.run(["git", "status", "--porcelain"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
-    if st.stdout.strip():
+    st = subprocess.run(["git", "status", "--porcelain", "-uno"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+    dirty_lines = [line.strip() for line in st.stdout.splitlines() if line.strip()]
+    if dirty_lines:
+        files_preview = ", ".join(dirty_lines[:5])
         raise HTTPException(
             status_code=409,
-            detail="Local uncommitted changes detected. Commit or stash them before pulling updates."
+            detail=f"Local uncommitted changes detected ({files_preview}). Run 'git stash && git pull' once on the host."
         )
 
     pull = subprocess.run(["git", "pull", "--ff-only"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=60)
@@ -629,6 +632,10 @@ def apply_system_updates():
     req_file = BASE_DIR / "requirements.txt"
     if req_file.is_file():
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(req_file)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=120)
+
+    wa_pkg = BASE_DIR / "backend" / "services" / "whatsapp" / "package.json"
+    if wa_pkg.is_file() and shutil.which("npm"):
+        subprocess.run(["npm", "install", "--omit=dev", "--no-audit", "--no-fund", "--silent"], cwd=str(wa_pkg.parent), capture_output=True, text=True, timeout=120)
 
     build_script = BASE_DIR / "frontend" / "build.py"
     if build_script.is_file():
