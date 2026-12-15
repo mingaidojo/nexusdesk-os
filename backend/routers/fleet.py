@@ -577,3 +577,75 @@ def initialize_fleet_workspace(request: Request, instance: Optional[str] = None)
         "created_paths": created_paths
     }
 
+
+
+# ----------------- Safe In-App Git Updater & What's New -----------------
+
+@router.get("/api/system/updates/check")
+def check_system_updates():
+    """Check if the local git repository is behind its upstream remote."""
+    import sys
+    from core.config import BASE_DIR
+    try:
+        subprocess.run(["git", "fetch", "origin"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=15)
+        cur = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+        rem = subprocess.run(["git", "rev-parse", "--short", "@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+        cnt = subprocess.run(["git", "rev-list", "--count", "HEAD..@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+        log = subprocess.run(["git", "log", "--oneline", "-n", "10", "HEAD..@{u}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+        st = subprocess.run(["git", "status", "--porcelain"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+
+        behind = int(cnt.stdout.strip()) if cnt.returncode == 0 and cnt.stdout.strip().isdigit() else 0
+        commits = [line.strip() for line in log.stdout.splitlines() if line.strip()] if log.returncode == 0 else []
+        return {
+            "ok": True,
+            "available": behind > 0,
+            "behind_count": behind,
+            "current_commit": cur.stdout.strip() or "unknown",
+            "remote_commit": rem.stdout.strip() or "unknown",
+            "dirty": bool(st.stdout.strip()),
+            "incoming_commits": commits,
+            "version": APP_VERSION,
+        }
+    except Exception as e:
+        return {"ok": False, "available": False, "behind_count": 0, "error": str(e), "version": APP_VERSION}
+
+
+@router.post("/api/system/updates/apply")
+def apply_system_updates():
+    """Safely run `git pull --ff-only`, install requirements, and rebuild frontend."""
+    import sys
+    from core.config import BASE_DIR
+    st = subprocess.run(["git", "status", "--porcelain"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5)
+    if st.stdout.strip():
+        raise HTTPException(
+            status_code=409,
+            detail="Local uncommitted changes detected. Commit or stash them before pulling updates."
+        )
+
+    pull = subprocess.run(["git", "pull", "--ff-only"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=60)
+    if pull.returncode != 0:
+        raise HTTPException(status_code=500, detail=(pull.stderr or pull.stdout or "git pull --ff-only failed").strip())
+
+    req_file = BASE_DIR / "requirements.txt"
+    if req_file.is_file():
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(req_file)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=120)
+
+    build_script = BASE_DIR / "frontend" / "build.py"
+    if build_script.is_file():
+        subprocess.run([sys.executable, str(build_script)], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=60)
+
+    return {
+        "status": "updated",
+        "output": (pull.stdout or "Already up to date.").strip(),
+        "restart_required": True,
+    }
+
+
+@router.get("/api/system/updates/changelog")
+def get_system_changelog():
+    """Return CHANGELOG.md contents for the What's New viewer."""
+    from core.config import BASE_DIR
+    cl = BASE_DIR / "CHANGELOG.md"
+    if not cl.is_file():
+        return {"content": "No CHANGELOG.md found."}
+    return {"content": cl.read_text(encoding="utf-8")[:16000]}

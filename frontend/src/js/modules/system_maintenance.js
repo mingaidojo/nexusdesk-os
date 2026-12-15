@@ -949,3 +949,80 @@
     window.requestWhatsAppQR = requestWhatsAppQR;
     window.confirmWhatsAppPairingPrompt = confirmWhatsAppPairingPrompt;
     window.disconnectWhatsAppQR = disconnectWhatsAppQR;
+
+
+    // --- Safe In-App Git Updater & What's New ---
+    async function checkNexusDeskUpdates() {
+      const badge = document.getElementById('updater-status-badge');
+      const box = document.getElementById('updater-commits-box');
+      if (badge) badge.textContent = 'Checking...';
+      try {
+        const res = await fetch('/api/system/updates/check');
+        const data = await res.json();
+        if (!data.ok) {
+          if (badge) badge.textContent = `Error: ${data.error || 'Failed'}`;
+          return;
+        }
+        if (data.available) {
+          if (badge) {
+            badge.textContent = `⬆ ${data.behind_count} update${data.behind_count === 1 ? '' : 's'} available (${data.current_commit} → ${data.remote_commit})`;
+            badge.className = 'text-[10px] px-2 py-0.5 rounded bg-amber-950 border border-amber-700 text-amber-300 font-mono font-bold';
+          }
+          if (box && Array.isArray(data.incoming_commits) && data.incoming_commits.length > 0) {
+            box.textContent = 'Incoming commits:\n' + data.incoming_commits.join('\n');
+            box.classList.remove('hidden');
+          }
+        } else {
+          if (badge) {
+            badge.textContent = `✓ Up to date (${data.current_commit})`;
+            badge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-mono';
+          }
+          if (box) box.classList.add('hidden');
+        }
+      } catch (e) {
+        if (badge) badge.textContent = 'Check failed';
+      }
+    }
+
+    async function applyNexusDeskUpdate() {
+      if (!confirm('Pull latest updates from GitHub (git pull --ff-only), install dependencies, and rebuild frontend?')) return;
+      const badge = document.getElementById('updater-status-badge');
+      const box = document.getElementById('updater-commits-box');
+      if (badge) badge.textContent = 'Pulling & rebuilding...';
+      try {
+        const res = await fetch('/api/system/updates/apply', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          if (badge) badge.textContent = `Blocked: ${data.detail || 'Update failed'}`;
+          return;
+        }
+        if (badge) {
+          badge.textContent = '✓ Updated! Please restart NexusDesk.';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-mono font-bold';
+        }
+        if (box) {
+          box.textContent = (data.output || 'Updated.') + '\n\nRestart NexusDesk to load backend changes.';
+          box.classList.remove('hidden');
+        }
+      } catch (e) {
+        if (badge) badge.textContent = 'Update failed';
+      }
+    }
+
+    async function toggleWhatsNewChangelog() {
+      const el = document.getElementById('updater-changelog-box');
+      if (!el) return;
+      if (!el.classList.contains('hidden')) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.textContent = 'Loading CHANGELOG.md...';
+      el.classList.remove('hidden');
+      try {
+        const res = await fetch('/api/system/updates/changelog');
+        const data = await res.json();
+        el.textContent = data.content || 'No changelog available.';
+      } catch (e) {
+        el.textContent = 'Failed to load CHANGELOG.md';
+      }
+    }

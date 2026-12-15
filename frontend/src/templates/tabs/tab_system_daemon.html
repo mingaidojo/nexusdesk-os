@@ -168,6 +168,30 @@
         <pre id="daemon-systemd-logs" class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-[11px] font-mono text-emerald-400/90 overflow-x-auto min-h-[300px] max-h-[560px] overflow-y-auto custom-scrollbar select-text leading-relaxed">Loading journal logs...</pre>
       </div>
 
+      <!-- Software Updates (Git Pull) & What's New Card -->
+      <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-base">⬇️</span>
+            <h3 class="text-xs font-bold text-slate-200 font-pixel">SOFTWARE UPDATES (GIT)</h3>
+            <span id="updater-status-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono">Click Check Updates</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="toggleWhatsNewChangelog()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono transition cursor-pointer">
+              📋 What's New
+            </button>
+            <button type="button" id="btn-check-updates" onclick="checkNexusDeskUpdates()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-700/70 text-cyan-300 text-xs font-mono font-semibold transition cursor-pointer">
+              🔍 Check Updates
+            </button>
+            <button type="button" id="btn-apply-updates" onclick="applyNexusDeskUpdate()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold transition cursor-pointer shadow-md">
+              ⬇️ Pull &amp; Update
+            </button>
+          </div>
+        </div>
+        <div id="updater-commits-box" class="hidden bg-slate-950 p-3 rounded-xl border border-slate-800 text-[11px] font-mono text-cyan-300 mb-3 whitespace-pre-wrap"></div>
+        <pre id="updater-changelog-box" class="hidden bg-slate-950 p-4 rounded-xl border border-slate-800 text-[11px] font-mono text-slate-300 max-h-[320px] overflow-y-auto custom-scrollbar whitespace-pre-wrap"></pre>
+      </div>
+
     </div>
 
     <!-- ============================================================== -->
