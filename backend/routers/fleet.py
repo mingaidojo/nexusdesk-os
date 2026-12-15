@@ -406,10 +406,11 @@ def get_fleet_status():
                 eng_label = eng_meta.get("name") or eng_id.capitalize()
                 
                 # Format a distinct readable agent name
+                _lbl_first = ctx["label"].split()[0] if ctx.get("label") else ""
                 if len(active_engine_keys) == 1:
-                    def_name = f"{ctx['label'].split()[0]} Agent" if ctx.get("label") else f"{eng_label} Specialist"
+                    def_name = eng_label if (not _lbl_first or _lbl_first.lower() == "default") else f"{_lbl_first} Agent"
                 else:
-                    def_name = f"{ctx['label'].split()[0]} {eng_label.split()[0]}" if ctx.get("label") else f"{eng_label} Agent"
+                    def_name = eng_label if (not _lbl_first or _lbl_first.lower() == "default") else f"{_lbl_first} {eng_label.split()[0]}"
 
                 active_model = get_engine_active_model(eng_id, ctx["user"], agent_name=def_name)
                 ov = overrides.get(f"{key.lower()}:{def_name.lower()}") or overrides.get(def_name.lower()) or overrides.get(eng_id.lower())
