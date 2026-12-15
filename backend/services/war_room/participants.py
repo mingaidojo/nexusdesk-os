@@ -213,10 +213,11 @@ def get_room_participants(room_id: str) -> List[Dict[str, Any]]:
     else:
         allowed_names = matched_room.get("participants")
         if allowed_names is None or not isinstance(allowed_names, list) or len(allowed_names) == 0:
-            allowed_names = DEFAULT_WARROOM_PANEL
-        allowed_set = {n.lower().strip() for n in allowed_names}
-        filtered = [p for p in all_participants if p["name"].lower().strip() in allowed_set or p["id"].lower().strip() in allowed_set]
-        res = filtered if filtered else [p for p in all_participants if p["id"] in DEFAULT_WARROOM_PANEL]
+            res = all_participants[:3]
+        else:
+            allowed_set = {n.lower().strip() for n in allowed_names}
+            filtered = [p for p in all_participants if p["name"].lower().strip() in allowed_set or p["id"].lower().strip() in allowed_set]
+            res = filtered if filtered else all_participants[:3]
 
     if matched_room and isinstance(matched_room.get("model_overrides"), dict):
         room_models = matched_room["model_overrides"]

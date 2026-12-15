@@ -1281,6 +1281,21 @@ async def _war_room_chat_impl(req: WarRoomChatRequest, request: Optional[Request
             append_war_room_message(sys_route_msg, room_id=room_id)
             await broadcast_event("war_room_message", sys_route_msg)
 
+    if not target_agents and participants and exec_mode == "sequential":
+        target_agents = [participants[0]]
+
+    if not target_agents and not participants:
+        no_agent_note = {
+            "id": str(uuid.uuid4()),
+            "room_id": room_id,
+            "sender": "NexusDesk Moderator",
+            "sender_type": "system",
+            "text": "⚠️ No active agents are in this War Room. Deploy an agent in **Agents Roster** or invite one via **[+ Rope In]**.",
+            "timestamp": time.time(),
+        }
+        append_war_room_message(no_agent_note, room_id=room_id)
+        await broadcast_event("war_room_message", no_agent_note)
+
     executed_turns = []
     exec_mode = (req.execution_mode or "sequential").strip().lower()
     if exec_mode not in ("sequential", "parallel", "orchestrate_parallel"):
