@@ -74,6 +74,9 @@ case "$1" in
     ;;
 
   run)
+    echo -e "${CYAN}Stopping any existing NexusDesk foreground process...${NC}"
+    pkill -f "$PROJECT_DIR/backend/server.py" 2>/dev/null || true
+    sleep 1
     echo -e "${CYAN}Starting NexusDesk using $PYTHON_BIN...${NC}"
     cd "$PROJECT_DIR"
     exec "$PYTHON_BIN" "$SERVER_SCRIPT"
