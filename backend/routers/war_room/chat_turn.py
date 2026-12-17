@@ -1110,6 +1110,20 @@ async def _run_parallel_wave(
 # 2. Primary Chat Turn Chain & REST Endpoints
 # ---------------------------------------------------------------------------
 
+def _check_acoustic_echo(user_msg: str, room_id: str) -> Optional[Dict[str, Any]]:
+    """Checks for STT acoustic echo matching the most recent agent reply."""
+    recent_msgs = read_war_room_history(room_id=room_id, limit=3)
+    if recent_msgs:
+        last_agent_msg = next((m for m in reversed(recent_msgs) if m.get("sender_type") == "agent"), None)
+        if last_agent_msg and last_agent_msg.get("text"):
+            u_clean = re.sub(r"[^\w\s]", "", user_msg.lower()).strip()
+            a_clean = re.sub(r"[^\w\s]", "", last_agent_msg.get("text", "").strip().lower()).strip()
+            if u_clean and len(u_clean) > 10 and (u_clean in a_clean or a_clean.startswith(u_clean)):
+                print(f"[WAR_ROOM] Suppressed acoustic echo turn matching recent agent output: '{user_msg[:60]}...'")
+                return {"status": "suppressed", "reason": "acoustic_echo_loop_detected", "room_id": room_id, "turns": []}
+    return None
+
+
 async def _persist_incoming_user_message(req: WarRoomChatRequest) -> Dict[str, Any]:
     """Validates and persists the incoming user directive to the room JSONL transcript immediately."""
     user_msg = (req.message or "").strip()
