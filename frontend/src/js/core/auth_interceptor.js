@@ -5,8 +5,10 @@
       const queryToken = urlParams.get('token');
       if (queryToken) {
         localStorage.setItem('nexusdesk_token', queryToken.trim());
-        // Strip token from browser address bar for zero-exposure hygiene
-        const cleanUrl = window.location.pathname + window.location.hash;
+        // Strip token from browser address bar for zero-exposure hygiene (preserve popout & other params)
+        urlParams.delete('token');
+        const remainingQs = urlParams.toString();
+        const cleanUrl = window.location.pathname + (remainingQs ? `?${remainingQs}` : '') + window.location.hash;
         window.history.replaceState({}, document.title, cleanUrl);
       }
 

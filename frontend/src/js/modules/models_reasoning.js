@@ -10,6 +10,8 @@
         const data = await res.json();
         availableAgentsList = data.available_agents || ['Solaris', 'Scribe', 'Pylon', 'Lore', 'Chroma', 'Chorusius'];
         agentConfigsData = data.agents || [];
+        window.detectedEnginesMap = data.detected_engines || {};
+        window.detectedPrimaryEngine = data.primary_engine || '';
         syncDynamicAgentsToFloor(agentConfigsData);
         fallbackChainData = data.fallback_providers || [];
         reasoningOverridesData = data.reasoning_overrides || {};

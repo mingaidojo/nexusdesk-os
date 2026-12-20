@@ -247,7 +247,21 @@ async def update_agent(agent_name: str, req: AgentUpdateRequest, request: Reques
         if req.voice_rate is not None: override_payload["voice"]["rate"] = req.voice_rate
 
     if override_payload:
-        save_specialist_override(agent_name, override_payload, instance_key=inst_key)
+        override_key = agent_name
+        existing_overrides = get_specialist_overrides()
+        lower_agent_in = agent_name.lower().strip()
+        for k, v in existing_overrides.items():
+            if not isinstance(v, dict):
+                continue
+            if str(v.get("name", "")).strip().lower() == lower_agent_in:
+                if ":" in k:
+                    k_inst, k_name = k.split(":", 1)
+                    if k_inst == inst_key.lower().strip():
+                        override_key = k_name
+                        break
+                elif override_key == agent_name:
+                    override_key = k
+        save_specialist_override(override_key, override_payload, instance_key=inst_key)
         lower_agent = agent_name.lower().strip()
         if "claude" in lower_agent and "model" in override_payload:
             save_specialist_override("claude", {"model": override_payload["model"]})

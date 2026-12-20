@@ -7,7 +7,7 @@
           <span class="w-7 h-7 rounded-lg bg-emerald-950 border border-emerald-800 flex items-center justify-center text-xs text-emerald-400 font-pixel">🤖</span>
           <div>
             <h3 id="modal-crud-title" class="font-bold text-xs sm:text-sm text-slate-100 font-pixel">DEPLOY NEW SPECIALIST AGENT</h3>
-            <span class="text-[9px] sm:text-[10px] text-cyan-400 font-mono">HERMES MULTI-AGENT CLUSTER</span>
+            <span id="modal-crud-subtitle" class="text-[9px] sm:text-[10px] text-cyan-400 font-mono">NEXUSDESK MULTI-ENGINE FLEET</span>
           </div>
         </div>
         <button onclick="closeAgentCrudModal()" class="text-slate-400 hover:text-white text-lg leading-none p-1 cursor-pointer">&times;</button>
@@ -36,7 +36,7 @@
             <div>
               <div class="flex justify-between items-center mb-1">
                 <label class="text-slate-300 font-bold block">Execution Engine <span class="text-rose-400">*</span></label>
-                <span class="text-[9px] text-cyan-400 font-mono">ADAPTER</span>
+                <span id="modal-crud-engine-badge" class="text-[9px] text-cyan-400 font-mono">ADAPTER</span>
               </div>
               <select id="modal-crud-engine" onchange="onCrudEngineChange(this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-100 font-mono text-xs focus:outline-none focus:border-cyan-500">
                 <option value="hermes">Hermes Agent (Autonomous Shell & Gateway)</option>
@@ -45,11 +45,13 @@
                 <option value="opencode">OpenCode (Multi-Model Agent)</option>
                 <option value="codex">OpenAI Codex (CLI Engine)</option>
               </select>
+              <div id="modal-crud-engine-hint" class="mt-1 text-[9.5px] text-slate-500 font-mono leading-snug"></div>
             </div>
-            <div class="mt-2.5">
+            <div id="modal-crud-fallback-wrap" class="mt-2.5">
               <label class="text-slate-400 block mb-1">Failover Secondary Model (Optional)</label>
               <input id="modal-crud-fallback" type="text" placeholder="e.g. groq/openai/gpt-oss-120b" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-amber-300 font-mono text-xs focus:outline-none focus:border-amber-500" />
             </div>
+            <div id="modal-crud-fallback-hint" class="hidden mt-2.5 px-2.5 py-2 rounded-lg bg-slate-950/70 border border-slate-800/80 text-[10px] text-slate-500 font-mono leading-relaxed"></div>
           </div>
 
           <div class="bg-slate-900/60 p-2.5 sm:p-3 rounded-xl border border-cyan-900/40 flex flex-col justify-between">
@@ -58,11 +60,12 @@
               <input id="modal-crud-model" type="text" value="abacus/gemini-3.8-flash" placeholder="provider/model-id" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-cyan-300 font-mono text-xs focus:outline-none focus:border-cyan-500" />
             </div>
             <div class="mt-2">
-              <span class="text-[10px] text-slate-500 block mb-1">Compatible Engine Models (Click to pick):</span>
-              <div id="modal-crud-engine-picks" class="flex flex-wrap gap-1">
-                <button type="button" onclick="document.getElementById('modal-crud-model').value='claude-sonnet-5-5'" class="px-1.5 py-0.5 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-800 text-[10px] text-amber-300 font-semibold cursor-pointer">sonnet-5.5</button>
-                <button type="button" onclick="document.getElementById('modal-crud-model').value='abacus/gemini-3.8-flash'" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[10px] text-cyan-400 cursor-pointer">gemini-3.8</button>
-                <button type="button" onclick="document.getElementById('modal-crud-model').value='abacus/gpt-4.1-mini'" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[10px] text-cyan-400 cursor-pointer">gpt-4.1-mini</button>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[10px] text-slate-500">Select Compatible Model:</span>
+                <span id="modal-crud-model-count" class="text-[9px] text-slate-500 font-mono"></span>
+              </div>
+              <input id="modal-crud-model-search" type="search" oninput="filterCrudEngineModels(this.value)" placeholder="Search models..." class="w-full bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-cyan-500 mb-1.5" />
+              <div id="modal-crud-engine-picks" class="flex flex-col gap-0.5 max-h-32 overflow-y-auto custom-scrollbar pr-0.5">
               </div>
             </div>
           </div>
@@ -128,7 +131,7 @@
 
         <!-- System Prompt / Starter Memory -->
         <div id="modal-crud-prompt-container">
-          <label class="text-slate-400 block mb-1">Initial Persona / Directive (saved to MEMORY.md)</label>
+          <label id="modal-crud-prompt-label" class="text-slate-400 block mb-1">Initial Persona / Directive (saved to MEMORY.md)</label>
           <textarea id="modal-crud-prompt" rows="2" placeholder="Core mission instructions and behavioral tone for this specialist..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-300 font-mono text-xs focus:outline-none focus:border-cyan-500 resize-y"></textarea>
         </div>
       </div>

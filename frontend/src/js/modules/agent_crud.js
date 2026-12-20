@@ -1,4 +1,130 @@
     // --- Agent Station CRUD & Onboarding Logic ---
+    const CRUD_ENGINE_META = {
+      hermes: {
+        label: 'Hermes Agent (Autonomous Shell & Gateway)',
+        badge: 'GATEWAY',
+        supportsFallback: true,
+        promptLabel: 'Initial Persona / Directive (saved to MEMORY.md)',
+        promptPlaceholder: 'Core mission instructions and behavioral tone for this specialist...',
+        note: 'Full config.yaml agent with fallback model chaining and persistent MEMORY.md.'
+      },
+      claude: {
+        label: 'Claude Code (Headless Orchestrator)',
+        badge: 'CLI · CLAUDE',
+        supportsFallback: false,
+        promptLabel: 'System Directive / Persona (injected per turn)',
+        promptPlaceholder: 'Role instructions passed to Claude Code CLI sessions...',
+        note: 'Runs via local claude CLI binary. Failover is managed externally by NexusDesk.'
+      },
+      agy: {
+        label: 'Antigravity AGY (Pair Programmer)',
+        badge: 'CLI · AGY',
+        supportsFallback: false,
+        promptLabel: 'System Directive / Persona (injected per turn)',
+        promptPlaceholder: 'Role instructions passed to Antigravity AGY CLI sessions...',
+        note: 'Runs via local agy CLI binary. Uses its built-in model routing.'
+      },
+      opencode: {
+        label: 'OpenCode (Multi-Model Agent)',
+        badge: 'CLI · OPENCODE',
+        supportsFallback: false,
+        promptLabel: 'System Directive / Persona (injected per turn)',
+        promptPlaceholder: 'Role instructions passed to OpenCode CLI sessions...',
+        note: 'Runs via local opencode CLI binary. Supports provider/model slugs.'
+      },
+      codex: {
+        label: 'OpenAI Codex (CLI Engine)',
+        badge: 'CLI · CODEX',
+        supportsFallback: false,
+        promptLabel: 'System Directive / Persona (injected per turn)',
+        promptPlaceholder: 'Role instructions passed to Codex CLI sessions...',
+        note: 'Runs via local codex CLI binary. Failover is managed externally by NexusDesk.'
+      }
+    };
+
+    function getCrudPreferredEngine() {
+      const detected = window.detectedEnginesMap || {};
+      const order = Object.keys(CRUD_ENGINE_META);
+      const running = order.find(k => detected[k]?.daemon_running);
+      if (running) return running;
+      const installed = order.find(k => detected[k]?.installed);
+      if (installed) return installed;
+      if (window.detectedPrimaryEngine && CRUD_ENGINE_META[window.detectedPrimaryEngine]) {
+        return window.detectedPrimaryEngine;
+      }
+      return 'hermes';
+    }
+
+    function populateCrudEngineOptions(selectedEngine, allowUninstalledSelected = false) {
+      const select = document.getElementById('modal-crud-engine');
+      if (!select) return;
+      const detected = window.detectedEnginesMap || {};
+      const hasDetection = Object.keys(detected).length > 0;
+      const chosen = (selectedEngine || getCrudPreferredEngine()).toLowerCase();
+
+      select.innerHTML = Object.entries(CRUD_ENGINE_META).map(([engId, meta]) => {
+        const info = detected[engId];
+        const isRunning = Boolean(info?.daemon_running);
+        const isInstalled = Boolean(info?.installed);
+        let statusTag = '';
+        let disabledAttr = '';
+        if (hasDetection) {
+          if (isRunning) statusTag = ' · ● Running';
+          else if (isInstalled) statusTag = ' · ✓ Installed';
+          else {
+            statusTag = ' · not installed';
+            if (!(allowUninstalledSelected && engId === chosen)) disabledAttr = 'disabled';
+          }
+        }
+        const selAttr = engId === chosen ? 'selected' : '';
+        return `<option value="${engId}" ${selAttr} ${disabledAttr}>${meta.label}${statusTag}</option>`;
+      }).join('');
+      select.value = chosen;
+    }
+
+    function applyCrudEngineUI(engineId) {
+      const eng = (engineId || 'hermes').toLowerCase();
+      const meta = CRUD_ENGINE_META[eng] || CRUD_ENGINE_META.hermes;
+      const badgeEl = document.getElementById('modal-crud-engine-badge');
+      const hintEl = document.getElementById('modal-crud-engine-hint');
+      const fbWrap = document.getElementById('modal-crud-fallback-wrap');
+      const fbHint = document.getElementById('modal-crud-fallback-hint');
+      const promptLabel = document.getElementById('modal-crud-prompt-label');
+      const promptInput = document.getElementById('modal-crud-prompt');
+
+      const info = (window.detectedEnginesMap || {})[eng];
+      if (badgeEl) {
+        if (info?.daemon_running) {
+          badgeEl.textContent = `${meta.badge} · LIVE`;
+          badgeEl.className = 'text-[9px] text-emerald-400 font-mono';
+        } else if (info?.installed) {
+          badgeEl.textContent = `${meta.badge} · READY`;
+          badgeEl.className = 'text-[9px] text-cyan-400 font-mono';
+        } else {
+          badgeEl.textContent = meta.badge;
+          badgeEl.className = 'text-[9px] text-slate-500 font-mono';
+        }
+      }
+      if (hintEl) {
+        const pathNote = info?.binary_path ? ` (${info.binary_path})` : '';
+        hintEl.textContent = info && !info.installed
+          ? `CLI not detected on this host.${meta.note ? ' ' + meta.note : ''}`
+          : `${meta.note}${pathNote}`;
+      }
+      if (fbWrap && fbHint) {
+        if (meta.supportsFallback) {
+          fbWrap.classList.remove('hidden');
+          fbHint.classList.add('hidden');
+        } else {
+          fbWrap.classList.add('hidden');
+          fbHint.classList.remove('hidden');
+          fbHint.textContent = `Failover secondary model is specific to Hermes config.yaml. ${eng.toUpperCase()} uses its own CLI model routing.`;
+        }
+      }
+      if (promptLabel) promptLabel.textContent = meta.promptLabel;
+      if (promptInput) promptInput.placeholder = meta.promptPlaceholder;
+    }
+
     function setCrudColor(color, theme) {
       document.getElementById('modal-crud-color').value = color;
       document.getElementById('modal-crud-theme').value = theme;
@@ -10,27 +136,60 @@
       });
     }
 
-    function renderCrudEngineModelPicks(engineId) {
+    function renderCrudEngineModelPicks(engineId, query = '') {
       const container = document.getElementById('modal-crud-engine-picks');
+      const countEl = document.getElementById('modal-crud-model-count');
+      const searchEl = document.getElementById('modal-crud-model-search');
+      const modelInput = document.getElementById('modal-crud-model');
       if (!container) return;
       const eng = (engineId || 'hermes').toLowerCase();
+      if (!query && searchEl) searchEl.value = '';
+      const q = String(query || '').trim().toLowerCase();
       const catalog = (window.engineModelsCatalog && window.engineModelsCatalog[eng])
         ? window.engineModelsCatalog[eng]
         : [];
-      if (!catalog.length) return;
-      container.innerHTML = catalog.map(m => {
-        const safeId = m.id.replace(/'/g, "\\'");
-        const shortLbl = window.formatShortModelName ? window.formatShortModelName(m.id, eng) : m.id;
-        return `<button type="button" onclick="document.getElementById('modal-crud-model').value='${safeId}'" class="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-cyan-950 border border-slate-800 hover:border-cyan-600 text-[10px] text-cyan-300 font-mono transition cursor-pointer" title="${m.label || m.id}">${shortLbl}</button>`;
+      const filtered = q
+        ? catalog.filter(m => String(m.id || '').toLowerCase().includes(q) || String(m.label || '').toLowerCase().includes(q))
+        : catalog;
+      if (countEl) countEl.textContent = filtered.length ? `${filtered.length}/${catalog.length}` : '0';
+      if (!filtered.length) {
+        container.innerHTML = `<div class="px-2 py-1.5 text-[10.5px] text-slate-500 font-mono">No matching models</div>`;
+        return;
+      }
+      const activeVal = modelInput ? modelInput.value.trim() : '';
+      container.innerHTML = filtered.map(m => {
+        const safeId = String(m.id || '').replace(/'/g, "\\'");
+        const isActive = m.id === activeVal;
+        const cls = isActive
+          ? 'bg-cyan-950/90 border-cyan-600/70 text-cyan-200 font-semibold'
+          : 'bg-slate-950/60 hover:bg-slate-800/80 border-transparent hover:border-slate-700 text-slate-300';
+        return `<button type="button" onclick="selectCrudEngineModel('${safeId}')" class="w-full px-2 py-1 rounded border text-left text-[10.5px] font-mono flex items-center justify-between gap-2 transition cursor-pointer ${cls}" title="${m.label || m.id}">
+          <span class="truncate">${m.id}</span>
+          ${isActive ? '<span class="text-cyan-400 shrink-0">✓</span>' : ''}
+        </button>`;
       }).join('');
     }
 
+    window.filterCrudEngineModels = function(q) {
+      const engEl = document.getElementById('modal-crud-engine');
+      renderCrudEngineModelPicks(engEl ? engEl.value : 'hermes', q || '');
+    };
+
+    window.selectCrudEngineModel = function(modelId) {
+      const modelInput = document.getElementById('modal-crud-model');
+      if (modelInput) modelInput.value = modelId;
+      const engEl = document.getElementById('modal-crud-engine');
+      const searchEl = document.getElementById('modal-crud-model-search');
+      renderCrudEngineModelPicks(engEl ? engEl.value : 'hermes', searchEl ? searchEl.value : '');
+    };
+
     window.onCrudEngineChange = function(engineId) {
       const eng = (engineId || 'hermes').toLowerCase();
+      applyCrudEngineUI(eng);
       renderCrudEngineModelPicks(eng);
       const modelInput = document.getElementById('modal-crud-model');
-      const defModel = (window.engineDefaultsMap && window.engineDefaultsMap[eng]) || 'abacus/gemini-3.8-flash';
-      if (modelInput) {
+      const defModel = (window.engineDefaultsMap && window.engineDefaultsMap[eng]) || '';
+      if (modelInput && defModel) {
         modelInput.value = defModel;
       }
     };
@@ -45,12 +204,13 @@
       nameInput.removeAttribute('readonly');
       nameInput.classList.remove('opacity-60');
 
-      const engineSelect = document.getElementById('modal-crud-engine');
-      if (engineSelect) engineSelect.value = 'hermes';
-      renderCrudEngineModelPicks('hermes');
-
+      const preferredEng = getCrudPreferredEngine();
+      populateCrudEngineOptions(preferredEng, false);
+      applyCrudEngineUI(preferredEng);
+      const defModel = (window.engineDefaultsMap && window.engineDefaultsMap[preferredEng]) || (globalModelConfig && globalModelConfig.default) || '';
       document.getElementById('modal-crud-role').value = '';
-      document.getElementById('modal-crud-model').value = 'abacus/gemini-3.8-flash';
+      document.getElementById('modal-crud-model').value = defModel;
+      renderCrudEngineModelPicks(preferredEng);
       document.getElementById('modal-crud-fallback').value = '';
       setCrudColor('#10b981', 'orchestrator');
       document.getElementById('modal-crud-voice-gender').value = 'female';
@@ -81,13 +241,13 @@
       nameInput.removeAttribute('readonly');
       nameInput.classList.remove('opacity-60');
 
-      const resolvedEng = (cfg?.engine || ag?.engine || 'hermes').toLowerCase();
-      const engineSelect = document.getElementById('modal-crud-engine');
-      if (engineSelect) engineSelect.value = resolvedEng;
-      renderCrudEngineModelPicks(resolvedEng);
+      const resolvedEng = (cfg?.engine || ag?.engine || getCrudPreferredEngine()).toLowerCase();
+      populateCrudEngineOptions(resolvedEng, true);
+      applyCrudEngineUI(resolvedEng);
 
       document.getElementById('modal-crud-role').value = cfg?.role || ag?.role || '';
       document.getElementById('modal-crud-model').value = cfg?.model || ag?.model || (window.engineDefaultsMap && window.engineDefaultsMap[resolvedEng]) || '';
+      renderCrudEngineModelPicks(resolvedEng);
       const fbs = cfg?.fallback_models || (cfg?.fallback_model ? [cfg.fallback_model] : []);
       document.getElementById('modal-crud-fallback').value = fbs[0] || '';
       setCrudColor(ag?.color || '#10b981', ag?.theme || 'orchestrator');
@@ -194,8 +354,8 @@
 
         closeAgentCrudModal();
         await loadModelsConfig();
-        loadFleetMetrics();
-        if (activeTab === 'roster') renderFleetRoster();
+        if (typeof loadFleetMetrics === 'function') loadFleetMetrics();
+        if (activeTab === 'roster' && typeof renderFleetRoster === 'function') renderFleetRoster();
       } catch (e) {
         alert('Error: ' + e);
       }
@@ -218,8 +378,8 @@
         alert(`Agent '${origName}' decommissioned. Workstation cleared and workspace archived.`);
         closeAgentCrudModal();
         await loadModelsConfig();
-        loadFleetMetrics();
-        if (activeTab === 'roster') renderFleetRoster();
+        if (typeof loadFleetMetrics === 'function') loadFleetMetrics();
+        if (activeTab === 'roster' && typeof renderFleetRoster === 'function') renderFleetRoster();
       } catch (e) {
         alert('Error: ' + e);
       }

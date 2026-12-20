@@ -610,6 +610,190 @@
       color: #22d3ee;
     }
 
+    /* --- AgentFloor 3D Spatial Projected Nameplates & Zone Badges --- */
+    .floor3d-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 9999px;
+      background: rgba(13, 16, 23, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      font-size: 9.5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease, border-color 0.15s ease, background-color 0.15s ease;
+      will-change: transform;
+      user-select: none;
+    }
+    .floor3d-label:hover {
+      background: rgba(19, 25, 38, 0.96);
+      border-color: rgba(56, 189, 248, 0.55);
+      z-index: 15;
+    }
+    .floor3d-room-label {
+      padding: 3.5px 9px;
+      background: rgba(9, 14, 24, 0.92);
+      border-color: rgba(56, 189, 248, 0.42);
+      font-size: 10.5px;
+      z-index: 6;
+    }
+    .floor3d-holo-label {
+      background: rgba(8, 28, 42, 0.82);
+      border-color: rgba(34, 211, 238, 0.45);
+      border-style: dashed;
+      font-size: 9px;
+    }
+    .floor3d-holo-compact {
+      opacity: 0.72;
+      padding: 1.5px 5px;
+    }
+    .floor3d-holo-compact:hover {
+      opacity: 1;
+    }
+    .floor3d-teammate-label {
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+    .floor3d-zone-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(9, 11, 15, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #94a3b8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      will-change: transform;
+    }
+    .floor3d-zone-label:hover {
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .floor3d-teammate-zone {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.32);
+    }
+    /* Smart Label Density: Minimal dot+name at overview distance; reveal full badges on hover or zoom/isolate */
+    .floor3d-labels-minimal .floor3d-meta {
+      display: none;
+    }
+    .floor3d-labels-minimal .floor3d-label:hover .floor3d-meta {
+      display: inline-flex;
+    }
+    .floor3d-labels-minimal .floor3d-zone-label {
+      opacity: 0.65;
+      font-size: 8px;
+      padding: 1.5px 5px;
+    }
+    .floor3d-labels-off .floor3d-label,
+    .floor3d-labels-off .floor3d-zone-label {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .floor3d-level-badge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(9, 13, 21, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #cbd5e1;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      will-change: transform;
+      user-select: none;
+      z-index: 8;
+    }
+    .floor3d-level-badge:hover {
+      background: rgba(15, 23, 38, 0.96);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #ffffff;
+    }
+    .floor3d-level-badge-l3 {
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    .floor3d-level-badge-l3:hover {
+      border-color: rgba(52, 211, 153, 0.85);
+    }
+    .floor3d-bridge-badge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2.5px 7px;
+      border-radius: 9999px;
+      background: rgba(6, 36, 28, 0.90);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      will-change: transform;
+      z-index: 12;
+    }
+    .floor3d-commander-badge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 9999px;
+      background: rgba(8, 22, 38, 0.94);
+      border: 1px solid rgba(252, 211, 77, 0.65);
+      color: #fef3c7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 22px rgba(56, 189, 248, 0.35);
+      will-change: transform;
+      z-index: 18;
+    }
+
 
 
 

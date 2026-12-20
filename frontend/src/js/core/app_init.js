@@ -101,6 +101,9 @@
             return;
           }
           if (payload.type === 'agent_state') {
+            if (window.Floor3D && typeof window.Floor3D.onLiveEvent === 'function') {
+              window.Floor3D.onLiveEvent('agent_state', payload.data);
+            }
             const ag = agents.find(a => a.name.toLowerCase() === payload.data.agent.toLowerCase());
             if (ag) {
               ag.state = payload.data.state;
@@ -148,6 +151,9 @@
             }
           } else if (payload.type && payload.type.startsWith('war_room')) {
             // BL-CHAT-18: Multi-Agent Conference War Room Transcript Bus & Choreography
+            if (window.Floor3D && typeof window.Floor3D.onLiveEvent === 'function') {
+              window.Floor3D.onLiveEvent(payload.type, payload.data || payload);
+            }
             if (typeof handleWarRoomWebSocketEvent === 'function') {
               handleWarRoomWebSocketEvent(payload);
             }

@@ -1,83 +1,123 @@
-<div id="tab-floor" class="hidden flex flex-col gap-2.5 flex-1 min-h-0 h-full overflow-hidden">
+<div id="tab-floor" class="hidden flex flex-col gap-2 flex-1 min-h-0 h-full overflow-hidden">
       
-      <!-- Top Single-Row Obsidian Glass Control Header -->
-      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-white/[0.06] shrink-0">
-        <!-- Left: Title + Inline Hermes Synced Status -->
-        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-          <h1 class="text-[18px] font-semibold text-white tracking-tight">AgentFloor</h1>
-          <div id="hermes-runtime-banner" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#11141b] border border-white/[0.08] text-[11px] text-slate-300">
-            <span id="runtime-status-dot" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
-            <span id="runtime-status-text" class="truncate max-w-[260px] sm:max-w-[380px]">Connecting to live agent telemetry...</span>
-            <span id="runtime-active-badge" class="hidden sm:inline-flex items-center gap-1 text-[10.5px] text-slate-400 font-mono border-l border-white/[0.08] pl-2">
-              <span>Scanning turns...</span>
+      <!-- Top Single-Row Responsive Obsidian Glass Control Header (Zero Clipping at 1024px–1920px+) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] shrink-0">
+        <!-- Left: Title + Compact Live Telemetry Dot/Pill -->
+        <div class="flex items-center gap-2 min-w-0 shrink">
+          <h1 class="text-[17px] font-semibold text-white tracking-tight shrink-0">AgentFloor</h1>
+          <div id="hermes-runtime-banner" class="hidden xl:inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#11141b] border border-white/[0.08] text-[10.5px] text-slate-300 min-w-0">
+            <span id="runtime-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0"></span>
+            <span id="runtime-status-text" class="truncate max-w-[140px] 2xl:max-w-[210px]">Standby</span>
+            <span id="runtime-active-badge" class="hidden 2xl:inline-flex items-center gap-1 text-[10px] text-slate-400 font-mono border-l border-white/[0.08] pl-2">
+              <span>Standby</span>
             </span>
           </div>
           <span id="floor-activity-status" class="hidden">Checking fleet status...</span>
         </div>
 
-        <!-- Right: Clean Monochrome Thin-Stroke Controls -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-          <!-- Theme Selector -->
-          <select id="select-floor-theme" onchange="changeFloorTheme(this.value)" class="h-8 bg-[#11141b] hover:bg-white/[0.05] border border-white/[0.08] text-slate-200 text-[11.5px] font-medium px-2.5 rounded-lg focus:outline-none cursor-pointer transition" title="Select Office Color & Material Theme">
-            <option value="techloft" class="bg-[#11141b] text-slate-200">Tech Loft Oak</option>
-            <option value="cyberpunk" class="bg-[#11141b] text-slate-200">Cyberpunk Dark</option>
-            <option value="retro8bit" class="bg-[#11141b] text-slate-200">Retro 8-Bit</option>
-            <option value="executive" class="bg-[#11141b] text-slate-200">Executive Penthouse</option>
-          </select>
-
-          <!-- Room Visualization Mode Dropdown -->
-          <select id="select-floor-view-mode" onchange="setFloorViewMode(this.value)" class="h-8 bg-[#11141b] hover:bg-white/[0.05] border border-white/[0.08] text-slate-200 text-[11.5px] font-medium px-2.5 rounded-lg focus:outline-none cursor-pointer transition" title="Switch Room & Agent Visualization Engine">
-            <option value="hd_loft" class="bg-[#11141b] text-slate-200">Pixel Loft (HD)</option>
-            <option value="2d" class="bg-[#11141b] text-slate-200">2D Blueprint</option>
-            <option value="3d" class="bg-[#11141b] text-slate-200">3D Voxel (Iso)</option>
-          </select>
-
-          <!-- 3D Iso Camera Rotate Button (Shown only in 3D Voxel mode) -->
-          <button type="button" id="btn-iso-rotate" onclick="rotateIsoCamera()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono font-semibold transition text-slate-200 cursor-pointer hidden" title="Rotate Isometric Voxel Camera 90°">0°</button>
-
-          <!-- Quiet 3-Icon Simulation Triggers -->
-          <div class="flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg p-0.5 gap-0.5">
-            <button type="button" onclick="triggerGossipSimulation()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Water Cooler Break (Send idle agents to break room)">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+        <!-- Right: Compact Multi-Level & Camera Controls (Guaranteed No Cut-Off) -->
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <!-- 2-Pill Engine Switcher -->
+          <div class="inline-flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg p-0.5 gap-0.5" title="Switch Visualization Engine">
+            <button type="button" id="btn-floor-mode-3d" onclick="setFloorViewMode('3d_spatial')" class="h-7 px-2 rounded-md text-[11px] font-medium transition bg-white/[0.14] text-white cursor-pointer">
+              3D
             </button>
-            <button type="button" onclick="triggerRestroomBreak()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Restroom Break (Send idle agent to restroom annex)">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h20"/><path d="M13 20V4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16"/></svg>
-            </button>
-            <button type="button" onclick="resetAllToWork()" class="w-7 h-7 rounded-md hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer" title="Back to Desks (Return all agents to primary workstations)">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <button type="button" id="btn-floor-mode-loft" onclick="setFloorViewMode('hd_loft')" class="h-7 px-2 rounded-md text-[11px] font-medium transition text-slate-400 hover:text-white cursor-pointer">
+              Loft
             </button>
           </div>
 
-          <!-- Voice & Shouts Controls -->
-          <button type="button" id="btn-floor-bidir-voice" onclick="toggleHandsFreeVoice()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer" title="Switch ON/OFF continuous bi-directional voice chat between you and agents">
-            <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            <span id="floor-bidir-label" class="hidden xl:inline text-slate-300">Bi-Direct</span>
-            <span id="floor-bidir-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          <!-- Multi-Level Floor Isolator (All | L1 | L2 | L3 — L3 auto-hidden on OSS) -->
+          <div id="floor3d-level-controls" class="inline-flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg p-0.5 gap-0.5" title="Isolate Building Level">
+            <button type="button" data-level="all" onclick="window.Floor3D && window.Floor3D.setActiveLevel('all')" class="floor3d-level-btn h-7 px-2 rounded-md text-[10.5px] font-mono font-medium transition bg-white/[0.14] text-white cursor-pointer">All</button>
+            <button type="button" data-level="L1" onclick="window.Floor3D && window.Floor3D.setActiveLevel('L1')" class="floor3d-level-btn h-7 px-2 rounded-md text-[10.5px] font-mono font-medium transition text-slate-400 hover:text-white cursor-pointer" title="L1: Fleet Desks & Compute Bay">L1</button>
+            <button type="button" data-level="L2" onclick="window.Floor3D && window.Floor3D.setActiveLevel('L2')" class="floor3d-level-btn h-7 px-2 rounded-md text-[10.5px] font-mono font-medium transition text-slate-400 hover:text-white cursor-pointer" title="L2: War Room Holographic Arena">L2</button>
+            <button type="button" id="btn-floor-level-L3" data-level="L3" onclick="window.Floor3D && window.Floor3D.setActiveLevel('L3')" class="floor3d-level-btn hidden h-7 px-2 rounded-md text-[10.5px] font-mono font-medium transition text-emerald-300/80 hover:text-emerald-200 cursor-pointer" title="L3: AI Teammates Penthouse">L3</button>
+          </div>
+
+          <!-- Smart Label Density Cycle (Smart | All | Off) -->
+          <button type="button" id="btn-floor3d-labels" onclick="window.Floor3D && window.Floor3D.cycleLabelDensity()" class="h-8 px-2 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 border border-white/[0.08] text-[10.5px] font-mono flex items-center gap-1 transition cursor-pointer" title="Cycle 3D Label Density: Smart (Minimal/Hover) → All → Off">
+            <span class="text-slate-400">Labels:</span>
+            <span id="floor3d-labels-mode-text" class="text-cyan-300 font-semibold">Smart</span>
           </button>
 
-          <button type="button" id="btn-shouts-filter" onclick="cycleShoutsAudioMode()" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer" title="Toggle situational agent voice announcements: ALL | CRITICAL ONLY | MUTED">
-            <span id="shouts-filter-icon" class="inline-flex items-center text-slate-400">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-            </span>
-            <span class="text-slate-400 hidden xl:inline">Shouts:</span>
-            <span id="shouts-filter-label" class="font-semibold text-emerald-400">ALL</span>
-          </button>
+          <!-- Compact Camera Presets + Auto-Orbit -->
+          <div id="floor3d-cam-controls" class="inline-flex items-center bg-[#11141b] border border-white/[0.08] rounded-lg p-0.5 gap-0.5">
+            <button type="button" data-preset="iso" onclick="window.Floor3D && window.Floor3D.setCameraPreset('iso')" class="floor3d-preset-btn h-7 px-1.5 rounded-md text-[10.5px] font-mono font-medium transition bg-white/[0.14] text-white cursor-pointer" title="Isometric Tower View">Iso</button>
+            <button type="button" data-preset="top" onclick="window.Floor3D && window.Floor3D.setCameraPreset('top')" class="floor3d-preset-btn h-7 px-1.5 rounded-md text-[10.5px] font-mono font-medium transition text-slate-400 hover:text-white cursor-pointer" title="Top-Down View">Top</button>
+            <button type="button" data-preset="fit" onclick="window.Floor3D && window.Floor3D.setCameraPreset('fit')" class="floor3d-preset-btn h-7 px-1.5 rounded-md text-[10.5px] font-mono font-medium transition text-slate-400 hover:text-white cursor-pointer" title="Reset & Fit Camera">Fit</button>
+            <button type="button" id="btn-floor3d-fpv" data-preset="fpv" onclick="window.Floor3D && window.Floor3D.toggleFirstPerson()" class="floor3d-preset-btn h-7 px-1.5 rounded-md text-[10.5px] font-mono font-medium transition text-slate-400 hover:text-white cursor-pointer" title="1st-Person Walkthrough (V)">1st</button>
+            <button type="button" onclick="window.Floor3D && window.Floor3D.zoomStep(-1)" class="h-7 w-6 rounded-md text-[12px] font-mono font-semibold text-slate-300 hover:text-white hover:bg-white/[0.08] cursor-pointer" title="Zoom In">+</button>
+            <button type="button" onclick="window.Floor3D && window.Floor3D.zoomStep(1)" class="h-7 w-6 rounded-md text-[12px] font-mono font-semibold text-slate-300 hover:text-white hover:bg-white/[0.08] cursor-pointer" title="Zoom Out">−</button>
+            <button type="button" id="btn-floor3d-orbit" onclick="window.Floor3D && window.Floor3D.toggleAutoOrbit()" class="h-7 w-7 rounded-md text-slate-400 hover:text-white border border-transparent flex items-center justify-center transition cursor-pointer" title="Toggle Smooth Auto-Orbit">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+          </div>
 
-          <!-- Pop Out Fullscreen in New Tab -->
-          <a id="btn-floor-popout" href="/?popout=floor#floor" target="_blank" rel="noopener noreferrer" class="h-8 px-2.5 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-[11.5px] font-medium flex items-center gap-1.5 transition cursor-pointer no-underline" title="Open AgentFloor Fullscreen in a new browser tab">
+          <!-- Compact Settings & Simulation Overflow Menu (Fleet Filter, Theme, Voice, Shouts, Simulations) -->
+          <div class="relative" id="floor-overflow-wrapper">
+            <button type="button" onclick="toggleFloorOverflowMenu(event)" class="h-8 w-8 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] flex items-center justify-center transition cursor-pointer" title="Floor Settings, Theme, Audio & Simulation Actions">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </button>
+            <div id="floor-overflow-menu" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-1.5 w-60 bg-[#11141b]/95 backdrop-blur-xl border border-white/[0.12] rounded-xl shadow-2xl p-2.5 z-40 text-[11.5px] text-slate-200 flex flex-col gap-2">
+              <div class="flex flex-col gap-1">
+                <label class="text-[9.5px] font-mono uppercase tracking-wider text-slate-400">Fleet Scope</label>
+                <select id="select-floor-fleet-filter" onchange="window.Floor3D && window.Floor3D.setFleetFilter(this.value)" class="h-8 bg-[#090b0f] border border-white/[0.1] text-slate-200 text-[11px] font-medium px-2 rounded-lg focus:outline-none cursor-pointer">
+                  <option value="all" class="bg-[#11141b]">All Fleets</option>
+                  <option value="current" class="bg-[#11141b]">Current Fleet Only</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-[9.5px] font-mono uppercase tracking-wider text-slate-400">Visual Theme</label>
+                <select id="select-floor-theme" onchange="changeFloorTheme(this.value)" class="h-8 bg-[#090b0f] border border-white/[0.1] text-slate-200 text-[11px] font-medium px-2 rounded-lg focus:outline-none cursor-pointer">
+                  <option value="obsidian" class="bg-[#11141b]">Obsidian Space</option>
+                  <option value="techloft" class="bg-[#11141b]">Tech Loft Oak</option>
+                  <option value="cyberpunk" class="bg-[#11141b]">Cyberpunk Dark</option>
+                  <option value="executive" class="bg-[#11141b]">Executive Gold</option>
+                </select>
+              </div>
+              <div class="border-t border-white/[0.07] pt-2 flex items-center gap-1.5">
+                <button type="button" id="btn-floor-bidir-voice" onclick="toggleHandsFreeVoice()" class="flex-1 h-8 px-2 rounded-lg bg-[#090b0f] hover:bg-white/[0.07] text-slate-300 border border-white/[0.08] text-[10.5px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer">
+                  <span id="floor-bidir-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                  <span id="floor-bidir-label">Bi-Direct</span>
+                </button>
+                <button type="button" id="btn-shouts-filter" onclick="cycleShoutsAudioMode()" class="flex-1 h-8 px-2 rounded-lg bg-[#090b0f] hover:bg-white/[0.07] text-slate-300 border border-white/[0.08] text-[10.5px] font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                  <span id="shouts-filter-icon" class="text-slate-400">🔊</span>
+                  <span id="shouts-filter-label" class="font-semibold text-emerald-400">ALL</span>
+                </button>
+              </div>
+              <div class="border-t border-white/[0.07] pt-1.5 flex flex-col gap-0.5">
+                <button type="button" onclick="triggerGossipSimulation(); closeFloorOverflowMenu();" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] flex items-center gap-2 transition cursor-pointer">
+                  <span>☕</span> <span>Water Cooler Break</span>
+                </button>
+                <button type="button" onclick="triggerRestroomBreak(); closeFloorOverflowMenu();" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] flex items-center gap-2 transition cursor-pointer">
+                  <span>🚶</span> <span>Wellness Break</span>
+                </button>
+                <button type="button" onclick="resetAllToWork(); closeFloorOverflowMenu();" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] flex items-center gap-2 transition cursor-pointer">
+                  <span>💻</span> <span>Back to Desks</span>
+                </button>
+                <button type="button" onclick="window.Floor3D && window.Floor3D.refresh(); closeFloorOverflowMenu();" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] flex items-center gap-2 text-cyan-300 transition cursor-pointer">
+                  <span>🔄</span> <span>Sync Live Floor Now</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pop Out Fullscreen Wallboard -->
+          <a id="btn-floor-popout" href="/?popout=floor#floor" target="_blank" rel="noopener noreferrer" class="h-8 px-2 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition cursor-pointer no-underline" title="Open Fullscreen Wallboard Mode in a new tab">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
-            <span class="hidden lg:inline">Pop Out</span>
+            <span class="hidden 2xl:inline">Pop Out</span>
           </a>
 
-          <!-- Primary White CTA -->
-          <button type="button" onclick="triggerBriefingSimulation()" class="h-8 px-3.5 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-[12px] font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap" title="Convene all agents at the Mission Briefing Board">
+          <!-- Primary White CTA (Always 100% Visible) -->
+          <button type="button" onclick="triggerBriefingSimulation()" class="h-8 px-3 rounded-lg bg-slate-100 hover:bg-white text-[#090b0f] text-[11.5px] font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap" title="Convene all specialists on L1">
             <span>Team Briefing</span>
           </button>
         </div>
       </div>
 
-      <!-- Empty Fleet Notice Banner (Shown when 0 agents are deployed) -->
-      <div id="floor-empty-agents-banner" class="hidden bg-[#11141b] border border-amber-500/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <!-- Empty Fleet Notice Banner -->
+      <div id="floor-empty-agents-banner" class="hidden bg-[#11141b] border border-amber-500/40 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-2.5 text-xs text-amber-200">
           <span><strong>No active agents set.</strong> Deploy a Native Agent or CLI specialist to populate AgentFloor.</span>
         </div>
@@ -86,13 +126,64 @@
         </button>
       </div>
 
-      <!-- Viewport-Locked Hero Virtual Office Stage (Fits 100% in window without scrolling) -->
-      <div class="relative flex-1 min-h-0 w-full bg-[#0d1016] rounded-2xl overflow-hidden border border-white/[0.08] shadow-2xl flex justify-center items-center select-none p-2">
-        <canvas id="officeCanvas" width="1040" height="540" class="w-full h-full object-contain cursor-pointer block"></canvas>
-        <div id="canvas-tooltip" class="absolute pointer-events-none bg-[#11141b]/95 text-slate-100 text-[11px] px-3 py-1.5 rounded-lg border border-white/[0.1] hidden shadow-xl font-mono backdrop-blur-md"></div>
+      <!-- Viewport-Locked Hero Stage (Fits 100% in window without scrolling) -->
+      <div class="relative flex-1 min-h-0 w-full bg-[#090b0f] rounded-2xl overflow-hidden border border-white/[0.08] shadow-2xl flex justify-center items-center select-none">
 
-        <!-- Floating Obsidian Glass Inspector Overlay (Never pushes viewport to scroll) -->
-        <div id="canvas-inspector-drawer" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[460px] max-w-[calc(100%-1.5rem)] bg-[#11141b]/95 backdrop-blur-xl border border-white/[0.12] rounded-2xl p-4 shadow-2xl select-text transition-all z-20">
+        <!-- 3D Multi-Level Glass Command Building (Three.js WebGL2 Default) -->
+        <div id="floor-3d-wrapper" class="relative w-full h-full">
+          <div id="floor-3d-stage" class="w-full h-full"></div>
+          <div id="floor-3d-labels" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+          <!-- Top-Left Active Room Spotlight Chip -->
+          <div id="floor3d-spotlight-chip" class="hidden absolute top-3 left-3 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#11141b]/90 backdrop-blur-md border border-cyan-500/40 text-[11px] text-cyan-200 shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span>Spotlight: <strong id="floor3d-spotlight-label" class="text-white"></strong></span>
+            <button type="button" onclick="window.Floor3D && window.Floor3D.clearSpotlight()" class="ml-1 text-slate-400 hover:text-white font-semibold cursor-pointer">&times;</button>
+          </div>
+
+          <!-- Bottom-Left 1st-Person Walkthrough HUD -->
+          <div id="floor3d-fpv-hud" class="hidden absolute bottom-3 left-3 z-20 flex flex-col gap-1.5">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#11141b]/92 backdrop-blur-xl border border-cyan-500/35 text-[10.5px] font-mono text-slate-200 shadow-xl">
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold" id="floor3d-fpv-level">L1</span>
+              <button type="button" id="floor3d-fpv-up" onclick="window.Floor3D && window.Floor3D.stepFpvFloor(1)" class="h-6 w-6 rounded bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 flex items-center justify-center cursor-pointer" title="Floor Up">↑</button>
+              <button type="button" id="floor3d-fpv-down" onclick="window.Floor3D && window.Floor3D.stepFpvFloor(-1)" class="h-6 w-6 rounded bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 flex items-center justify-center cursor-pointer" title="Floor Down">↓</button>
+              <span class="hidden md:inline text-slate-400 px-1">WASD Move · Drag Look · Shift Run · 1-3 Floor</span>
+              <button type="button" onclick="window.Floor3D && window.Floor3D.exitFirstPerson()" class="ml-0.5 px-2 py-0.5 rounded-md bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-semibold cursor-pointer" title="Exit 1st-Person (Esc)">Exit</button>
+            </div>
+            <!-- Compact Touch D-Pad (Mobile / Tablet) -->
+            <div class="sm:hidden inline-grid grid-cols-3 gap-1 w-[108px] p-1 rounded-xl bg-[#11141b]/88 backdrop-blur-md border border-white/[0.1] shadow-lg select-none">
+              <span></span>
+              <button type="button" onpointerdown="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,1)" onpointerup="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointercancel="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointerleave="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" class="h-8 rounded bg-white/[0.08] active:bg-cyan-500/30 text-white text-xs flex items-center justify-center">▲</button>
+              <span></span>
+              <button type="button" onpointerdown="window.Floor3D&&window.Floor3D.setFpvTouchMove(-1,0)" onpointerup="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointercancel="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointerleave="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" class="h-8 rounded bg-white/[0.08] active:bg-cyan-500/30 text-white text-xs flex items-center justify-center">◀</button>
+              <button type="button" onpointerdown="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,-1)" onpointerup="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointercancel="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointerleave="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" class="h-8 rounded bg-white/[0.08] active:bg-cyan-500/30 text-white text-xs flex items-center justify-center">▼</button>
+              <button type="button" onpointerdown="window.Floor3D&&window.Floor3D.setFpvTouchMove(1,0)" onpointerup="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointercancel="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" onpointerleave="window.Floor3D&&window.Floor3D.setFpvTouchMove(0,0)" class="h-8 rounded bg-white/[0.08] active:bg-cyan-500/30 text-white text-xs flex items-center justify-center">▶</button>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Collapsible Live Activity Pill (Starts Collapsed so Building stays 100% Unobstructed) -->
+          <div id="floor3d-ticker-card" class="absolute bottom-3 right-3 z-20 max-w-[300px] bg-[#11141b]/88 backdrop-blur-xl border border-white/[0.1] rounded-xl px-3 py-1.5 shadow-xl">
+            <div class="flex items-center justify-between gap-3 text-[10px] font-mono text-slate-400 uppercase tracking-wider">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Live Activity</span>
+              </span>
+              <button type="button" id="floor3d-ticker-toggle" onclick="window.Floor3D && window.Floor3D.toggleTicker()" class="text-slate-300 hover:text-white cursor-pointer">Expand</button>
+            </div>
+            <div id="floor3d-ticker-body" class="hidden mt-1.5 pt-1.5 border-t border-white/[0.07] w-[260px]">
+              <div id="floor3d-ticker-list" class="flex flex-col gap-1 text-[10.5px] font-mono text-slate-300">
+                <div class="text-slate-500">All fleets nominal · Listening for live turns...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pixel Loft (HD) 2D Canvas (1-Click Toggle & Automatic WebGL Fallback) -->
+        <canvas id="officeCanvas" width="1040" height="540" class="hidden w-full h-full object-contain cursor-pointer block p-2"></canvas>
+        <div id="canvas-tooltip" class="absolute pointer-events-none bg-[#11141b]/95 text-slate-100 text-[11px] px-3 py-1.5 rounded-lg border border-white/[0.1] hidden shadow-xl font-mono backdrop-blur-md z-30"></div>
+
+        <!-- Floating Obsidian Glass Actionable Inspector Overlay -->
+        <div id="canvas-inspector-drawer" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[460px] max-w-[calc(100%-1.5rem)] bg-[#11141b]/95 backdrop-blur-xl border border-white/[0.12] rounded-2xl p-4 shadow-2xl select-text transition-all z-30">
           <div class="flex justify-between items-start gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
               <span id="inspector-icon" class="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-sm text-slate-200 shrink-0">🏛️</span>
@@ -101,7 +192,7 @@
                   <h3 id="inspector-title" class="font-semibold text-sm text-white truncate">INSPECTOR</h3>
                   <span id="inspector-badge" class="text-[9.5px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">ACTIVE</span>
                 </div>
-                <p id="inspector-subtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">Click any room, whiteboard, or workstation to inspect.</p>
+                <p id="inspector-subtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">Click any specialist, hologram, or War Room pod to inspect.</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -111,23 +202,20 @@
               <button type="button" onclick="closeInspectorDrawer()" class="text-slate-400 hover:text-white text-lg leading-none p-1 cursor-pointer">&times;</button>
             </div>
           </div>
-          <div id="inspector-content" class="mt-3 pt-3 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px] font-mono max-h-36 overflow-y-auto custom-scrollbar">
-            <!-- Populated dynamically with selectable text -->
-          </div>
+          <div id="inspector-content" class="mt-3 pt-3 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono max-h-44 overflow-y-auto custom-scrollbar"></div>
         </div>
       </div>
 
-      <!-- Compact Bottom Legend Strip -->
+      <!-- Compact Single-Line Bottom Legend Strip -->
       <div class="flex flex-wrap justify-between items-center text-[11px] text-slate-400 gap-3 px-1 shrink-0">
         <div class="flex flex-wrap items-center gap-3.5">
-          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Working</span>
-          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Strolling</span>
-          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Phone</span>
-          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> Snoozing</span>
-          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-pink-400"></span> Whistling</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span> L1 Operations</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> L2 War Rooms</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> L3 Teammates</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Awaiting @user</span>
         </div>
         <div class="text-[11px] text-slate-500 hidden sm:block">
-          Click any desk or whiteboard to inspect &amp; chat
+          Drag to orbit · Scroll to zoom · Click L1/L2/L3 to isolate floor · Hover pill for details
         </div>
       </div>
 

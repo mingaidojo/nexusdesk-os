@@ -30,6 +30,29 @@ const CONFERENCE_CHAIR_SLOTS = [
 
 // --- BL-AGF-10: AgentFloor Thematic Styling Engine ---
 const FLOOR_THEMES = {
+  obsidian: {
+    id: 'obsidian',
+    name: 'Obsidian Space',
+    floorBase: '#0d1118',
+    floorTile: '#151c29',
+    wallBorder: '#38bdf8',
+    wallFill: '#141a24',
+    wallHighlight: '#38bdf8',
+    execCarpet: '#101622',
+    execRug: '#0c121c',
+    execPlaqueBorder: '#38bdf8',
+    execPlaqueText: '#7dd3fc',
+    confCarpet: '#0e1420',
+    confBorder: '#38bdf8',
+    breakCarpet: '#111824',
+    restroomCarpet: '#0b121e',
+    restroomTile: '#162234',
+    deskTop: '#161e2e',
+    deskBorder: '#38bdf8',
+    deskLead: '#0f2736',
+    chairColor: '#0c1320',
+    chairBack: '#38bdf8'
+  },
   cyberpunk: {
     id: 'cyberpunk',
     name: 'Cyberpunk Dark',
@@ -124,8 +147,8 @@ const FLOOR_THEMES = {
   }
 };
 
-let activeFloorTheme = localStorage.getItem('nexusdesk_floor_theme_v2') || 'techloft';
-let floorViewMode = localStorage.getItem('nexusdesk_floor_view_mode_v2') || 'hd_loft'; // 'hd_loft', '2d', '2.5d', '3d'
+let activeFloorTheme = localStorage.getItem('nexusdesk_floor_theme_v3') || 'obsidian';
+let floorViewMode = localStorage.getItem('nexusdesk_floor_view_mode_v3') || '3d_spatial'; // '3d_spatial' (default Three.js) | 'hd_loft' (Pixel Loft HD)
 let currentIsoRot = parseInt(localStorage.getItem('nexusdesk_iso_rot') || '0', 10);
 let cachedStaticBuffer = null;
 
@@ -164,52 +187,81 @@ function rotateIsoCamera() {
 function changeFloorTheme(themeKey) {
   if (FLOOR_THEMES[themeKey]) {
     activeFloorTheme = themeKey;
+    localStorage.setItem('nexusdesk_floor_theme_v3', themeKey);
     localStorage.setItem('nexusdesk_floor_theme_v2', themeKey);
     localStorage.setItem('nexusdesk_floor_theme', themeKey);
     invalidateIsoBuffer();
     const sel = document.getElementById('select-floor-theme');
     if (sel) sel.value = themeKey;
+    if (window.Floor3D && typeof window.Floor3D.applyTheme === 'function') {
+      window.Floor3D.applyTheme(themeKey);
+    }
   }
 }
 
 function setFloorViewMode(mode) {
-  if (['hd_loft', '2d', '2.5d', '3d', 'iso'].includes(mode)) {
-    floorViewMode = (mode === 'iso') ? '3d' : mode;
-    localStorage.setItem('nexusdesk_floor_view_mode_v2', floorViewMode);
-    localStorage.setItem('nexusdesk_floor_view_mode', floorViewMode);
-    invalidateIsoBuffer();
-    updateViewModeUI();
+  const normalized = (mode === 'hd_loft') ? 'hd_loft' : '3d_spatial';
+  floorViewMode = normalized;
+  localStorage.setItem('nexusdesk_floor_view_mode_v3', floorViewMode);
+  localStorage.setItem('nexusdesk_floor_view_mode_v2', floorViewMode);
+  invalidateIsoBuffer();
+  updateViewModeUI();
+  if (floorViewMode === '3d_spatial') {
+    if (window.Floor3D && typeof window.Floor3D.activate === 'function') {
+      window.Floor3D.activate();
+    }
+  } else {
+    if (window.Floor3D && typeof window.Floor3D.deactivate === 'function') {
+      window.Floor3D.deactivate();
+    }
+    if (typeof startOfficeCanvasLoop === 'function') {
+      startOfficeCanvasLoop();
+    }
   }
 }
 
-function updateViewModeUI() {
-  const selView = document.getElementById('select-floor-view-mode');
-  if (selView && ['hd_loft', '2d', '3d'].includes(floorViewMode)) {
-    selView.value = floorViewMode;
-  }
+function toggleFloorOverflowMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('floor-overflow-menu');
+  if (menu) menu.classList.toggle('hidden');
+}
 
-  const b2d = document.getElementById('btn-view-2d');
-  const b25d = document.getElementById('btn-view-25d');
-  const b3d = document.getElementById('btn-view-3d');
-  const bRot = document.getElementById('btn-iso-rotate');
+function closeFloorOverflowMenu() {
+  const menu = document.getElementById('floor-overflow-menu');
+  if (menu) menu.classList.add('hidden');
+}
 
-  [b2d, b25d, b3d].filter(Boolean).forEach(b => {
-    b.className = 'px-2 py-1 rounded text-[10px] font-mono font-bold transition text-slate-400 hover:text-white cursor-pointer';
-  });
-
-  if (floorViewMode === '2d' || floorViewMode === 'hd_loft') {
-    if (b2d) b2d.className = 'px-2 py-1 rounded text-[10px] font-mono font-bold transition bg-cyan-950 text-cyan-300 border border-cyan-700/80 cursor-pointer';
-    if (bRot) bRot.classList.add('hidden');
-  } else if (floorViewMode === '2.5d') {
-    if (b25d) b25d.className = 'px-2 py-1 rounded text-[10px] font-mono font-bold transition bg-purple-950 text-purple-300 border border-purple-700/80 cursor-pointer';
-    if (bRot) bRot.classList.add('hidden');
-  } else {
-    if (b3d) b3d.className = 'px-2 py-1 rounded text-[10px] font-mono font-bold transition bg-amber-950 text-amber-300 border border-amber-700/80 cursor-pointer';
-    if (bRot) {
-      bRot.classList.remove('hidden');
-      bRot.textContent = `🔄 ${(currentIsoRot || 0) * 90}°`;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('floor-overflow-wrapper');
+    const menu = document.getElementById('floor-overflow-menu');
+    if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(e.target)) {
+      menu.classList.add('hidden');
     }
+  });
+}
+
+function updateViewModeUI() {
+  const is3D = (floorViewMode === '3d_spatial');
+  const btn3d = document.getElementById('btn-floor-mode-3d');
+  const btnLoft = document.getElementById('btn-floor-mode-loft');
+  const camControls = document.getElementById('floor3d-cam-controls');
+  const levelControls = document.getElementById('floor3d-level-controls');
+  const labelsBtn = document.getElementById('btn-floor3d-labels');
+
+  if (btn3d) {
+    btn3d.className = is3D
+      ? 'h-7 px-2 rounded-md text-[11px] font-medium transition bg-white/[0.14] text-white cursor-pointer'
+      : 'h-7 px-2 rounded-md text-[11px] font-medium transition text-slate-400 hover:text-white cursor-pointer';
   }
+  if (btnLoft) {
+    btnLoft.className = !is3D
+      ? 'h-7 px-2 rounded-md text-[11px] font-medium transition bg-white/[0.14] text-white cursor-pointer'
+      : 'h-7 px-2 rounded-md text-[11px] font-medium transition text-slate-400 hover:text-white cursor-pointer';
+  }
+  if (camControls) camControls.classList.toggle('hidden', !is3D);
+  if (levelControls) levelControls.classList.toggle('hidden', !is3D);
+  if (labelsBtn) labelsBtn.classList.toggle('hidden', !is3D);
 }
 
 // Map screen mouse event to floor world coordinates (accounts for hd_loft / 2.5D / 3D transforms)

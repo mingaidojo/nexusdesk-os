@@ -7,7 +7,21 @@
  * Part of the AgentFloor canvas subsystem (concatenated globally by frontend/build.py).
  */
 
+let _officeCanvasLoopActive = false;
+
+function startOfficeCanvasLoop() {
+  if (_officeCanvasLoopActive) return;
+  _officeCanvasLoopActive = true;
+  requestAnimationFrame(renderOfficeCanvas);
+}
+
 function renderOfficeCanvas() {
+  // Zero CPU overhead when 3D Spatial (Three.js) mode is active
+  if (floorViewMode === '3d_spatial') {
+    _officeCanvasLoopActive = false;
+    return;
+  }
+  _officeCanvasLoopActive = true;
   animFrame++;
   if (floorViewMode === '3d' || floorViewMode === 'iso') {
     renderIsoFloor(ctx);

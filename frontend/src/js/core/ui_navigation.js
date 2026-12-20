@@ -119,6 +119,11 @@
           footerEl.classList.remove('hidden');
           footerEl.classList.add('console-docked-footer');
         }
+        if (targetTab === 'floor' && typeof floorViewMode !== 'undefined' && floorViewMode === '3d_spatial') {
+          if (window.Floor3D && typeof window.Floor3D.activate === 'function') {
+            setTimeout(() => { window.Floor3D.activate(); window.Floor3D.resize(); }, 25);
+          }
+        }
       } else {
         document.documentElement.classList.remove('console-active-mode');
         document.body.classList.remove('console-active-mode');

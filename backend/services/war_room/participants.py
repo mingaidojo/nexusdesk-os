@@ -108,6 +108,8 @@ def get_all_conference_participants() -> List[Dict[str, Any]]:
             role_val = a.get("role", "Specialist Agent")
             ov = overrides.get(f"{inst_key.lower()}:{lower_name}") or overrides.get(lower_name)
             if isinstance(ov, dict):
+                if ov.get("name"):
+                    normalized_name = str(ov["name"]).strip()
                 if ov.get("model"):
                     model_val = ov["model"]
                 if ov.get("engine"):

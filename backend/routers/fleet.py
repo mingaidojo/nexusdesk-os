@@ -376,6 +376,8 @@ def get_fleet_status():
             role_val = a.get("role")
             ov = overrides.get(f"{key.lower()}:{a_name.lower()}") or overrides.get(a_name.lower())
             if isinstance(ov, dict):
+                if ov.get("name"):
+                    a_name = str(ov["name"]).strip()
                 if ov.get("model"):
                     model_val = ov["model"]
                 if ov.get("engine"):
@@ -423,16 +425,24 @@ def get_fleet_status():
                     def_name = eng_label if (not _lbl_first or _lbl_first.lower() == "default") else f"{_lbl_first} {eng_label.split()[0]}"
 
                 active_model = get_engine_active_model(eng_id, ctx["user"], agent_name=def_name)
-                ov = overrides.get(f"{key.lower()}:{def_name.lower()}") or overrides.get(def_name.lower()) or overrides.get(eng_id.lower())
+                ov_exact = overrides.get(f"{key.lower()}:{def_name.lower()}") or overrides.get(def_name.lower())
+                ov_eng = overrides.get(eng_id.lower())
+                display_name = def_name
                 role_str = f"Autonomous {eng_label} Specialist & Command Console"
-                if isinstance(ov, dict):
-                    if ov.get("model"):
-                        active_model = ov["model"]
-                    if ov.get("role"):
-                        role_str = ov["role"]
+                if isinstance(ov_eng, dict) and ov_eng.get("model"):
+                    active_model = ov_eng["model"]
+                if isinstance(ov_exact, dict):
+                    if ov_exact.get("name"):
+                        display_name = str(ov_exact["name"]).strip()
+                    if ov_exact.get("model"):
+                        active_model = ov_exact["model"]
+                    if ov_exact.get("role"):
+                        role_str = ov_exact["role"]
+                    if ov_exact.get("engine"):
+                        eng_id = ov_exact["engine"].lower().strip()
 
                 agents.append({
-                    "name": def_name,
+                    "name": display_name,
                     "role": role_str,
                     "model": active_model,
                     "fallback_model": None,

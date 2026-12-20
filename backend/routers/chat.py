@@ -367,6 +367,298 @@ def get_simulation_live_activity(request: Request, instance: Optional[str] = Que
     inst_key = resolve_instance_key(request, instance)
     return get_real_hermes_activity(inst_key)
 
+
+_floor_telemetry_cache: Dict[str, Any] = {"ts": 0.0, "payload": None}
+
+
+@router.get("/api/floor/telemetry")
+def get_floor_telemetry(request: Request, force: bool = Query(False)):
+    """Unified telemetry snapshot for AgentFloor 3D Spatial Command Center.
+    Aggregates cross-fleet agents, active War Rooms (with multi-room memberships),
+    running async/GPU tasks, and optional Pro AI Teammates (auto-omitted on OSS).
+    """
+    now = time.time()
+    if not force and _floor_telemetry_cache["payload"] and (now - _floor_telemetry_cache["ts"]) < 2.5:
+        return _floor_telemetry_cache["payload"]
+
+    from core.config import discover_instances, DATA_DIR
+    from services.war_room.participants import get_all_conference_participants, get_all_rooms, get_room_participants
+    from services.war_room.inquiries import get_room_inquiries
+
+    all_instances = discover_instances()
+    all_parts = get_all_conference_participants()
+
+    live_by_agent: Dict[str, Dict[str, Any]] = {}
+    for ikey in all_instances.keys():
+        try:
+            act = get_real_hermes_activity(ikey)
+            for aname, info in (act.get("active_agents") or {}).items():
+                live_by_agent[aname.lower()] = {
+                    "action": info.get("action", "Executing task"),
+                    "fleet": ikey,
+                    "ts": act.get("timestamp", now),
+                }
+        except Exception:
+            pass
+
+    from core.config import get_instance_user_context
+    fleets_map: Dict[str, Dict[str, Any]] = {}
+    for ikey, iinfo in all_instances.items():
+        engines_map = iinfo.get("engines") or {}
+        is_online = bool(iinfo.get("is_online")) or any(
+            bool(e.get("daemon_running")) for e in engines_map.values() if isinstance(e, dict)
+        )
+        try:
+            linux_user = get_instance_user_context(ikey, all_instances=all_instances).get("user") or ikey
+        except Exception:
+            linux_user = ikey
+        fleets_map[ikey] = {
+            "key": ikey,
+            "label": iinfo.get("label") or ikey,
+            "linux_user": linux_user,
+            "is_online": is_online,
+            "agents": [],
+        }
+
+    for p in all_parts:
+        fkey = p.get("instance") or p.get("fleet") or next(iter(fleets_map.keys()), "default")
+        if fkey not in fleets_map:
+            fleets_map[fkey] = {"key": fkey, "label": fkey, "is_online": True, "agents": []}
+        aname = p.get("name") or "Agent"
+        live_hit = live_by_agent.get(aname.lower())
+        fleets_map[fkey]["agents"].append({
+            "id": p.get("id") or aname.lower(),
+            "name": aname,
+            "role": p.get("role") or "Specialist Agent",
+            "engine": (p.get("engine") or "hermes").lower(),
+            "model": p.get("model") or "",
+            "color": p.get("color") or "#38bdf8",
+            "fleet": fkey,
+            "state": "working" if live_hit else "idle",
+            "action": live_hit["action"] if live_hit else "",
+            "workspace_dir": p.get("workspace_dir") or "",
+        })
+
+    bg_tasks: List[Dict[str, Any]] = []
+    bg_file = DATA_DIR / "war_room_bg_tasks.json"
+    if bg_file.is_file():
+        try:
+            raw_tasks = json.loads(bg_file.read_text(encoding="utf-8"))
+            if isinstance(raw_tasks, dict):
+                for k, v in raw_tasks.items():
+                    if isinstance(v, list):
+                        for item in v:
+                            if isinstance(item, dict) and str(item.get("status", "")).lower() in ("running", "queued", "in_progress"):
+                                bg_tasks.append({
+                                    "id": item.get("id") or "",
+                                    "room_id": item.get("room_id") or k,
+                                    "agent": item.get("agent") or "",
+                                    "status": item.get("status") or "running",
+                                    "description": (item.get("task_description") or item.get("description") or "")[:90],
+                                })
+                    elif isinstance(v, dict) and str(v.get("status", "")).lower() in ("running", "queued", "in_progress"):
+                        bg_tasks.append({
+                            "id": v.get("id") or k,
+                            "room_id": v.get("room_id") or "general",
+                            "agent": v.get("agent") or "",
+                            "status": v.get("status") or "running",
+                            "description": (v.get("task_description") or v.get("description") or "")[:90],
+                        })
+            elif isinstance(raw_tasks, list):
+                for item in raw_tasks:
+                    if isinstance(item, dict) and str(item.get("status", "")).lower() in ("running", "queued", "in_progress"):
+                        bg_tasks.append({
+                            "id": item.get("id") or "",
+                            "room_id": item.get("room_id") or "general",
+                            "agent": item.get("agent") or "",
+                            "status": item.get("status") or "running",
+                            "description": (item.get("task_description") or item.get("description") or "")[:90],
+                        })
+        except Exception:
+            pass
+
+    war_rooms_out: List[Dict[str, Any]] = []
+    room_schedules_meta: Dict[str, Dict[str, Any]] = {}
+    room_recent_meta: Dict[str, Dict[str, Any]] = {}
+    for r in get_all_rooms():
+        rid = r.get("id") or "general"
+        try:
+            r_parts = get_room_participants(rid)
+            p_names = [rp.get("name") for rp in r_parts if rp.get("name")]
+        except Exception:
+            p_names = list(r.get("participants") or [])
+        try:
+            inq = get_room_inquiries(rid) or []
+        except Exception:
+            inq = []
+        r_tasks = [t for t in bg_tasks if t.get("room_id") == rid]
+        msg_file = DATA_DIR / f"war_room_messages_{rid}.jsonl"
+        last_mtime = 0.0
+        last_sender = ""
+        last_snippet = ""
+        tail_text = ""
+        if msg_file.is_file():
+            try:
+                last_mtime = msg_file.stat().st_mtime
+                file_sz = msg_file.stat().st_size
+                with open(msg_file, "rb") as mf:
+                    if file_sz > 49152:
+                        mf.seek(file_sz - 49152)
+                    tail_bytes = mf.read()
+                tail_text = tail_bytes.decode("utf-8", errors="ignore")
+                for ln in reversed(tail_text.splitlines()):
+                    ln = ln.strip()
+                    if not ln.startswith("{"):
+                        continue
+                    try:
+                        mobj = json.loads(ln)
+                        if mobj.get("sender_type") != "system" and mobj.get("text"):
+                            last_sender = str(mobj.get("sender") or "")
+                            cleaned = re.sub(r"</?[a-zA-Z0-9_-]+[^>]*>", " ", str(mobj.get("text") or ""))
+                            cleaned = re.sub(r"[`*_#]+", "", cleaned)
+                            cleaned = re.sub(r"\s+", " ", cleaned).strip()
+                            last_snippet = cleaned[:90]
+                            break
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+        sched_file = DATA_DIR / f"war_room_schedules_{rid}.json"
+        enabled_scheds: List[Dict[str, Any]] = []
+        if sched_file.is_file():
+            try:
+                raw_s = json.loads(sched_file.read_text(encoding="utf-8"))
+                if isinstance(raw_s, list):
+                    enabled_scheds = [s for s in raw_s if isinstance(s, dict) and s.get("enabled")]
+            except Exception:
+                pass
+        room_schedules_meta[rid] = {
+            "count": len(enabled_scheds),
+            "items": enabled_scheds,
+            "name": r.get("name") or rid,
+        }
+        room_recent_meta[rid] = {
+            "tail": tail_text,
+            "last_mtime": last_mtime,
+        }
+        war_rooms_out.append({
+            "id": rid,
+            "name": r.get("name") or rid,
+            "is_default": bool(r.get("is_default")),
+            "participants": p_names,
+            "pending_inquiries": len(inq),
+            "inquiry_agents": [i.get("agent") for i in inq if isinstance(i, dict) and i.get("agent")],
+            "running_tasks": len(r_tasks),
+            "schedule_count": len(enabled_scheds),
+            "last_sender": last_sender,
+            "last_snippet": last_snippet,
+            "last_activity": last_mtime or float(r.get("created_at") or 0),
+        })
+
+    teammates_out: List[Dict[str, Any]] = []
+    has_teammates = False
+    try:
+        from services import chat_agents as ca_svc
+        try:
+            from services import whatsapp_manager as wa_mgr
+        except ImportError:
+            wa_mgr = None
+        has_teammates = True
+        for ca in (ca_svc.get_all_chat_agents() or []):
+            wa_cfg = (ca.get("channels") or {}).get("whatsapp") or {}
+            sid = wa_cfg.get("session_id") or ca.get("id")
+            st = "disconnected"
+            paired = False
+            phone = ""
+            if wa_mgr is not None:
+                try:
+                    sdata = wa_mgr.get_session_status(sid) or {}
+                    st = sdata.get("status", "disconnected")
+                    paired = bool(sdata.get("paired", False))
+                    if sdata.get("phone"):
+                        phone = f"+{sdata['phone']}"
+                except Exception:
+                    pass
+            teammates_out.append({
+                "id": ca.get("id") or "",
+                "name": ca.get("name") or ca.get("id") or "Teammate",
+                "role": ca.get("headline") or ca.get("role") or ca.get("title") or "AI Teammate",
+                "role_archetype": ca.get("role_archetype") or "",
+                "engine": (ca.get("engine") or "hermes").lower(),
+                "model": ca.get("model") or "",
+                "status": st,
+                "paired": paired,
+                "phone": phone,
+                "color": ca.get("color") or "#10b981",
+            })
+    except ImportError:
+        has_teammates = False
+    except Exception:
+        pass
+
+    teammate_links: List[Dict[str, Any]] = []
+    if has_teammates and teammates_out:
+        for rinfo in war_rooms_out:
+            rid = rinfo["id"]
+            s_meta = room_schedules_meta.get(rid) or {}
+            m_meta = room_recent_meta.get(rid) or {}
+            enabled_scheds = s_meta.get("items") or []
+            tail_txt = (m_meta.get("tail") or "")
+            tail_lower = tail_txt.lower()
+            sched_blob = " ".join(
+                f"{s.get('title','')} {s.get('prompt','')} {s.get('command','')}"
+                for s in enabled_scheds
+            ).lower()
+            has_bridge_tag_sched = ("chat_agent" in sched_blob) or ("whatsapp" in sched_blob)
+            has_bridge_tag_msg = ("chat_agent_send" in tail_lower) or ("chat_agent_publish" in tail_lower)
+
+            for tm in teammates_out:
+                tm_id = str(tm.get("id") or "").lower().strip()
+                tm_name = str(tm.get("name") or "").strip()
+                tm_first = tm_name.lower().split()[0] if tm_name else ""
+
+                id_in_tag = bool(tm_id and re.search(rf'"agent_id"\s*[:=]\s*\\?"{re.escape(tm_id)}\\?"', tail_txt, re.I))
+                name_in_msg = bool(tm_first and len(tm_first) >= 4 and re.search(rf'\b{re.escape(tm_first)}\b', tail_lower))
+                name_in_sched = bool(tm_first and len(tm_first) >= 4 and re.search(rf'\b{re.escape(tm_first)}\b', sched_blob))
+                id_in_sched_bridge = bool(
+                    tm_id and has_bridge_tag_sched and tm_id in sched_blob and tm_id not in ("agy", "claude", "codex", "opencode", "hermes")
+                )
+
+                if id_in_tag or name_in_msg or name_in_sched or id_in_sched_bridge or (has_bridge_tag_sched and id_in_tag):
+                    active_titles = [str(s.get("title") or "")[:48] for s in enabled_scheds[:3] if s.get("title")]
+                    teammate_links.append({
+                        "room_id": rid,
+                        "room_name": rinfo["name"],
+                        "teammate_id": tm["id"],
+                        "teammate_name": tm["name"],
+                        "kind": "scheduler" if (enabled_scheds and (has_bridge_tag_sched or name_in_sched or id_in_tag)) else "bridge",
+                        "schedule_count": len(enabled_scheds),
+                        "active_titles": active_titles,
+                        "last_bridge_ts": m_meta.get("last_mtime") or 0,
+                        "has_recent_bridge": has_bridge_tag_msg,
+                    })
+
+    try:
+        from core.config import get_operator_name
+        operator_name = get_operator_name() or "Operator"
+    except Exception:
+        operator_name = "Operator"
+
+    payload = {
+        "edition": "pro" if has_teammates else "oss",
+        "has_teammates": has_teammates,
+        "operator_name": operator_name,
+        "fleets": list(fleets_map.values()),
+        "war_rooms": war_rooms_out,
+        "bg_tasks": bg_tasks,
+        "teammates": teammates_out,
+        "teammate_links": teammate_links,
+        "timestamp": now,
+    }
+    _floor_telemetry_cache["ts"] = now
+    _floor_telemetry_cache["payload"] = payload
+    return payload
+
 @router.get("/api/chat/history")
 def get_chat_history(agent: Optional[str] = None, request: Request = None, instance: Optional[str] = Query(None)):
     inst_key = resolve_instance_key(request, instance)

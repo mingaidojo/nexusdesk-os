@@ -55,8 +55,6 @@ def get_model_config(request: Request, instance: Optional[str] = Query(None)):
         available_agents = []
         for a in cfg.get("agents", []):
             a_name = a.get("name")
-            if a_name:
-                available_agents.append(a_name)
             fb_list = a.get("fallback_models")
             if not fb_list and a.get("fallback_model"):
                 fb_list = [a.get("fallback_model")]
@@ -65,26 +63,52 @@ def get_model_config(request: Request, instance: Optional[str] = Query(None)):
 
             eng_val = (a.get("engine") or primary_eng).lower().strip()
             model_val = a.get("model")
+            role_val = a.get("role")
+            theme_val = a.get("theme", "custom")
+            color_val = a.get("color") or primary_color
+            prompt_val = a.get("system_prompt", "")
+            voice_val = a.get("voice", {})
+            fb_model_val = a.get("fallback_model")
+            display_name = a_name
             if a_name:
                 ov = overrides.get(f"{inst_key.lower()}:{a_name.lower()}") or overrides.get(a_name.lower())
                 if isinstance(ov, dict):
+                    if ov.get("name"):
+                        display_name = str(ov["name"]).strip()
                     if ov.get("model"):
                         model_val = ov["model"]
                     if ov.get("engine"):
                         eng_val = ov["engine"]
+                    if ov.get("role"):
+                        role_val = ov["role"]
+                    if ov.get("theme"):
+                        theme_val = ov["theme"]
+                    if ov.get("color"):
+                        color_val = ov["color"]
+                    if ov.get("system_prompt") is not None:
+                        prompt_val = ov["system_prompt"]
+                    if isinstance(ov.get("voice"), dict) and ov["voice"]:
+                        voice_val = {**(voice_val or {}), **ov["voice"]}
+                    if "fallback_models" in ov and isinstance(ov["fallback_models"], list):
+                        fb_list = ov["fallback_models"]
+                    if "fallback_model" in ov:
+                        fb_model_val = ov["fallback_model"]
+
+            if display_name:
+                available_agents.append(display_name)
 
             agent_configs.append({
-                "name": a_name,
-                "role": a.get("role"),
+                "name": display_name,
+                "role": role_val,
                 "model": model_val,
-                "fallback_model": a.get("fallback_model"),
+                "fallback_model": fb_model_val,
                 "fallback_models": fb_list,
                 "workspace_dir": a.get("workspace_dir"),
                 "engine": eng_val,
-                "theme": a.get("theme", "custom"),
-                "color": a.get("color") or primary_color,
-                "system_prompt": a.get("system_prompt", ""),
-                "voice": a.get("voice", {})
+                "theme": theme_val,
+                "color": color_val,
+                "system_prompt": prompt_val,
+                "voice": voice_val
             })
 
         engines = detect_user_engines(ctx["user"])
@@ -114,19 +138,55 @@ def get_model_config(request: Request, instance: Optional[str] = Query(None)):
 
                 active_model = get_engine_active_model(eng_id, ctx["user"], agent_name=def_name)
                 eng_color = ENGINE_DEFAULTS.get(eng_id, {}).get("color", primary_color)
-                available_agents.append(def_name)
+                display_name = def_name
+                role_str = f"Autonomous {eng_label} Specialist & Command Console"
+                theme_val = primary_theme
+                color_val = eng_color
+                prompt_val = ""
+                voice_val = {}
+                fb_model_val = None
+                fb_list_val = []
+                eng_val = eng_id
+                ov_exact = overrides.get(f"{inst_key.lower()}:{def_name.lower()}") or overrides.get(def_name.lower())
+                ov_eng = overrides.get(eng_id.lower())
+                if isinstance(ov_eng, dict):
+                    if ov_eng.get("model"):
+                        active_model = ov_eng["model"]
+                if isinstance(ov_exact, dict):
+                    if ov_exact.get("name"):
+                        display_name = str(ov_exact["name"]).strip()
+                    if ov_exact.get("engine"):
+                        eng_val = ov_exact["engine"].lower().strip()
+                    if ov_exact.get("role"):
+                        role_str = ov_exact["role"]
+                    if ov_exact.get("model"):
+                        active_model = ov_exact["model"]
+                    if ov_exact.get("theme"):
+                        theme_val = ov_exact["theme"]
+                    if ov_exact.get("color"):
+                        color_val = ov_exact["color"]
+                    if ov_exact.get("system_prompt") is not None:
+                        prompt_val = ov_exact["system_prompt"]
+                    if isinstance(ov_exact.get("voice"), dict) and ov_exact["voice"]:
+                        voice_val = ov_exact["voice"]
+                    if "fallback_models" in ov_exact and isinstance(ov_exact["fallback_models"], list):
+                        fb_list_val = ov_exact["fallback_models"]
+                    if "fallback_model" in ov_exact:
+                        fb_model_val = ov_exact["fallback_model"]
+
+                available_agents.append(display_name)
                 agent_configs.append({
-                    "name": def_name,
-                    "role": f"Autonomous {eng_label} Specialist & Command Console",
+                    "name": display_name,
+                    "role": role_str,
                     "model": active_model,
-                    "fallback_model": None,
-                    "fallback_models": [],
+                    "fallback_model": fb_model_val,
+                    "fallback_models": fb_list_val,
                     "workspace_dir": str(ctx["workspace"]),
-                    "engine": eng_id,
-                    "theme": primary_theme,
-                    "color": eng_color,
-                    "system_prompt": "",
-                    "voice": {}
+                    "engine": eng_val,
+                    "theme": theme_val,
+                    "color": color_val,
+                    "system_prompt": prompt_val,
+                    "voice": voice_val
                 })
 
         # Merge non-Hermes CLI Registry Agents (backend/data/cli_agents.json)
@@ -238,6 +298,8 @@ def get_model_config(request: Request, instance: Optional[str] = Query(None)):
             "global_model": global_model_info,
             "reasoning_effort": agent_sec.get("reasoning_effort", "medium"),
             "reasoning_overrides": agent_sec.get("reasoning_overrides", {}),
+            "detected_engines": engines,
+            "primary_engine": primary_eng,
             "instance": inst_key
         }
     except Exception as e:

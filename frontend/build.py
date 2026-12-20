@@ -9,6 +9,7 @@ Part of BL-ARCH-32 full-stack modularization.
 
 import sys
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -119,6 +120,7 @@ JS_MODULES = [
     "modules/floor/floor_2d_office.js",
     "modules/floor/floor_navigation_ai.js",
     "modules/floor/floor_interactions.js",
+    "modules/floor/floor_3d_threejs.js",
     # Chat & War Room Console Subsystem
     "modules/chat/file_preview_artifacts.js",
     "modules/chat/direct_chat.js",
@@ -299,6 +301,10 @@ def build():
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     DIST_HTML.write_text(html_output, encoding="utf-8")
+    vendor_src = SRC_DIR / "vendor"
+    if vendor_src.is_dir():
+        vendor_dst = DIST_DIR / "vendor"
+        shutil.copytree(vendor_src, vendor_dst, dirs_exist_ok=True)
     print(f"✅ Build complete: {DIST_HTML} ({len(html_output.splitlines())} lines, {len(html_output)} bytes)")
 
 if __name__ == "__main__":

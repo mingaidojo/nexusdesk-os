@@ -575,7 +575,9 @@ function showCanvasInspector(type, data) {
       </div>
     `).join('');
 
-    const actionsHtml = (type === 'agent' && data.agentName) ? `
+    const actionsHtml = data.actionsHtml
+      ? data.actionsHtml
+      : ((type === 'agent' && data.agentName) ? `
       <div class="col-span-full flex flex-wrap items-center gap-2 pt-1">
         <button type="button" onclick="openDirectChatWithAgent('${data.agentName}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm">
           <span>💬</span> <span>1-on-1 Chat with ${data.agentName}</span>
@@ -584,7 +586,7 @@ function showCanvasInspector(type, data) {
           <span>⚙️</span> <span>Configure Desk &amp; Station</span>
         </button>
       </div>
-    ` : '';
+    ` : '');
 
     contentEl.innerHTML = itemsHtml + actionsHtml;
   }
@@ -698,6 +700,9 @@ function closeMissionBriefingModal() {
 
 // Briefing Simulation
 function triggerBriefingSimulation() {
+  if (window.Floor3D && typeof window.Floor3D.triggerSimulation === 'function') {
+    window.Floor3D.triggerSimulation('briefing');
+  }
   isBriefingActive = true;
   document.getElementById('floor-activity-status').innerText = 'BRIEFING IN PROGRESS: All hands assembled at Whiteboard';
 
@@ -727,6 +732,9 @@ function triggerBriefingSimulation() {
 }
 
 function triggerGossipSimulation() {
+  if (window.Floor3D && typeof window.Floor3D.triggerSimulation === 'function') {
+    window.Floor3D.triggerSimulation('gossip');
+  }
   if (!agents || agents.length === 0) return;
   const candidates = agents.slice().sort(() => Math.random() - 0.5);
   const count = Math.min(candidates.length, Math.random() < 0.5 ? 1 : 2);
@@ -746,6 +754,9 @@ function triggerGossipSimulation() {
 
 // BL-AGF-11: Trigger Restroom Handwash Simulation
 function triggerRestroomBreak() {
+  if (window.Floor3D && typeof window.Floor3D.triggerSimulation === 'function') {
+    window.Floor3D.triggerSimulation('restroom');
+  }
   if (!agents || agents.length === 0) return;
   const candidates = agents.slice().sort(() => Math.random() - 0.5);
   const count = Math.min(candidates.length, Math.random() < 0.5 ? 1 : 2);
@@ -764,6 +775,9 @@ function triggerRestroomBreak() {
 }
 
 function resetAllToWork() {
+  if (window.Floor3D && typeof window.Floor3D.triggerSimulation === 'function') {
+    window.Floor3D.triggerSimulation('reset');
+  }
   isConferenceActive = false;
   conferenceSpeaker = null;
   isBriefingActive = false;
@@ -852,6 +866,9 @@ function cycleShoutsAudioMode() {
 
 function handleAgentShout(data) {
   if (!data || !data.agent) return;
+  if (window.Floor3D && typeof window.Floor3D.onLiveEvent === 'function') {
+    window.Floor3D.onLiveEvent('agent_shout', data);
+  }
   const agentName = data.agent;
   const message = data.message || '';
   const category = data.category || 'info';
@@ -903,6 +920,13 @@ if (typeof window !== 'undefined') {
     updateShoutsFilterUI();
     const selTheme = document.getElementById('select-floor-theme');
     if (selTheme) selTheme.value = activeFloorTheme;
+    const selFleet = document.getElementById('select-floor-fleet-filter');
+    if (selFleet) selFleet.value = localStorage.getItem('nexusdesk_floor_fleet_filter') || 'all';
     updateViewModeUI();
+    if (floorViewMode === '3d_spatial' && window.Floor3D && typeof window.Floor3D.activate === 'function') {
+      window.Floor3D.activate();
+    } else if (typeof startOfficeCanvasLoop === 'function') {
+      startOfficeCanvasLoop();
+    }
   });
 }
