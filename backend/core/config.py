@@ -508,8 +508,8 @@ def verify_request_auth(request: Request) -> Tuple[bool, Optional[str]]:
 # Dynamic host user & fleet profile discovery (zero hardcoded host accounts)
 FLEET_PROFILES_FILE = DATA_DIR / "fleet_profiles.json"
 
-# Subprocess execution timeout ceiling for agent directives in War Room & Chat (seconds) - 2700s (45 mins)
-AGENT_SUBPROCESS_TIMEOUT = int(os.environ.get("AGENT_SUBPROCESS_TIMEOUT", 2700))
+# Subprocess execution timeout ceiling for agent directives in War Room & Chat (seconds) - 3600s (60 mins)
+AGENT_SUBPROCESS_TIMEOUT = int(os.environ.get("AGENT_SUBPROCESS_TIMEOUT", 3600))
 
 
 def get_current_os_user() -> str:

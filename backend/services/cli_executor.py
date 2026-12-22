@@ -298,6 +298,7 @@ async def _run_tracked_proc(
         last_io_rchar = _inspect_proc_group_io_rchar(proc.pid)
         last_io_advance_time = start_ts
         last_nx_status_count = 0
+        last_preview_sent = ""
         eng_lower = (agent_engine or "").lower().strip()
         # BL-EVO-28: Streaming engines (hermes, codex, opencode, native) expect early tokens (75s).
         # Buffered non-streaming CLI engines (agy, claude text mode) receive data over sockets while generating (150s).
@@ -305,7 +306,7 @@ async def _run_tracked_proc(
 
         try:
             while proc.returncode is None:
-                await asyncio.sleep(2.5)
+                await asyncio.sleep(1.0)
                 if proc.returncode is not None:
                     break
                 elapsed = time.time() - start_ts
@@ -372,26 +373,40 @@ async def _run_tracked_proc(
                 else:
                     activity_label = "⏳ Processing reasoning stream..."
 
+                stream_preview = None
+                if clean_lines:
+                    joined_preview = "\n".join(clean_lines)
+                    tail_preview = joined_preview[-1400:] if len(joined_preview) > 1400 else joined_preview
+                    if tail_preview != last_preview_sent:
+                        last_preview_sent = tail_preview
+                        stream_preview = tail_preview
+
                 if room_id:
                     try:
                         # BL-EVO-27: Stream live activity without exposing model name
-                        await broadcast_event("war_room_speaker_activity", {
+                        _ev_payload = {
                             "room_id": room_id,
                             "agent": agent_name,
                             "engine": (agent_engine or "").upper(),
                             "elapsed": int(elapsed),
                             "activity": activity_label
-                        })
+                        }
+                        if stream_preview:
+                            _ev_payload["preview"] = stream_preview
+                        await broadcast_event("war_room_speaker_activity", _ev_payload)
                     except Exception:
                         pass
                 else:
                     try:
-                        await broadcast_event("direct_chat_activity", {
+                        _ev_payload = {
                             "agent": agent_name,
                             "engine": (agent_engine or "").upper(),
                             "elapsed": int(elapsed),
                             "activity": activity_label
-                        })
+                        }
+                        if stream_preview:
+                            _ev_payload["preview"] = stream_preview
+                        await broadcast_event("direct_chat_activity", _ev_payload)
                     except Exception:
                         pass
 
@@ -562,7 +577,29 @@ async def run_agent_cli(
     Returns: (sanitized_reply, error_message_if_any)
     """
     exec_cwd = str(workspace_dir)
-    extra_env = extra_env or {}
+    extra_env = dict(extra_env or {})
+
+    # BL-SYS-12 & BL-SYS-14: Zero-bloat Outbound & Residential Proxy Pool injection
+    # OS env vars cost 0 LLM tokens; prompt hint (~12 tokens) is injected ONLY when triggered.
+    try:
+        if extra_env.pop("NEXUSDESK_PROXY_SKIP", None) != "1":
+            from services.proxy_config import (
+                build_proxy_env_vars,
+                get_proxy_prompt_hint,
+                get_room_proxy_policy,
+                should_inject_proxy_hint,
+            )
+            _px_policy = get_room_proxy_policy(room_id)
+            _px_env, _px_prof, _px_mode, _px_domains = build_proxy_env_vars(room_id=room_id, room_policy=_px_policy)
+            if _px_env:
+                for _pk, _pv in _px_env.items():
+                    extra_env.setdefault(_pk, _pv)
+                if should_inject_proxy_hint(prompt, room_policy=_px_policy, mode=_px_mode, proxy_domains=_px_domains):
+                    _px_hint = get_proxy_prompt_hint(_px_prof, mode=_px_mode, proxy_domains=_px_domains)
+                    if _px_hint and _px_hint.strip() not in (prompt or ""):
+                        prompt = f"{prompt}\n{_px_hint.strip()}"
+    except Exception:
+        pass
 
     if (agent_engine or "").lower().strip() == "native":
         # BL-EVO-50: Spawn process-isolated standalone `nexus-cli` subprocess (streaming, parallel tools, rolling pruning)

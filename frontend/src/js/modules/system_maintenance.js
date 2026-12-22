@@ -1073,3 +1073,244 @@
         el.textContent = 'Failed to load CHANGELOG.md';
       }
     }
+
+    // --- Outbound Proxy Pool & Residential Routing (BL-SYS-12) ---
+    let systemProxyProfiles = [];
+
+    function _escProxyHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function setProxyPoolMsg(text, ok) {
+      const el = document.getElementById('proxy-pool-msg');
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = `text-[11px] font-mono ${ok === true ? 'text-emerald-400' : (ok === false ? 'text-rose-400' : 'text-slate-400')}`;
+    }
+
+    async function loadSystemProxySettings() {
+      try {
+        const res = await fetch('/api/system/proxy');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        const enEl = document.getElementById('proxy-pool-enabled');
+        const modeEl = document.getElementById('proxy-pool-mode');
+        const stratEl = document.getElementById('proxy-pool-strategy');
+        const domEl = document.getElementById('proxy-pool-domains');
+        const noPxEl = document.getElementById('proxy-pool-noproxy');
+        const byLlmEl = document.getElementById('proxy-pool-bypass-llm');
+        if (enEl) enEl.checked = Boolean(cfg.enabled);
+        if (modeEl) modeEl.value = cfg.mode || 'on_demand';
+        if (stratEl) stratEl.value = cfg.strategy || 'failover';
+        if (domEl) domEl.value = cfg.proxy_domains || '';
+        if (noPxEl) noPxEl.value = cfg.no_proxy || '';
+        if (byLlmEl) byLlmEl.checked = cfg.bypass_llm_apis !== false;
+        systemProxyProfiles = Array.isArray(cfg.profiles) ? cfg.profiles.map(p => ({ ...p })) : [];
+        renderSystemProxyProfiles();
+      } catch (e) {
+        setProxyPoolMsg('Failed to load proxy settings', false);
+      }
+    }
+
+    function renderSystemProxyProfiles() {
+      const listEl = document.getElementById('proxy-profiles-list');
+      if (!listEl) return;
+      if (!systemProxyProfiles.length) {
+        listEl.innerHTML = `<div class="px-3.5 py-3 rounded-xl bg-[#090b0f] border border-white/[0.06] text-xs font-mono text-slate-500">
+          No proxy profiles configured yet. Click "+ Add Profile" to add an HTTP, SOCKS5H, or WebSocket proxy.
+        </div>`;
+        return;
+      }
+      listEl.innerHTML = systemProxyProfiles.map((p, idx) => {
+        const proto = String(p.protocol || 'http').toUpperCase();
+        const dotCls = !p.enabled ? 'bg-slate-600' : (p.healthy === false ? 'bg-amber-400' : 'bg-emerald-400');
+        const protoCls = (proto === 'WS' || proto === 'WSS')
+          ? 'bg-purple-950/70 text-purple-300 border-purple-700/60'
+          : (proto === 'SOCKS5H' ? 'bg-cyan-950/70 text-cyan-300 border-cyan-700/60' : 'bg-slate-800 text-slate-300 border-slate-700');
+        const metaBits = [
+          p.country ? `🌍 ${p.country}` : '',
+          p.session_mode === 'sticky' ? 'Sticky' : 'Rotating',
+          `P${p.priority || 1} · Wt ${p.weight || 50}`,
+          p.last_latency_ms ? `${p.last_latency_ms}ms` : '',
+          p.last_exit_ip ? `Exit ${p.last_exit_ip}` : '',
+          `${p.requests || 0} req · ${p.errors || 0} err`,
+          p.insecure ? 'Self-signed TLS' : '',
+          p.has_password ? '🔒 Auth' : (p.username ? '👤 User' : '')
+        ].filter(Boolean).join(' · ');
+        return `<div class="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#090b0f] border border-white/[0.08] text-xs font-mono">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span class="w-2 h-2 rounded-full ${dotCls} shrink-0" title="${p.enabled ? (p.healthy === false ? 'Cooldown' : 'Healthy') : 'Disabled'}"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-white truncate">${_escProxyHtml(p.name)}</span>
+                <span class="text-[9.5px] px-1.5 py-0.2 rounded border font-bold ${protoCls}">${_escProxyHtml(proto)}</span>
+                <span class="text-[11px] text-slate-400 truncate">${_escProxyHtml(p.endpoint)}</span>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5 truncate">${_escProxyHtml(metaBits)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="px-test-res-${idx}" class="text-[10px] font-mono text-slate-400"></span>
+            <button type="button" onclick="testSystemProxyProfile(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-800/70 text-cyan-300 text-[10.5px] cursor-pointer transition">Test</button>
+            <button type="button" onclick="openProxyProfileForm(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10.5px] cursor-pointer transition">Edit</button>
+            <button type="button" onclick="deleteProxyProfile(${idx})" class="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-800/70 text-rose-300 text-[10.5px] cursor-pointer transition">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function openProxyProfileForm(idx) {
+      const ed = document.getElementById('proxy-profile-editor');
+      const title = document.getElementById('proxy-profile-editor-title');
+      if (!ed) return;
+      const isEdit = typeof idx === 'number' && systemProxyProfiles[idx];
+      const p = isEdit ? systemProxyProfiles[idx] : {};
+      if (title) title.textContent = isEdit ? `Edit Proxy Profile: ${p.name}` : 'Add Proxy Profile';
+      document.getElementById('px-edit-id').value = p.id || '';
+      document.getElementById('px-edit-name').value = p.name || '';
+      document.getElementById('px-edit-protocol').value = p.protocol || 'http';
+      document.getElementById('px-edit-endpoint').value = p.endpoint || '';
+      document.getElementById('px-edit-username').value = p.username || '';
+      document.getElementById('px-edit-password').value = '';
+      document.getElementById('px-edit-password').placeholder = p.has_password ? '•••••••• (saved; leave blank to keep)' : 'Optional password';
+      document.getElementById('px-edit-country').value = p.country || '';
+      document.getElementById('px-edit-session').value = p.session_mode || 'rotating';
+      document.getElementById('px-edit-priority').value = p.priority || (systemProxyProfiles.length + 1);
+      document.getElementById('px-edit-weight').value = p.weight || 50;
+      document.getElementById('px-edit-enabled').checked = p.enabled !== false;
+      const insEl = document.getElementById('px-edit-insecure');
+      if (insEl) insEl.checked = Boolean(p.insecure);
+      ed.dataset.editIndex = isEdit ? String(idx) : '-1';
+      ed.classList.remove('hidden');
+    }
+
+    function closeProxyProfileForm() {
+      const ed = document.getElementById('proxy-profile-editor');
+      if (ed) ed.classList.add('hidden');
+    }
+
+    function applyProxyProfileForm() {
+      const ed = document.getElementById('proxy-profile-editor');
+      const editIdx = ed ? parseInt(ed.dataset.editIndex || '-1', 10) : -1;
+      const name = (document.getElementById('px-edit-name').value || '').trim();
+      const endpoint = (document.getElementById('px-edit-endpoint').value || '').trim();
+      if (!name || !endpoint) {
+        setProxyPoolMsg('Profile name and endpoint are required.', false);
+        return;
+      }
+      const pwVal = document.getElementById('px-edit-password').value;
+      const prev = editIdx >= 0 ? (systemProxyProfiles[editIdx] || {}) : {};
+      const item = {
+        id: document.getElementById('px-edit-id').value || prev.id || '',
+        name,
+        protocol: document.getElementById('px-edit-protocol').value || 'http',
+        endpoint,
+        username: (document.getElementById('px-edit-username').value || '').trim(),
+        password: pwVal || undefined,
+        has_password: Boolean(pwVal || prev.has_password),
+        country: (document.getElementById('px-edit-country').value || '').trim().toUpperCase(),
+        session_mode: document.getElementById('px-edit-session').value || 'rotating',
+        priority: parseInt(document.getElementById('px-edit-priority').value || '1', 10) || 1,
+        weight: parseInt(document.getElementById('px-edit-weight').value || '50', 10) || 50,
+        enabled: document.getElementById('px-edit-enabled').checked,
+        insecure: Boolean(document.getElementById('px-edit-insecure')?.checked),
+        healthy: prev.healthy !== false,
+      };
+      if (editIdx >= 0 && systemProxyProfiles[editIdx]) systemProxyProfiles[editIdx] = item;
+      else systemProxyProfiles.push(item);
+      closeProxyProfileForm();
+      renderSystemProxyProfiles();
+      setProxyPoolMsg('Profile staged — click "Save Pool" to persist.', null);
+    }
+
+    function deleteProxyProfile(idx) {
+      if (!systemProxyProfiles[idx]) return;
+      systemProxyProfiles.splice(idx, 1);
+      renderSystemProxyProfiles();
+      setProxyPoolMsg('Profile removed — click "Save Pool" to persist.', null);
+    }
+
+    async function saveSystemProxySettings() {
+      const btn = document.getElementById('btn-save-proxy-pool');
+      if (btn) btn.disabled = true;
+      setProxyPoolMsg('Saving...', null);
+      try {
+        const payload = {
+          enabled: Boolean(document.getElementById('proxy-pool-enabled')?.checked),
+          mode: document.getElementById('proxy-pool-mode')?.value || 'on_demand',
+          strategy: document.getElementById('proxy-pool-strategy')?.value || 'failover',
+          proxy_domains: (document.getElementById('proxy-pool-domains')?.value || '').trim(),
+          no_proxy: (document.getElementById('proxy-pool-noproxy')?.value || '').trim(),
+          bypass_llm_apis: Boolean(document.getElementById('proxy-pool-bypass-llm')?.checked),
+          profiles: systemProxyProfiles,
+        };
+        const res = await fetch('/api/system/proxy', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Save failed');
+        systemProxyProfiles = (data.config && data.config.profiles) ? data.config.profiles : systemProxyProfiles;
+        renderSystemProxyProfiles();
+        setProxyPoolMsg('Proxy pool saved ✓', true);
+      } catch (e) {
+        setProxyPoolMsg(e.message || 'Save failed', false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function testSystemProxyProfile(idx) {
+      const p = systemProxyProfiles[idx];
+      if (!p) return;
+      const resEl = document.getElementById(`px-test-res-${idx}`);
+      if (resEl) { resEl.textContent = 'Testing...'; resEl.className = 'text-[10px] font-mono text-cyan-300'; }
+      try {
+        const res = await fetch('/api/system/proxy/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(p),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          p.healthy = true;
+          p.last_latency_ms = data.latency_ms;
+          p.last_exit_ip = data.exit_ip;
+          if (resEl) {
+            resEl.textContent = `✓ ${data.exit_ip || 'OK'} (${data.latency_ms || 0}ms)`;
+            resEl.className = 'text-[10px] font-mono text-emerald-400';
+          }
+        } else {
+          p.healthy = false;
+          if (resEl) {
+            resEl.textContent = `✕ ${(data.detail || 'Failed').slice(0, 48)}`;
+            resEl.className = 'text-[10px] font-mono text-rose-400';
+          }
+        }
+      } catch (e) {
+        if (resEl) { resEl.textContent = '✕ Network error'; resEl.className = 'text-[10px] font-mono text-rose-400'; }
+      }
+    }
+
+    async function resetSystemProxyMetrics() {
+      try {
+        const res = await fetch('/api/system/proxy/metrics/reset', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Reset failed');
+        systemProxyProfiles = (data.config && data.config.profiles) ? data.config.profiles : systemProxyProfiles;
+        renderSystemProxyProfiles();
+        setProxyPoolMsg('Metrics reset ✓', true);
+      } catch (e) {
+        setProxyPoolMsg(e.message || 'Reset failed', false);
+      }
+    }
+
+    window.loadSystemProxySettings = loadSystemProxySettings;
+    window.resetSystemProxyMetrics = resetSystemProxyMetrics;
+    window.openProxyProfileForm = openProxyProfileForm;
+    window.closeProxyProfileForm = closeProxyProfileForm;
+    window.applyProxyProfileForm = applyProxyProfileForm;
+    window.deleteProxyProfile = deleteProxyProfile;
+    window.saveSystemProxySettings = saveSystemProxySettings;
+    window.testSystemProxyProfile = testSystemProxyProfile;

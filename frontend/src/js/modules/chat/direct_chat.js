@@ -700,7 +700,7 @@ async function sendConsoleChat() {
 
   // BL-WAR-50: Natural language timeout extraction for direct chat stopwatch
   const timeoutMatch = text.match(/(?:time-?out(?:\s+limit)?(?:\s+is)?|\bceiling\b:?|i\s+(?:can|will)\s+wait\s+(?:for|max)?|wait\s+for|max\s+wait)\s*[:=]?\s*(\d+)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?\b/i);
-  let directTimeoutSec = 2700;
+  let directTimeoutSec = 3600;
   if (timeoutMatch) {
     const val = parseInt(timeoutMatch[1], 10);
     const unit = (timeoutMatch[2] || 's').toLowerCase();

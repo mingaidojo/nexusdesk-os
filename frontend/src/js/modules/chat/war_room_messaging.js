@@ -1429,7 +1429,7 @@ async function sendWarRoomChat() {
     }
   }
   if (typeof startSpeakerHeartbeat === 'function') {
-    startSpeakerHeartbeat(targetAgentPreview || 'Routing Directive...', targetEnginePreview, activeWarRoomId || 'general', 2700, '', true);
+    startSpeakerHeartbeat(targetAgentPreview || 'Routing Directive...', targetEnginePreview, activeWarRoomId || 'general', 3600, '', true);
   }
 
   const banner = document.getElementById('warroom-status-banner');

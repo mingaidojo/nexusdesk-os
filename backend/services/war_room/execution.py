@@ -215,26 +215,58 @@ def get_all_rooms() -> List[Dict[str, Any]]:
         pass
     return default_rooms
 
+_ROOM_HISTORY_CACHE: Dict[str, Tuple[int, int, List[Dict[str, Any]]]] = {}
+_ROOM_HISTORY_CACHE_GUARD = threading.Lock()
+
+
+def _invalidate_room_history_cache(room_id: str) -> None:
+    key = re.sub(r'[^a-zA-Z0-9_\-]', '_', (room_id or "general").strip()) or "general"
+    with _ROOM_HISTORY_CACHE_GUARD:
+        _ROOM_HISTORY_CACHE.pop(key, None)
+
+
 def read_war_room_history(room_id: str = "general", limit: int = 100, since: Optional[float] = None) -> List[Dict[str, Any]]:
     rf = get_room_file(room_id)
     if not rf.exists():
         return []
-    messages = []
+    key = re.sub(r'[^a-zA-Z0-9_\-]', '_', (room_id or "general").strip()) or "general"
     try:
-        with open(rf, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    m = json.loads(line)
-                    if since is not None and m.get("timestamp", 0) <= since:
+        st = rf.stat()
+        sig_mtime, sig_size = st.st_mtime_ns, st.st_size
+    except OSError:
+        sig_mtime, sig_size = -1, -1
+
+    messages: Optional[List[Dict[str, Any]]] = None
+    if sig_size >= 0:
+        with _ROOM_HISTORY_CACHE_GUARD:
+            cached = _ROOM_HISTORY_CACHE.get(key)
+            if cached and cached[0] == sig_mtime and cached[1] == sig_size:
+                messages = cached[2]
+
+    if messages is None:
+        loaded: List[Dict[str, Any]] = []
+        try:
+            with open(rf, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
                         continue
-                    messages.append(m)
-                except Exception:
-                    continue
-    except Exception as e:
-        print(f"[WAR_ROOM_EXEC] Warning reading war room history for {room_id}: {e}")
+                    try:
+                        loaded.append(json.loads(line))
+                    except Exception:
+                        continue
+            messages = loaded
+            if sig_size >= 0:
+                with _ROOM_HISTORY_CACHE_GUARD:
+                    _ROOM_HISTORY_CACHE[key] = (sig_mtime, sig_size, loaded)
+        except Exception as e:
+            print(f"[WAR_ROOM_EXEC] Warning reading war room history for {room_id}: {e}")
+            messages = []
+
+    if since is not None:
+        messages = [m for m in messages if m.get("timestamp", 0) > since]
+    else:
+        messages = list(messages)
     return messages[-limit:] if limit else messages
 
 _ROOM_APPEND_LOCKS: Dict[str, threading.Lock] = {}
@@ -259,6 +291,15 @@ def append_war_room_message(msg: Dict[str, Any], room_id: str = "general"):
             with open(rf, "a", encoding="utf-8") as f:
                 f.write(line)
                 f.flush()
+            try:
+                st = rf.stat()
+                key = re.sub(r'[^a-zA-Z0-9_\-]', '_', (room_id or "general").strip()) or "general"
+                with _ROOM_HISTORY_CACHE_GUARD:
+                    cached = _ROOM_HISTORY_CACHE.get(key)
+                    if cached is not None:
+                        _ROOM_HISTORY_CACHE[key] = (st.st_mtime_ns, st.st_size, cached[2] + [msg])
+            except Exception:
+                _invalidate_room_history_cache(room_id)
             try:
                 os.chmod(rf, 0o644)
                 sync_transcript_mirror_to_sandbox(room_id, rf)
@@ -330,6 +371,7 @@ def update_war_room_message_text(room_id: str, msg_id: str, new_text: str) -> Op
                     out_lines.append(s)
             if updated_obj is not None:
                 rf.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+                _invalidate_room_history_cache(room_id)
                 try:
                     os.chmod(rf, 0o644)
                     sync_transcript_mirror_to_sandbox(room_id, rf)
@@ -657,10 +699,10 @@ async def execute_agent_war_room_turn(
     except Exception:
         pass
 
-    # BL-WAR-50 & BL-EVO-31: Dynamic Turn Timeout Override calculation (Default 2700s / 45m)
+    # BL-WAR-50 & BL-EVO-31: Dynamic Turn Timeout Override calculation (Default 3600s / 60m)
     effective_timeout = float(timeout_override) if timeout_override else float(AGENT_SUBPROCESS_TIMEOUT)
-    # Scale soft timeout proportionally: default is 1800s (30m) for 2700s (45m) (2/3 ratio)
-    effective_soft_timeout = float(int(effective_timeout * (1800.0 / 2700.0)))
+    # Scale soft timeout proportionally: default is 2400s (40m) for 3600s (60m) (2/3 ratio)
+    effective_soft_timeout = float(int(effective_timeout * (2400.0 / 3600.0)))
 
     # BL-WAR-47 Pillar 2: Heuristic Complexity & Intent Scoring
     complexity_score, complexity_reasons = score_directive_async_complexity(f"{directive_text}\n{transcript_text[-1500:]}")

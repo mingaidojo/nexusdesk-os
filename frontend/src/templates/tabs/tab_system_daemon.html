@@ -153,6 +153,153 @@
         </div>
       </div>
 
+      <!-- Outbound Proxy Pool & Residential Routing (BL-SYS-12) -->
+      <div class="bg-[#11141b] border border-white/[0.08] rounded-2xl p-5 shadow-xl flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-semibold text-white">Outbound Proxy Pool &amp; Residential Routing</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 font-mono">0 leaked to LLM</span>
+            </div>
+            <p class="text-xs text-slate-400">Multi-profile HTTP/HTTPS/SOCKS5H/WebSocket pool with load balancing &amp; zero-bloat local env injection.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#090b0f] border border-white/[0.08] text-xs text-slate-200 cursor-pointer select-none">
+              <input id="proxy-pool-enabled" type="checkbox" class="accent-emerald-500 cursor-pointer" />
+              <span class="font-mono text-[11px] font-semibold">Enabled</span>
+            </label>
+            <button type="button" onclick="openProxyProfileForm()" class="px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-200 border border-cyan-700/70 text-xs font-mono font-semibold transition cursor-pointer whitespace-nowrap">
+              + Add Profile
+            </button>
+            <button type="button" id="btn-save-proxy-pool" onclick="saveSystemProxySettings()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold transition cursor-pointer whitespace-nowrap shadow-md">
+              Save Pool
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-slate-400 font-mono uppercase tracking-wider">Routing Mode</label>
+            <select id="proxy-pool-mode" class="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-white/[0.1] text-slate-100 text-xs font-mono focus:outline-none focus:border-cyan-500 cursor-pointer">
+              <option value="on_demand">On-Demand (Recommended · Retry on 403/429)</option>
+              <option value="global">Global Outbound (HTTP_PROXY / HTTPS_PROXY)</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-slate-400 font-mono uppercase tracking-wider">Load Balancer</label>
+            <select id="proxy-pool-strategy" class="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-white/[0.1] text-slate-100 text-xs font-mono focus:outline-none focus:border-cyan-500 cursor-pointer">
+              <option value="failover">Failover (Priority #1 → #2 → #3)</option>
+              <option value="round_robin">Round-Robin (Spread Across Turns/Swarm)</option>
+              <option value="weighted">Weighted Round-Robin (By Profile Weight)</option>
+              <option value="sticky_room">Sticky per War Room (Consistent IP/Region)</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-slate-400 font-mono uppercase tracking-wider">Always-Proxy Domains (Optional)</label>
+            <input id="proxy-pool-domains" type="text" placeholder="e.g. *.bank.co.id, target.com" class="w-full px-3 py-2 rounded-xl bg-[#090b0f] border border-white/[0.1] text-slate-100 text-xs font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex-1 flex flex-col gap-1">
+            <label class="text-[11px] text-slate-400 font-mono uppercase tracking-wider">Bypass List (NO_PROXY)</label>
+            <input id="proxy-pool-noproxy" type="text" placeholder="127.0.0.1,localhost,::1,100.64.0.0/10" class="w-full px-3 py-1.5 rounded-xl bg-[#090b0f] border border-white/[0.1] text-slate-200 text-xs font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+          <label class="inline-flex items-center gap-2 pt-3 sm:pt-5 text-xs text-slate-300 font-mono cursor-pointer select-none shrink-0">
+            <input id="proxy-pool-bypass-llm" type="checkbox" checked class="accent-cyan-500 cursor-pointer" />
+            <span>Bypass LLM APIs &amp; Local/Tailscale</span>
+          </label>
+        </div>
+
+        <!-- Inline Collapsible Profile Add/Edit Form -->
+        <div id="proxy-profile-editor" class="hidden bg-[#090b0f] border border-cyan-800/60 rounded-xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span id="proxy-profile-editor-title" class="text-xs font-mono font-bold text-cyan-300 uppercase">Add Proxy Profile</span>
+            <button type="button" onclick="closeProxyProfileForm()" class="text-slate-400 hover:text-white text-sm cursor-pointer">&times;</button>
+          </div>
+          <input type="hidden" id="px-edit-id" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Profile Name *</label>
+              <input id="px-edit-name" type="text" placeholder="e.g. ID Residential" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Protocol</label>
+              <select id="px-edit-protocol" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500">
+                <option value="http">HTTP</option>
+                <option value="https">HTTPS</option>
+                <option value="socks5h">SOCKS5H (Remote DNS)</option>
+                <option value="ws">WebSocket (ws://)</option>
+                <option value="wss">WebSocket TLS (wss://)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Endpoint (host:port or wss://...) *</label>
+              <input id="px-edit-endpoint" type="text" placeholder="gate.provider.com:7000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Username (supports {country}, {session})</label>
+              <input id="px-edit-username" type="text" placeholder="user-country-{country}-session-{session}" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Password (leave blank to keep existing)</label>
+              <input id="px-edit-password" type="password" placeholder="••••••••" autocomplete="new-password" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Country</label>
+                <input id="px-edit-country" type="text" placeholder="ID" maxlength="8" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-slate-100 uppercase focus:outline-none focus:border-cyan-500" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Session</label>
+                <select id="px-edit-session" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500">
+                  <option value="rotating">Rotating</option>
+                  <option value="sticky">Sticky</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Priority (1 = Primary)</label>
+              <input id="px-edit-priority" type="number" min="1" max="99" value="1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-1">Weight (1–100)</label>
+              <input id="px-edit-weight" type="number" min="1" max="100" value="50" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div class="flex items-end gap-4 flex-wrap pb-1.5">
+              <label class="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input id="px-edit-enabled" type="checkbox" checked class="accent-emerald-500 cursor-pointer" />
+                <span>Profile Active</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-amber-300/90 cursor-pointer" title="Skip TLS cert check for self-signed HTTPS/WSS proxy servers only (--proxy-insecure)">
+                <input id="px-edit-insecure" type="checkbox" class="accent-amber-500 cursor-pointer" />
+                <span>Self-signed Proxy TLS</span>
+              </label>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="closeProxyProfileForm()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono cursor-pointer">Cancel</button>
+            <button type="button" onclick="applyProxyProfileForm()" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-mono font-semibold cursor-pointer">Apply Profile</button>
+          </div>
+        </div>
+
+        <!-- Named Profiles List -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Named Proxy Profiles</span>
+            <div class="flex items-center gap-2.5">
+              <span id="proxy-pool-msg" class="text-[11px] font-mono text-slate-400"></span>
+              <button type="button" onclick="resetSystemProxyMetrics()" class="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[10px] font-mono text-slate-400 hover:text-slate-200 transition cursor-pointer" title="Reset in-memory request/error counters">Reset Stats</button>
+            </div>
+          </div>
+          <div id="proxy-profiles-list" class="flex flex-col gap-2">
+            <div class="px-3.5 py-3 rounded-xl bg-[#090b0f] border border-white/[0.06] text-xs font-mono text-slate-500">
+              No proxy profiles configured yet. Click "+ Add Profile" to add an HTTP, SOCKS5H, or WebSocket proxy.
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Merged Live Systemd Journal Logs Viewer -->
       <div class="bg-[#161b22] border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">

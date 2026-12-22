@@ -67,6 +67,17 @@
           </div>
           <div class="mt-1">
             <div class="flex items-center justify-between mb-1">
+              <label class="text-[9.5px] text-slate-400 font-mono">Outbound Proxy Override:</label>
+              <span class="text-[9px] text-slate-500 font-mono">Settings → System Pool</span>
+            </div>
+            <select id="manage-agents-proxy-policy" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-950 border border-slate-700/80 text-slate-200 focus:border-cyan-400 focus:outline-none transition cursor-pointer">
+              <option value="inherit">🌐 Inherit Global Proxy Pool</option>
+              <option value="off">🚫 Off (Always Direct IP)</option>
+              <option value="pool">⚖️ Force Load-Balanced Pool</option>
+            </select>
+          </div>
+          <div class="mt-1">
+            <div class="flex items-center justify-between mb-1">
               <label class="text-[9.5px] text-slate-400 font-mono">Custom Room Way of Working (WoW) Rules:</label>
               <button type="button" onclick="resetRoomWoWToPresetDefault()" class="text-[9.5px] text-cyan-400 hover:underline cursor-pointer">Restore Preset Default</button>
             </div>

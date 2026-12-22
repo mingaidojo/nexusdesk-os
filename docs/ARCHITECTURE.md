@@ -71,7 +71,7 @@ flowchart TD
 
 ## 3. Frontend Modular Partial Architecture
 
-The frontend is built using zero external dependencies via [`frontend/build.py`](file:///home/myvirtualcoder/nexusdesk/frontend/build.py).
+The frontend is built using zero external dependencies via [`frontend/build.py`](../frontend/build.py).
 
 ### HTML Template Partials (`frontend/src/templates/`)
 - **`layout/`**: `sidebar.html`, `header.html`, `footer.html`.

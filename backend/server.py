@@ -53,6 +53,7 @@ from routers import (
     sessions,
     fs,
     system_storage,
+    system_proxy,
 )
 
 # Optional Pro / Cloud modules (absent in OSS builds)
@@ -232,6 +233,7 @@ app.include_router(tts.router)
 app.include_router(sessions.router)
 app.include_router(fs.router)
 app.include_router(system_storage.router)
+app.include_router(system_proxy.router)
 if self_evolving:
     app.include_router(self_evolving.router)
 if gateways:

@@ -218,6 +218,7 @@ class WarRoomPresetRequest(BaseModel):
     room_id: str
     preset: str  # coding_sprint, deep_research, security_audit, executive_advisory, general_conference
     wow_rules: Optional[str] = None  # Custom Way of Working markdown text or None
+    proxy_policy: Optional[str] = None  # inherit | off | pool | profile:<id>
 
 class WarRoomInquiryResolveRequest(BaseModel):
     room_id: str

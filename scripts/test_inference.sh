@@ -62,8 +62,8 @@ find_binary() {
         echo "/home/freecoder/.local/bin/claude"
         return 0
     fi
-    if [[ "$bin_name" == "agy" && -x "/home/myvirtualcoder/.local/bin/agy" ]]; then
-        echo "/home/myvirtualcoder/.local/bin/agy"
+    if [[ "$bin_name" == "agy" && -x "$HOME/.local/bin/agy" ]]; then
+        echo "$HOME/.local/bin/agy"
         return 0
     fi
 

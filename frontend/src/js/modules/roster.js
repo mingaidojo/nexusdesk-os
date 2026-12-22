@@ -27,10 +27,172 @@
       return base.length > 17 ? base.slice(0, 15) + '…' : base;
     }
 
+    // --- Cross-Fleet Search & Filter State (BL-EVO-60) ---
+    let __rosterAllFleetsCache = null;
+    let __rosterAllFleetsLoading = false;
+    let __rosterTypeFilter = 'all';
+
+    async function ensureAllFleetsLoadedForRoster(force = false) {
+      if (__rosterAllFleetsLoading) return;
+      if (__rosterAllFleetsCache && !force) return;
+      __rosterAllFleetsLoading = true;
+      try {
+        const res = await fetch('/api/fleet');
+        if (res.ok) {
+          const data = await res.json();
+          __rosterAllFleetsCache = data || {};
+          populateRosterFleetFilter();
+        }
+      } catch (_) {}
+      __rosterAllFleetsLoading = false;
+      renderFleetRoster();
+    }
+
+    function populateRosterFleetFilter() {
+      const sel = document.getElementById('roster-fleet-filter');
+      if (!sel || !__rosterAllFleetsCache) return;
+      const prev = sel.value || 'current';
+      const fleetKeys = Object.keys(__rosterAllFleetsCache).sort();
+      sel.innerHTML = `<option value="current">Current Fleet</option><option value="all">All Fleets (${fleetKeys.length})</option>` +
+        fleetKeys.map(k => {
+          const lbl = (__rosterAllFleetsCache[k]?.label || k).replace(/</g, '&lt;');
+          return `<option value="${k}">${lbl}</option>`;
+        }).join('');
+      if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function setRosterTypeFilter(mode) {
+      __rosterTypeFilter = mode || 'all';
+      document.querySelectorAll('.roster-type-chip').forEach(btn => {
+        const active = btn.dataset.rosterScope === __rosterTypeFilter;
+        btn.classList.toggle('bg-white/[0.12]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-white/[0.15]', active);
+        btn.classList.toggle('bg-transparent', !active);
+        btn.classList.toggle('text-slate-400', !active);
+        btn.classList.toggle('border-white/[0.07]', !active);
+      });
+      renderFleetRoster();
+    }
+
+    function onRosterFilterChange() {
+      const q = (document.getElementById('roster-search-input')?.value || '').trim();
+      const sel = document.getElementById('roster-fleet-filter');
+      if ((q || (sel && sel.value !== 'current')) && !__rosterAllFleetsCache) {
+        ensureAllFleetsLoadedForRoster(false);
+      }
+      renderFleetRoster();
+    }
+
+    async function crossFleetAgentAction(fleetKey, action, arg1, arg2, arg3) {
+      const curr = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
+      if (fleetKey && fleetKey !== curr && typeof switchFleetInstance === 'function') {
+        await switchFleetInstance(fleetKey);
+      }
+      if (action === 'chat' && typeof openDirectChatWithAgent === 'function') openDirectChatWithAgent(arg1);
+      else if (action === 'memory' && typeof openAgentMemory === 'function') openAgentMemory(arg1);
+      else if (action === 'config') {
+        if (arg2 === 'native' && typeof openEditNativeAgentModal === 'function') openEditNativeAgentModal(arg1);
+        else if (typeof openEditAgentModal === 'function') openEditAgentModal(arg1);
+      } else if (action === 'model' && typeof openQuickModelPickerModal === 'function') {
+        openQuickModelPickerModal(arg1, arg2, arg3, fleetKey);
+      }
+    }
+
+    window.setRosterTypeFilter = setRosterTypeFilter;
+    window.onRosterFilterChange = onRosterFilterChange;
+    window.crossFleetAgentAction = crossFleetAgentAction;
+
     // --- Agent Fleet Roster Renderer (Tidy Display & Clean Station Config) ---
     function renderFleetRoster() {
       const container = document.getElementById('roster-grid');
       if (!container) return;
+
+      const searchEl = document.getElementById('roster-search-input');
+      const fleetSel = document.getElementById('roster-fleet-filter');
+      const countEl = document.getElementById('roster-match-count');
+      const query = (searchEl?.value || '').trim().toLowerCase();
+      const fleetScope = fleetSel?.value || 'current';
+      const isCrossFleetMode = Boolean(query) || fleetScope === 'all' || (fleetScope !== 'current');
+      const currFleet = (typeof currentInstanceKey !== 'undefined' && currentInstanceKey) ? currentInstanceKey : '';
+
+      if (isCrossFleetMode && !__rosterAllFleetsCache && !__rosterAllFleetsLoading) {
+        ensureAllFleetsLoadedForRoster(false);
+      }
+
+      if (isCrossFleetMode && __rosterAllFleetsCache) {
+        let pool = [];
+        Object.entries(__rosterAllFleetsCache).forEach(([fKey, fData]) => {
+          if (fleetScope !== 'current' && fleetScope !== 'all' && fKey !== fleetScope) return;
+          if (!query && fleetScope === 'current' && fKey !== currFleet) return;
+          const fLabel = fData?.label || fKey;
+          (fData?.agents || []).forEach(a => {
+            pool.push({
+              ...a,
+              id: a.id || (a.name || '').toLowerCase(),
+              fleetKey: fKey,
+              fleetLabel: fLabel,
+              engine: (a.engine || 'hermes').toLowerCase(),
+            });
+          });
+        });
+        if (__rosterTypeFilter === 'native') pool = pool.filter(a => a.engine === 'native');
+        else if (__rosterTypeFilter === 'cli') pool = pool.filter(a => a.engine !== 'native');
+        if (query) {
+          pool = pool.filter(a => {
+            const hay = `${a.name || ''} ${a.id || ''} ${a.role || ''} ${a.engine || ''} ${a.model || ''} ${a.fleetKey || ''} ${a.fleetLabel || ''}`.toLowerCase();
+            return hay.includes(query);
+          });
+        }
+        const uniqueFleets = new Set(pool.map(a => a.fleetKey)).size;
+        if (countEl) countEl.textContent = `${pool.length} agent${pool.length === 1 ? '' : 's'} · ${uniqueFleets} fleet${uniqueFleets === 1 ? '' : 's'}`;
+        if (!pool.length) {
+          container.innerHTML = `<div class="col-span-full bg-[#0d1424] border border-slate-800 rounded-2xl p-8 text-center text-xs font-mono text-slate-400">No agents matched "${query.replace(/</g, '&lt;')}" across selected fleets.</div>`;
+          return;
+        }
+        container.innerHTML = pool.map(agent => {
+          const engKey = agent.engine || 'hermes';
+          const safeName = String(agent.name || '').replace(/'/g, "\\'");
+          const safeId = String(agent.id || agent.name || '').replace(/'/g, "\\'");
+          const safeModel = String(agent.model || '').replace(/'/g, "\\'");
+          const safeFleet = String(agent.fleetKey || '').replace(/'/g, "\\'");
+          const fleetLabelEsc = String(agent.fleetLabel || agent.fleetKey || '').replace(/</g, '&lt;');
+          const nameEsc = String(agent.name || '').replace(/</g, '&lt;');
+          const roleEsc = String(agent.role || 'Specialist Agent').replace(/</g, '&lt;');
+          return `
+            <div class="og-card p-5 flex flex-col justify-between group">
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div onclick="crossFleetAgentAction('${safeFleet}','chat','${safeName}')" class="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.09] flex items-center justify-center font-semibold text-sm text-slate-200 shrink-0 cursor-pointer group-hover:border-white/[0.18] transition">
+                      ${nameEsc.slice(0, 2)}
+                    </div>
+                    <div class="min-w-0">
+                      <h3 onclick="crossFleetAgentAction('${safeFleet}','chat','${safeName}')" class="font-semibold text-[15px] text-slate-100 hover:text-emerald-400 transition truncate cursor-pointer tracking-tight leading-snug" title="${nameEsc}">${nameEsc}</h3>
+                      <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span class="text-[10.5px] text-slate-400 bg-white/[0.04] border border-white/[0.07] px-2 py-0.2 rounded-full capitalize">${engKey}</span>
+                        <span class="text-[10px] font-mono text-cyan-300 bg-cyan-950/60 border border-cyan-800/60 px-2 py-0.2 rounded-full truncate max-w-[140px]" title="Fleet: ${fleetLabelEsc}">${fleetLabelEsc}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p class="text-[13px] text-slate-400 leading-relaxed line-clamp-2 min-h-[40px] mb-4" title="${roleEsc}">${roleEsc}</p>
+                <div class="pt-3 border-t border-white/[0.06] mb-3">
+                  <button type="button" onclick="crossFleetAgentAction('${safeFleet}','model','${safeName}','${engKey}','${safeModel}')" class="font-mono text-[12px] text-slate-200 hover:text-emerald-300 truncate max-w-full text-left cursor-pointer transition" title="${String(agent.model || '').replace(/"/g, '&quot;')}">${formatModelDisplay(agent.model)}</button>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-white/[0.06] grid grid-cols-3 gap-1">
+                <button type="button" onclick="crossFleetAgentAction('${safeFleet}','chat','${safeName}')" class="py-1.5 px-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer">Chat</button>
+                <button type="button" onclick="crossFleetAgentAction('${safeFleet}','memory','${safeId}')" class="py-1.5 px-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer">Memory</button>
+                <button type="button" onclick="crossFleetAgentAction('${safeFleet}','config','${engKey === 'native' ? safeId : safeName}','${engKey}')" class="py-1.5 px-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05] text-[12px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer">Configure</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      if (countEl) countEl.textContent = agents ? `${agents.length} agent${agents.length === 1 ? '' : 's'}` : '';
 
       if (!agents || agents.length === 0) {
         container.innerHTML = `

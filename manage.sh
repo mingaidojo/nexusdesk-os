@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # NexusDesk Service & Daemon Manager CLI
-# Location: /home/myvirtualcoder/nexusdesk/manage.sh
+# Location: ./manage.sh (resolved dynamically via BASH_SOURCE)
 # ==============================================================================
 
 set -e

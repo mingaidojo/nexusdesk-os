@@ -11,8 +11,10 @@
 
 ### Key Capabilities (Open-Source Edition)
 - **Native Agents (Zero-CLI Inference):** Spawn built-in ReAct agents directly from the UI using free or custom OpenAI-compatible / Gemini / OpenRouter / Groq / Ollama inference APIs—no local CLI setup required.
-- **AgentFloor (2D Blueprint & HD Isometric Pixel Loft):** Interactive virtual office canvas where agents work at desks, walk collision-free corridors, and emit real-time activity shouts.
-- **1-on-1 Direct Chat & Neural TTS/STT:** Direct console chat per agent with dynamic model selection, artifact quick-view modal, Edge-TTS neural voices, and browser Web Speech recognition.
+- **AgentFloor 3D (Multi-Level Glass Building + 1st-Person View):** Interactive Three.js command tower with `L1` Operations Ground, `L2` Hybrid War Rooms, sculpted human avatars, and eye-level **1st-Person Walkthrough** (`WASD` / Drag-Look), plus 2D Pixel Loft fallback.
+- **Cross-Fleet Agent Search:** Instantly search and filter agents across all fleets by name, role, engine, model, or fleet under `Intelligence → Agents`.
+- **Outbound & Residential Proxy Pool:** Multi-profile `HTTP` / `HTTPS` / `SOCKS5H` / `WS` / `WSS` pool with 4 load-balancing algorithms (`Failover`, `Round-Robin`, `Weighted`, `Sticky Room`), per-War-Room overrides, and zero-token trigger-gated env injection.
+- **1-on-1 Direct Chat & Neural TTS/STT:** Direct console chat per agent with dynamic model selection, live stdout streaming preview, Edge-TTS neural voices, and browser Web Speech recognition.
 - **War Rooms (OSS Edition):** Persistent conference rooms (**`#general` + up to 3 custom rooms**, up to 3 agents per room) with participant management, speaker stage, and roundtable deliberation.
 - **Workflows DAG & Crons:** Visual multi-step DAG pipelines and UTC/local schedule management.
 - **Memory / Wiki & Tools:** Local memory vault, session history, and MCP tool configuration.
@@ -22,7 +24,17 @@
 
 ## Quickstart
 
-### Option 1: GitHub Codespaces (Fastest)
+### Option 1: 1-Click Universal Installer (Recommended)
+```bash
+# Single-user mode (default, zero root required):
+curl -fsSL https://raw.githubusercontent.com/mingaidojo/nexusdesk-os/main/install.sh | bash
+
+# Multi-user VPS-wide fleet mode (requires sudo):
+sudo ./install.sh --multi-user
+```
+Manage with `./install.sh --status | --update | --uninstall [--purge]`.
+
+### Option 2: GitHub Codespaces
 1. Click **`<> Code` → `Codespaces` → `Create codespace on main`**.
 2. Once setup completes, run:
    ```bash
@@ -70,6 +82,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for topology and WebSocket co
 - **Current Version:** [`VERSION`](VERSION) (`2.0.0`)
 - **Release Notes:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **MCP Integration Guide:** [`docs/MCP_GUIDE.md`](docs/MCP_GUIDE.md)
+- **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **Versioning Workflow:** [`docs/VERSIONING_AND_RELEASES.md`](docs/VERSIONING_AND_RELEASES.md)
 
 ---

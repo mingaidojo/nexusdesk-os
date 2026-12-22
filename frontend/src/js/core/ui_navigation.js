@@ -616,7 +616,8 @@
         const daemonTab = document.getElementById('tab-system-daemon');
         if (daemonTab && !daemonTab.classList.contains('hidden')) {
           refreshDaemonTelemetry();
-        }
+          if (!window.__proxyTabLoaded) { window.__proxyTabLoaded = true; if (typeof loadSystemProxySettings === 'function') loadSystemProxySettings(); }
+        } else { window.__proxyTabLoaded = false; }
         const logsTab = document.getElementById('tab-system-logs');
         if (logsTab && !logsTab.classList.contains('hidden')) {
           refreshDaemonLogs();

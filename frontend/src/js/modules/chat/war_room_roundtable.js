@@ -250,7 +250,7 @@
         }
       } else if (payload.type === 'war_room_speaker_start') {
         const msgRoom = payload.data?.room_id || 'general';
-        const speakerTimeout = payload.data?.timeout_seconds || 2700;
+        const speakerTimeout = payload.data?.timeout_seconds || 3600;
         startSpeakerHeartbeat(payload.data.agent, payload.data.engine, msgRoom, speakerTimeout, payload.data?.swarm_phase || '');
         if (msgRoom === activeWarRoomId) {
           if (typeof setConferenceSpeaker === 'function') {

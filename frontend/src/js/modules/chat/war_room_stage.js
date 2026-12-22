@@ -190,7 +190,7 @@ function renderTeamsStageGrid() {
 }
 
 // --- BL-CHAT-33, BL-WAR-50, BL-EVO-25, BL-EVO-31 + Parallel Swarm Multi-Speaker Tracking ---
-let activeSpeakerTimeoutSec = 2700;
+let activeSpeakerTimeoutSec = 3600;
 let activeSpeakerLiveActivity = '';
 const activeSpeakersByRoom = new Map(); // Map<roomId, Map<agentLower, { agent, engine, startedAt, timeoutSec, activity }>>
 const REASONING_PHASES = [
@@ -211,7 +211,7 @@ function _syncPrimarySpeakerFromMap(roomId) {
     activeSpeakingAgent = first.agent;
     activeSpeakingEngine = first.engine;
     activeSpeakingRoomId = rid;
-    activeSpeakerTimeoutSec = first.timeoutSec || 2700;
+    activeSpeakerTimeoutSec = first.timeoutSec || 3600;
     activeSpeakerLiveActivity = first.activity || '';
     speakerStartTime = first.startedAt || Date.now();
   } else {
@@ -224,7 +224,7 @@ function _syncPrimarySpeakerFromMap(roomId) {
   }
 }
 
-function startSpeakerHeartbeat(agentName, engine, roomId = null, timeoutSeconds = 2700, swarmPhase = '') {
+function startSpeakerHeartbeat(agentName, engine, roomId = null, timeoutSeconds = 3600, swarmPhase = '') {
   const rid = roomId || activeWarRoomId || 'general';
   let rMap = activeSpeakersByRoom.get(rid);
   if (!rMap) {
@@ -242,7 +242,7 @@ function startSpeakerHeartbeat(agentName, engine, roomId = null, timeoutSeconds 
     engine: engine || prev?.engine || '',
     color: prev?.color || '#06b6d4',
     startedAt: prev?.startedAt || Date.now(),
-    timeoutSec: (typeof timeoutSeconds === 'number' && timeoutSeconds >= 30) ? timeoutSeconds : (prev?.timeoutSec || 2700),
+    timeoutSec: (typeof timeoutSeconds === 'number' && timeoutSeconds >= 30) ? timeoutSeconds : (prev?.timeoutSec || 3600),
     activity: prev?.activity || '',
     swarmPhase: swarmPhase || prev?.swarmPhase || '',
     intent: prev?.intent || '',
@@ -273,7 +273,7 @@ function updateLiveAgentIntent(data) {
   const key = String(data.agent).toLowerCase().trim();
   let rMap = activeSpeakersByRoom.get(msgRoom);
   if (!rMap || !rMap.has(key)) {
-    startSpeakerHeartbeat(data.agent, data.engine || 'hermes', msgRoom, 2700, data.swarm_phase || '');
+    startSpeakerHeartbeat(data.agent, data.engine || 'hermes', msgRoom, 3600, data.swarm_phase || '');
     rMap = activeSpeakersByRoom.get(msgRoom);
   }
   const entry = rMap?.get(key);
@@ -499,6 +499,16 @@ function renderLiveWorkingCards(roomId = null) {
           </div>`).join('')}</div>`
       : '';
 
+    const streamPreviewHtml = sp.streamPreview
+      ? `<div class="mt-2 pt-1.5 border-t border-cyan-900/60">
+           <div class="text-[9px] font-mono uppercase tracking-wider text-cyan-400/80 mb-1 flex items-center gap-1.5">
+             <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+             <span>Live Stream</span>
+           </div>
+           <pre class="max-h-36 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-slate-200 bg-slate-950/75 border border-slate-800/80 rounded-lg p-2 custom-scrollbar">${esc(sp.streamPreview)}</pre>
+         </div>`
+      : '';
+
     const cardBorder = sp.preflightGate ? 'border-amber-500/80' : 'border-cyan-700/60';
     card.innerHTML = `
       <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-pixel font-bold flex-shrink-0 shadow-md mt-0.5 animate-pulse"
@@ -516,6 +526,7 @@ function renderLiveWorkingCards(roomId = null) {
         </div>
         ${intentBlock}
         ${stepsHtml}
+        ${streamPreviewHtml}
       </div>
     `;
 
@@ -546,9 +557,12 @@ function updateLiveSpeakerActivity(data) {
     const rMap = activeSpeakersByRoom.get(msgRoom);
     const key = data.agent.toLowerCase().trim();
     if (!rMap || !rMap.has(key)) {
-      startSpeakerHeartbeat(data.agent, data.engine || 'hermes', msgRoom, 2700);
+      startSpeakerHeartbeat(data.agent, data.engine || 'hermes', msgRoom, 3600);
     }
     const entry = activeSpeakersByRoom.get(msgRoom)?.get(key);
+    if (entry && data.preview) {
+      entry.streamPreview = String(data.preview);
+    }
     if (entry && data.activity) {
       const cleanAct = sanitizeSpeakerActivity(data.activity);
       entry.activity = cleanAct;
@@ -608,11 +622,11 @@ function updateSpeakerTimerDisplay() {
     agent: activeSpeakingAgent || 'Conference Room',
     engine: activeSpeakingEngine || '',
     startedAt: speakerStartTime || now,
-    timeoutSec: activeSpeakerTimeoutSec || 2700,
+    timeoutSec: activeSpeakerTimeoutSec || 3600,
     activity: activeSpeakerLiveActivity || ''
   };
   const elapsedSec = Math.floor((now - primary.startedAt) / 1000);
-  const ceilingSec = primary.timeoutSec || 2700;
+  const ceilingSec = primary.timeoutSec || 3600;
 
   if (timerEl) {
     const remainingSec = Math.max(0, ceilingSec - elapsedSec);
@@ -764,6 +778,7 @@ window.renderManageAgentsModal = async function() {
     let currentRoomOrchestrator = null;
     let currentRoomPreset = 'general_conference';
     let currentRoomWoW = '';
+    let currentRoomProxyPolicy = 'inherit';
     try {
       if (roomRes && roomRes.ok) {
         const rData = await roomRes.json();
@@ -772,9 +787,35 @@ window.renderManageAgentsModal = async function() {
           if (thisRoom.orchestrator) currentRoomOrchestrator = thisRoom.orchestrator;
           if (thisRoom.preset) currentRoomPreset = thisRoom.preset;
           if (thisRoom.wow_rules) currentRoomWoW = thisRoom.wow_rules;
+          if (thisRoom.proxy_policy) currentRoomProxyPolicy = thisRoom.proxy_policy;
         }
       }
     } catch (_) {}
+
+    // Populate Outbound Proxy Override dropdown (BL-SYS-12)
+    const proxyPolSel = document.getElementById('manage-agents-proxy-policy');
+    if (proxyPolSel) {
+      let optsHtml = `
+        <option value="inherit">🌐 Inherit Global Proxy Pool</option>
+        <option value="off">🚫 Off (Always Direct IP)</option>
+        <option value="pool">⚖️ Force Load-Balanced Pool</option>
+      `;
+      try {
+        const pxRes = await fetch('/api/system/proxy');
+        if (pxRes.ok) {
+          const pxData = await pxRes.json();
+          (pxData.profiles || []).forEach(p => {
+            const safeId = String(p.id || '').replace(/"/g, '&quot;');
+            const safeLabel = String(p.name || p.id || '').replace(/</g, '&lt;');
+            const proto = String(p.protocol || 'http').toUpperCase();
+            const country = p.country ? ` · ${p.country}` : '';
+            optsHtml += `<option value="profile:${safeId}">📌 Pin: ${safeLabel} [${proto}${country}]</option>`;
+          });
+        }
+      } catch (_) {}
+      proxyPolSel.innerHTML = optsHtml;
+      proxyPolSel.value = currentRoomProxyPolicy || 'inherit';
+    }
 
     // Populate Domain Preset & WoW Rules in modal (BL-WAR-43)
     const presetSelect = document.getElementById('manage-agents-preset-select');
@@ -1032,8 +1073,10 @@ window.saveRoomPresetAndWoW = async function() {
   const targetRoom = activeWarRoomId || 'general';
   const presetSelect = document.getElementById('manage-agents-preset-select');
   const wowText = document.getElementById('manage-agents-wow-text');
+  const proxyPolicySel = document.getElementById('manage-agents-proxy-policy');
   const preset = presetSelect ? presetSelect.value : 'general_conference';
   const wowRules = wowText ? wowText.value.trim() : '';
+  const proxyPolicy = proxyPolicySel ? proxyPolicySel.value : 'inherit';
 
   try {
     const res = await fetch(`/api/war-room/rooms/${encodeURIComponent(targetRoom)}/preset`, {
@@ -1042,7 +1085,8 @@ window.saveRoomPresetAndWoW = async function() {
       body: JSON.stringify({
         room_id: targetRoom,
         preset: preset,
-        wow_rules: wowRules
+        wow_rules: wowRules,
+        proxy_policy: proxyPolicy
       })
     });
     const data = await res.json();

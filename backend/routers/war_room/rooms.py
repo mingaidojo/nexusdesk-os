@@ -305,6 +305,8 @@ async def update_room_preset(room_id: str, req: WarRoomPresetRequest):
     matched["preset"] = new_preset
     if req.wow_rules is not None:
         matched["wow_rules"] = req.wow_rules.strip()
+    if req.proxy_policy is not None:
+        matched["proxy_policy"] = req.proxy_policy.strip() or "inherit"
     save_rooms(rooms)
 
     active_wow = matched.get("wow_rules") or ""
@@ -316,8 +318,8 @@ async def update_room_preset(room_id: str, req: WarRoomPresetRequest):
             except Exception:
                 pass
 
-    await broadcast_event("war_room_room_preset_updated", {"room_id": rid, "preset": new_preset, "wow_rules": active_wow})
-    return {"status": "ok", "room_id": rid, "preset": new_preset, "wow_rules": active_wow}
+    await broadcast_event("war_room_room_preset_updated", {"room_id": rid, "preset": new_preset, "wow_rules": active_wow, "proxy_policy": matched.get("proxy_policy", "inherit")})
+    return {"status": "ok", "room_id": rid, "preset": new_preset, "wow_rules": active_wow, "proxy_policy": matched.get("proxy_policy", "inherit")}
 
 
 @router.post("/api/war-room/rooms/{room_id}/linked-workspaces")
