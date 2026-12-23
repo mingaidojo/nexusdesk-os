@@ -87,17 +87,45 @@
   ],
   "articles": [
     {
+      "id": "setup-first-agent",
+      "category": "start",
+      "edition": "all",
+      "title": "Step 1: Set Up Your 1st Agent (Unlocks Ask AI Help)",
+      "whereToClick": "Sidebar → Intelligence → Agents → + Deploy Agent",
+      "summary": "Your very first agent is the key that unlocks everything — War Rooms, AgentFloor, Automations, and the built-in Ask AI Help guide.",
+      "steps": [
+        { "title": "Choose the Fastest Option: Built-in Native Agent", "detail": "In Intelligence → Agents, click + Deploy Agent. Native Agents run directly on any OpenAI-compatible API — no CLI install, no Linux user setup, low RAM, and ~1–3s replies in Ask AI Help." },
+        { "title": "Fill In Agent Name & Specialization Role", "detail": "Enter a short Agent Name (e.g. Guide-Bot or Assistant) and a clear Specialization Role (e.g. General Assistant & Troubleshooting). Pick your preferred Edge-TTS voice and accent color." },
+        { "title": "Set Endpoint Base URL & Provider", "detail": "Paste any OpenAI-compatible Base URL (auto-strips /chat/completions): NVIDIA (https://integrate.api.nvidia.com/v1), OpenRouter (https://openrouter.ai/api/v1), Groq (https://api.groq.com/openai/v1), Gemini OpenAI compat (https://generativelanguage.googleapis.com/v1beta/openai), or local Ollama (http://127.0.0.1:11434/v1)." },
+        { "title": "Enter API Key & Pick a Model Identifier", "detail": "Paste your key into 'Or Direct API Key Override' (or set an env var name in 'API Key Env Var' like NVIDIA_API_KEY / OPENROUTER_API_KEY). Choose a fast, low-cost Model Identifier (e.g. deepseek, llama, gemini-flash, or nemotron)." },
+        { "title": "Optional Alternative: Connect a BYO CLI Specialist", "detail": "If you already installed an external CLI binary on your host (hermes, claude, opencode, codex, or agy), click + CLI Specialist instead. Note: external CLI binaries are NOT bundled inside NexusDesk." },
+        { "title": "Verify It Works in Ask AI Help", "detail": "Save the agent, wait 2–3 seconds for it to appear on the Agents page, then open Help & Playbook → Ask AI Help, pick your new agent in the dropdown, and ask anything else you need!" }
+      ],
+      "tips": [
+        "Start with one fast free/low-cost Native Agent (Groq, OpenRouter free tier, NVIDIA NIM, or Gemini Flash) so Ask AI Help answers in ~1–3 seconds.",
+        "Leave 'Max ReAct Steps' at the default for general tasks; you can always tune Temperature and Context Tokens later.",
+        "Once your 1st agent is active, use Ask AI Help ('Tips & tricks for my setup') to let it guide you through War Rooms, Tailscale, Proxies, and Gateways."
+      ],
+      "limits": [
+        "OSS allows up to 3 built-in Native Agents (Pro: unlimited). External BYO CLI engines are unlimited in both editions."
+      ],
+      "targetTab": "roster",
+      "targetLabel": "Open Agents →",
+      "keywords": ["first agent", "1st agent", "setup agent", "deploy agent", "native agent", "api key", "base url", "model identifier", "openrouter", "groq", "nvidia", "ollama", "gemini", "unlock", "ask ai help", "getting started"],
+      "sampleQuestions": ["How do I set up my first agent?", "Which free API provider should I use for my 1st agent?"]
+    },
+    {
       "id": "five-min-setup",
       "category": "start",
       "edition": "all",
-      "title": "5-Minute Setup Checklist",
-      "whereToClick": "Sidebar → Intelligence → Agents",
-      "summary": "Get NexusDesk OS running smoothly on any VPS, Armbian box, Docker container, or Codespace in four quick steps.",
+      "title": "5-Minute Setup Checklist (After Your 1st Agent)",
+      "whereToClick": "Sidebar → Intelligence → Agents  |  Workspace → War Rooms",
+      "summary": "Once your first agent is live, complete these four quick steps to get the most out of NexusDesk OS on VPS, Armbian, Docker, or Codespaces.",
       "steps": [
-        { "title": "Set Your Owner Profile", "detail": "Open Settings → Profile to set your display name and timezone so timestamps and War Rooms match your clock." },
-        { "title": "Deploy a Native or CLI Agent", "detail": "Open Intelligence → Agents to add a built-in Native Agent (BYO API key) or connect an external CLI binary you installed yourself (hermes, claude, opencode, codex, or agy)." },
-        { "title": "Start Your First War Room", "detail": "Open Workspace → War Rooms, pick #general or create a custom room, invite your agent(s), and send a message." },
-        { "title": "Optional: Connect Telegram or WhatsApp", "detail": "Open Settings → Channels & Gateways to control your fleet from your phone." }
+        { "title": "1. Set Your Owner Profile & Timezone", "detail": "Open Settings → Profile to set your display name and timezone (e.g. GMT+7) so chat timestamps, reminders, and schedules match your local clock." },
+        { "title": "2. Test Ask AI Help", "detail": "Open Help & Playbook → Ask AI Help, confirm your new agent is selected in the dropdown, and click 'Tips & tricks for my setup'." },
+        { "title": "3. Start Your First War Room", "detail": "Open Workspace → War Rooms, pick #general or create a custom room, click Invite Agent, and send your first task." },
+        { "title": "4. Optional: Connect Telegram or WhatsApp", "detail": "Open Settings → Channels & Gateways to control your fleet from your phone using /global and /room." }
       ],
       "tips": [
         "Telegram, Email, and Webhooks are pure Python and work with zero extra runtimes.",
@@ -108,8 +136,8 @@
       ],
       "targetTab": "roster",
       "targetLabel": "Open Agents",
-      "keywords": ["setup", "start", "install", "first", "onboarding", "checklist", "beginner", "armbian", "docker", "codespace"],
-      "sampleQuestions": ["How do I set up my first agent?", "Walk me through the 5-minute setup"]
+      "keywords": ["setup", "start", "install", "onboarding", "checklist", "beginner", "armbian", "docker", "codespace"],
+      "sampleQuestions": ["Walk me through the 5-minute setup", "What should I do after adding my first agent?"]
     },
     {
       "id": "edition-limits",
