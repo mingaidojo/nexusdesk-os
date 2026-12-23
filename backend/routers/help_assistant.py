@@ -60,6 +60,54 @@ def api_save_help_config(req: HelpConfigRequest):
     return {"status": "ok", "selected": cfg}
 
 
+class HelpExportTableRequest(BaseModel):
+    headers: List[str]
+    rows: List[List[str]]
+    filename: Optional[str] = "nexusdesk_guide_table"
+
+
+@router.post("/api/help/export-xlsx")
+def api_help_export_xlsx(req: HelpExportTableRequest):
+    """Export a rendered Help Guide Markdown table to a real .xlsx workbook."""
+    import io
+    import re
+    from fastapi.responses import StreamingResponse
+    try:
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill
+    except ImportError:
+        raise HTTPException(status_code=501, detail="openpyxl is not installed on this host. Use CSV export instead.")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "NexusDesk Guide"
+
+    header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    header_font = Font(bold=True, color="34D399")
+    if req.headers:
+        ws.append([str(h) for h in req.headers])
+        for col_idx in range(1, len(req.headers) + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = header_fill
+            cell.font = header_font
+    for r in req.rows:
+        ws.append([str(c) for c in r])
+
+    for col in ws.columns:
+        max_len = max((len(str(c.value or "")) for c in col), default=10)
+        ws.column_dimensions[col[0].column_letter].width = min(max(max_len + 3, 12), 55)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    safe_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", (req.filename or "nexusdesk_guide_table"))[:48] or "nexusdesk_guide_table"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}.xlsx"'},
+    )
+
+
 @router.post("/api/help/chat")
 async def api_help_chat(req: HelpChatRequest):
     try:

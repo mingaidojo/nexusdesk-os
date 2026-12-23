@@ -24,14 +24,123 @@ function _escGuide(str) {
     .replace(/"/g, '&quot;');
 }
 
+function _guideInlineMd(str) {
+  let h = _escGuide(str || '');
+  h = h.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-white/[0.06] text-emerald-300 font-mono text-[11px]">$1</code>');
+  h = h.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-100 font-semibold">$1</strong>');
+  h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return h;
+}
+
+function _stripMdPlain(str) {
+  return String(str || '').replace(/[`*]/g, '').trim();
+}
+
+function _exportGuideTableCsv(btn) {
+  const table = btn.closest('.guide-table-wrap')?.querySelector('table');
+  if (!table) return;
+  const rows = Array.from(table.querySelectorAll('tr')).map(tr =>
+    Array.from(tr.querySelectorAll('th,td')).map(td => `"${(td.innerText || '').replace(/"/g, '""')}"`).join(',')
+  );
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `nexusdesk_guide_${Date.now()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+async function _exportGuideTableXlsx(btn) {
+  const table = btn.closest('.guide-table-wrap')?.querySelector('table');
+  if (!table) return;
+  const headers = Array.from(table.querySelectorAll('thead th')).map(th => (th.innerText || '').trim());
+  const rows = Array.from(table.querySelectorAll('tbody tr')).map(tr =>
+    Array.from(tr.querySelectorAll('td')).map(td => (td.innerText || '').trim())
+  );
+  const prev = btn.textContent;
+  btn.textContent = '...';
+  try {
+    const res = await fetch('/api/help/export-xlsx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ headers, rows, filename: `nexusdesk_guide_${Date.now()}` })
+    });
+    if (!res.ok) throw new Error('fallback');
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nexusdesk_guide_${Date.now()}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = prev; }, 1200);
+  } catch (_) {
+    btn.textContent = prev;
+    _exportGuideTableCsv(btn);
+  }
+}
+
 function _formatGuideMarkdown(text) {
-  let html = _escGuide(text || '');
-  html = html.replace(/```([\s\S]*?)```/g, '<pre class="bg-[#090b0f] border border-white/[0.08] rounded-lg p-2.5 overflow-x-auto font-mono text-[11px] text-slate-200 my-1.5">$1</pre>');
-  html = html.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-white/[0.06] text-emerald-300 font-mono text-[11px]">$1</code>');
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-100 font-semibold">$1</strong>');
-  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-  html = html.replace(/\n/g, '<br/>');
-  return html;
+  const raw = String(text || '');
+  const codeBlocks = [];
+  const withPlaceholders = raw.replace(/```([\s\S]*?)```/g, (_, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(`<pre class="bg-[#090b0f] border border-white/[0.08] rounded-lg p-2.5 overflow-x-auto font-mono text-[11px] text-slate-200 my-1.5">${_escGuide(code.trim())}</pre>`);
+    return `@@GUIDE_CODE_${idx}@@`;
+  });
+
+  const lines = withPlaceholders.split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^@@GUIDE_CODE_(\d+)@@$/.test(trimmed)) {
+      const idx = Number(trimmed.match(/^@@GUIDE_CODE_(\d+)@@$/)[1]);
+      out.push(codeBlocks[idx] || '');
+      i += 1;
+      continue;
+    }
+
+    // Markdown table detection
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && i + 1 < lines.length && /^\|[\s:|\-]+\|$/.test(lines[i + 1].trim())) {
+      const parseRow = r => r.trim().slice(1, -1).split('|').map(c => c.trim());
+      const headers = parseRow(trimmed);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        bodyRows.push(parseRow(lines[i]));
+        i += 1;
+      }
+      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300 border-b border-white/[0.1] whitespace-nowrap">${_guideInlineMd(h)}</th>`).join('');
+      const tbHtml = bodyRows.map(r => `<tr class="hover:bg-white/[0.025]">${headers.map((_, ci) => `<td class="px-3 py-2 text-[11.5px] text-slate-200 border-b border-white/[0.05] align-top">${_guideInlineMd(r[ci] || '')}</td>`).join('')}</tr>`).join('');
+      out.push(`
+        <div class="guide-table-wrap my-2 rounded-xl border border-white/[0.1] bg-[#090b0f] overflow-hidden">
+          <div class="flex items-center justify-between px-3 py-1.5 bg-white/[0.03] border-b border-white/[0.07]">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Table (${bodyRows.length} rows)</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="_exportGuideTableCsv(this)" class="px-2 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.1] text-[10px] font-mono text-slate-200 cursor-pointer">CSV</button>
+              <button type="button" onclick="_exportGuideTableXlsx(this)" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10px] font-mono text-emerald-300 cursor-pointer">XLSX</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full border-collapse">${`<thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody>`}</table></div>
+        </div>
+      `);
+      continue;
+    }
+
+    if (/^#{1,4}\s+/.test(trimmed)) {
+      const hTxt = trimmed.replace(/^#{1,4}\s+/, '');
+      out.push(`<div class="text-xs font-semibold text-slate-100 mt-2.5 mb-1">${_guideInlineMd(hTxt)}</div>`);
+    } else if (!trimmed) {
+      out.push('<div class="h-1.5"></div>');
+    } else {
+      out.push(`<div>${_guideInlineMd(line)}</div>`);
+    }
+    i += 1;
+  }
+  return out.join('');
 }
 
 function _fmtGuideTime(ts) {
