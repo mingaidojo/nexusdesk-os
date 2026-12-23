@@ -1,384 +1,22 @@
 /**
  * @module guide.js
- * @description 100% English Customer-Journey Feature Guide & Quick Help for NexusDesk OS.
- * Aligned with Oceanic Dark theme, exact on-screen labels, visual workflow infographics,
- * and Previous/Next customer journey navigation.
+ * @description Obsidian Glass v2 Help & Playbook + Dedicated Help Chat Assistant (`NexusDesk Guide`).
+ * Loads edition-filtered knowledge from `/api/help/kb` and allows chatting with any switchable active agent.
  */
 
-const GUIDE_STAGE_META = {
-  all: { label: 'All Steps' },
-  connect: { label: '1 · Connect & Secure', badge: 'STEP 1 · CONNECT & SECURE', tone: 'text-[#58a6ff] bg-[#58a6ff]/10 border-[#58a6ff]/30' },
-  setup: { label: '2 · Knowledge & Roles', badge: 'STEP 2 · KNOWLEDGE & ROLES', tone: 'text-[#bc8cff] bg-[#bc8cff]/10 border-[#bc8cff]/30' },
-  daily: { label: '3 · Daily Chat & Voice', badge: 'STEP 3 · DAILY CHAT & VOICE', tone: 'text-[#3fb950] bg-[#3fb950]/10 border-[#3fb950]/30' },
-  automate: { label: '4 · Schedules & Follow-Ups', badge: 'STEP 4 · SCHEDULES & FOLLOW-UPS', tone: 'text-[#d29922] bg-[#d29922]/10 border-[#d29922]/30' },
-  scale: { label: '5 · AI Team & System', badge: 'STEP 5 · AI TEAM & SYSTEM', tone: 'text-[#79c0ff] bg-[#79c0ff]/10 border-[#79c0ff]/30' }
-};
+let _guideKb = null;
+let _guideCategory = 'all';
+let _guideSearch = '';
+let _guideSelectedId = '';
+let _guideView = 'guide';
+let _helpAgents = [];
+let _helpSelectedAgent = '';
+let _helpIncludeDiag = true;
+let _helpChatBusy = false;
 
-const NEXUSDESK_GUIDE_ITEMS = [
-  {
-    id: 'step-connect-channels',
-    stepNum: '01',
-    stage: 'connect',
-    title: 'Connect Messaging Channels & Set Your Owner Profile',
-    whereToClick: 'Sidebar -> AUTOMATION -> Chat Agents  |  Sidebar -> SYSTEM -> Omnichannel & Gateways',
-    summary: 'Link WhatsApp or Telegram numbers and tell NexusDesk who the Owner is before letting agents reply to customers.',
-    keywords: 'connect pair whatsapp telegram sim qr user profile owner gateway setup start',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: 'Onboarding Flow',
-      type: 'flow',
-      nodes: [
-        { label: 'Owner Profile', sub: 'Set name & phone', tone: 'blue' },
-        { label: 'Pair SIM / Bot', sub: 'Chat Agents / Gateways', tone: 'purple' },
-        { label: 'Agent Online', sub: 'Ready for WA & TG', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Your Profile (User Profile)',
-        detail: 'Set how agents should address you and save your primary contact details once so every specialist knows the real Owner.'
-      },
-      {
-        label: 'Dedicated SIMs vs. Global Gateways',
-        detail: 'Dedicated Chat Agent phones connect directly inside Chat Agents. Shared Telegram, email, webhook, or Google Drive links live in Omnichannel & Gateways.'
-      },
-      {
-        label: 'Quick Live Status Check',
-        detail: 'Look at the top header bar: a green server status indicator confirms NexusDesk OS is actively listening for incoming messages.'
-      }
-    ],
-    commands: [
-      'Sidebar -> SYSTEM -> User Profile (confirm your Owner name)',
-      'Sidebar -> SYSTEM -> Omnichannel & Gateways (verify channel status)'
-    ]
-  },
-  {
-    id: 'step-security-guardrails',
-    stepNum: '02',
-    stage: 'connect',
-    title: 'Control Who Can Boss Your Agent Around (5D Guardrails & Security)',
-    whereToClick: 'Sidebar -> Chat Agents -> Workspace Studio -> 5D Guardrails & Security',
-    summary: 'Separate Owner privileges from Group Moderators and everyday customers so nobody hijacks your agent or reads private chats.',
-    keywords: 'rbac permission superadmin group admin moderator security authority who controls',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: '3-Tier Authority Scope',
-      type: 'flow',
-      nodes: [
-        { label: 'Owner (Everywhere)', sub: '1-on-1 DMs + All Groups', tone: 'green' },
-        { label: 'Group Moderator', sub: 'Locked inside 1 group only', tone: 'amber' },
-        { label: 'Customers & Members', sub: 'Ask, order & relay safely', tone: 'blue' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Owner (Admin / Owner WhatsApp)',
-        detail: 'Full authority everywhere (labeled SUPERADMIN internally): update pricing, manage reminders, inspect files, send broadcasts, or remove an agent from any group.'
-      },
-      {
-        label: 'Group Moderators (Group Moderator Numbers)',
-        detail: 'Works strictly inside that single group to launch polls, send group voice announcements, set group reminders, or request recaps. Regular WA/TG admins stay blocked unless you enable Allow WA/TG Group Admins as Scoped Moderators.'
-      },
-      {
-        label: 'Private 1-on-1 DM Safety Boundary',
-        detail: 'If a Group Moderator messages your agent in a private 1-on-1 DM, they lose moderator powers and are treated just like a normal customer.'
-      },
-      {
-        label: 'Customers (1-on-1 Guardrail Policy)',
-        detail: 'Can ask product questions, submit orders, set reminders for themselves, or leave a note for you—without ever seeing your private phone number or other groups.'
-      }
-    ],
-    commands: [
-      '@Clarissa create a poll for next week team standup times',
-      'Please pass a message to the owner: I will send the deposit tomorrow at 2 PM.'
-    ]
-  },
-  {
-    id: 'step-workspace-roles',
-    stepNum: '03',
-    stage: 'setup',
-    title: 'Customize Per-Group Jobs, Escalations & Natural Closing',
-    whereToClick: 'Sidebar -> Chat Agents -> Workspace Studio -> Workspace & Channels  (and Edit Chat Agent)',
-    summary: 'Give the same agent a specialized job in each room—silent group monitor in one, sales order taker in another, or 1-on-1 follow-up assistant.',
-    keywords: 'workspace studio channels directive business type monitor recap order escalation closing',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: 'One Agent, Specialized Hats Per Room',
-      type: 'flow',
-      nodes: [
-        { label: 'Storefront DM', sub: 'Catalog answers + Orders.xlsx', tone: 'green' },
-        { label: 'Team Group', sub: 'Silent Monitor + Weekly Recap', tone: 'purple' },
-        { label: 'VIP Escalation', sub: 'Instant alert to Owner WA', tone: 'amber' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Business Type / Category & Custom Workspace Directive',
-        detail: 'Choose a preset (Commerce & Customer Service, Group Monitoring & Recap, Sales & 1-on-1 Follow-Up, Operations & Team Coordination, or General / Custom Workspace) and add plain instructions for that room.'
-      },
-      {
-        label: 'Adaptive Capabilities Checkboxes',
-        detail: 'Enable Monitor & Recap All Group Posts to silently log group activity for summaries; CS Order Capture to quote catalog files and record sales in Orders.xlsx; or 1-on-1 Sales Follow-Up to chase warm leads.'
-      },
-      {
-        label: 'Owner Escalation Triggers',
-        detail: 'Enter alert keywords or thresholds such as complaint, refund, >= 500, receipt so the agent pings your WhatsApp immediately whenever high-priority issues appear.'
-      },
-      {
-        label: 'Natural Human Closing Style',
-        detail: 'Enabled by default inside Edit Chat Agent so replies finish concisely ("Got it, noted.") instead of repeating robotic closing lines on every single message.'
-      }
-    ],
-    commands: [
-      'Summarize every message posted in the Sales Team group this week',
-      'Follow up with +15550192834 tomorrow at 10 AM regarding yesterday catalog quote'
-    ]
-  },
-  {
-    id: 'step-contacts-explorer',
-    stepNum: '04',
-    stage: 'setup',
-    title: 'Organize Contact Books & Share Files Cleanly (Data Explorer)',
-    whereToClick: 'Sidebar -> Chat Agents -> Data Explorer  (or inside Workspace Studio)',
-    summary: 'Upload brochures, view or download workspace files, keep private vs. shared contacts tidy, and hand off files straight to your AI team.',
-    keywords: 'data explorer contacts local global copy path war room phone format pdf excel',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: 'Knowledge & Contact Routing',
-      type: 'flow',
-      nodes: [
-        { label: 'Upload & Edit Files', sub: 'Data Explorer & Orders.xlsx', tone: 'blue' },
-        { label: 'Contacts (contacts.json)', sub: 'Local Room vs. Global VIPs', tone: 'purple' },
-        { label: '🚀 War Room / Copy Path', sub: '1-click handoff to AI Team', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: '📋 Copy Path & 🚀 War Room Buttons',
-        detail: 'Select any file inside Data Explorer to copy its server path (📋 Copy Path) or share a working copy directly into a Mission Console War Room (🚀 War Room) with a short note.'
-      },
-      {
-        label: 'Private Local vs. Global Shared Contacts',
-        detail: 'Contacts marked local stay isolated inside one workspace/group (stored in contacts.json). Global contacts—such as key suppliers or VIP clients—are available across every room.'
-      },
-      {
-        label: 'Automatic Phone Number Normalization',
-        detail: 'Ask by contact name ("Send to Alice") or type a standard local or international phone number—NexusDesk normalizes leading zeros or + prefixes automatically before sending.'
-      }
-    ],
-    commands: [
-      'Save Alice +15550123456 as Warehouse Lead in local contacts',
-      'Send the Q4 product catalog PDF to +15550198765'
-    ]
-  },
-  {
-    id: 'step-voice-polls',
-    stepNum: '05',
-    stage: 'daily',
-    title: 'Run Daily Voice Notes, Live Polls & Silent Group Recaps',
-    whereToClick: 'Any connected WhatsApp or Telegram Group or 1-on-1 DM',
-    summary: 'Communicate naturally via spoken voice notes in multiple languages, launch real native polls, and catch up on busy groups in seconds.',
-    keywords: 'voice note audio stt tts english chinese indonesian poll voting recap summary',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: 'Voice & Group Interaction Loop',
-      type: 'flow',
-      nodes: [
-        { label: 'Voice Note In', sub: 'EN / ID / ZH auto-detected', tone: 'blue' },
-        { label: 'Clean Audio Text', sub: 'Zero emojis for crisp TTS', tone: 'purple' },
-        { label: 'Voice Reply / Live Poll', sub: 'Delivered straight in chat', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Language-Matched Spoken Voice Replies',
-        detail: 'When a user sends a voice note in English, Indonesian, or Chinese, the agent listens, avoids emojis so text-to-speech sounds smooth, and responds in the exact same spoken language.'
-      },
-      {
-        label: 'Remote Group Voice Announcements from Your DM',
-        detail: 'As Owner, tell your agent privately in 1-on-1 DM to deliver a spoken voice note into any named group—kept completely neutral unless you ask to be credited.'
-      },
-      {
-        label: 'Native Clickable WhatsApp Polls',
-        detail: 'Launch real interactive polls inside a group—or trigger them remotely from your DM—to collect votes on schedules, budgets, or lunch spots.'
-      }
-    ],
-    commands: [
-      'Send a voice note to the Sales Team group saying tomorrow standup starts at 9 AM',
-      'Create a poll in Marketing Team asking whether everyone prefers Tuesday or Thursday at 3 PM'
-    ]
-  },
-  {
-    id: 'step-schedules-reminders',
-    stepNum: '06',
-    stage: 'automate',
-    title: 'Manage Reminders, Daily Tasks & Smart Auto Follow-Ups',
-    whereToClick: 'Sidebar -> Chat Agents -> Schedules / Crons button on any agent card',
-    summary: 'Create, pause, edit, test, or delete one-off reminders and daily recurring tasks from either the dashboard modal or plain WhatsApp chat.',
-    keywords: 'agent schedules reminders crud daily once direct message task follow up +30m',
-    targetTab: 'chat-agents',
-    targetLabel: 'Open Chat Agents',
-    visual: {
-      caption: 'Unified Reminder & Scheduled Task Engine',
-      type: 'flow',
-      nodes: [
-        { label: 'Trigger (Once or Daily)', sub: '08:30, +30m, or promise', tone: 'amber' },
-        { label: 'Direct Message ($0 AI)', sub: 'Sends exact alert text', tone: 'blue' },
-        { label: 'Agent Task (AI Active)', sub: 'Researches & reports back', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Two Simple Choices (Recurrence & Execution Mode)',
-        detail: 'Choose Once (One-Off Reminder) or Daily (Recurring). Then pick Direct Message (zero AI cost for plain reminder texts) or Agent Task (wakes the AI at that time to research, check prices, or summarize a group).'
-      },
-      {
-        label: 'Flexible Time Formats (Time / Offset)',
-        detail: 'Enter a daily time such as 08:30, a full timestamp such as 2026-11-18 09:00, or a fast relative countdown such as +30m or +2h.'
-      },
-      {
-        label: 'Full Control via WhatsApp Chat',
-        detail: 'As the Owner, simply ask what schedules are active, reschedule any item, pause it, or cancel it right inside WhatsApp—no dashboard visit needed.'
-      },
-      {
-        label: 'Smart Promise Self-Reminders',
-        detail: 'When a customer says "I will send payment at 4 PM", the agent can automatically queue a polite follow-up reminder so leads never slip through.'
-      }
-    ],
-    commands: [
-      'Every day at 08:30 check gold prices and AAPL stock, then WhatsApp me a summary',
-      'Remind me in +30m to follow up with Alex about the HTML catalog',
-      'What reminders and scheduled tasks do you have active right now?'
-    ]
-  },
-  {
-    id: 'step-relays-workflows',
-    stepNum: '07',
-    stage: 'automate',
-    title: 'Pass Messages to Owner & Chain Multi-Agent Workflows',
-    whereToClick: 'Sidebar -> AUTOMATION -> Crons & Workflows  |  Workspace Studio -> Owner Escalation Triggers',
-    summary: 'Ensure customers can always escalate urgent requests safely to the Owner, and wire automated system-wide Crons and agent-to-agent pipelines.',
-    keywords: 'relay pass message owner escalation workflows crons pipeline automation',
-    targetTab: 'workflows',
-    targetLabel: 'Open Workflows',
-    visual: {
-      caption: 'Escalation & Multi-Step Automation',
-      type: 'flow',
-      nodes: [
-        { label: 'Customer Request / Trigger', sub: 'Refund, VIP order, or Cron', tone: 'amber' },
-        { label: 'Agent Relay / Pipeline', sub: 'Summarized without leaks', tone: 'purple' },
-        { label: 'Owner Alert / Final Output', sub: 'Delivered cleanly on time', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Safe Customer-to-Owner Relays',
-        detail: 'Any customer or group member can ask the agent to forward a note or payment update to you; the agent passes your alert privately without exposing your phone number.'
-      },
-      {
-        label: 'System-Wide Crons',
-        detail: 'Use Sidebar -> AUTOMATION -> Crons for recurring background maintenance, report generation, or multi-workspace scheduled runs.'
-      },
-      {
-        label: 'Multi-Agent Workflows',
-        detail: 'Connect multiple specialized AI agents in sequence inside Workflows so research, drafting, and final delivery run step-by-step automatically.'
-      }
-    ],
-    commands: [
-      'Please tell the owner I need an urgent callback regarding Order #402',
-      'Sidebar -> AUTOMATION -> Workflows (link multiple agents into a pipeline)'
-    ]
-  },
-  {
-    id: 'step-warroom-floor',
-    stepNum: '08',
-    stage: 'scale',
-    title: 'Collaborate in Mission Console & Virtual Office (AgentFloor)',
-    whereToClick: 'Sidebar -> OPERATIONS -> Mission Console, AgentFloor, Fleet Roster & Memory Vault',
-    summary: 'Escalate complex analysis, coding, or planning to a room full of AI specialists, hold structured Roundtable debates, and inspect desk workspaces.',
-    keywords: 'mission console war room agentfloor roundtable sandbox memory vault voice desk @everyone',
-    targetTab: 'console',
-    targetLabel: 'Open Mission Console',
-    visual: {
-      caption: 'Specialist Collaboration Workspace',
-      type: 'flow',
-      nodes: [
-        { label: 'Mission Console', sub: '@mention or Roundtable', tone: 'blue' },
-        { label: 'Room Sandbox Folder', sub: 'Shared briefs & outputs', tone: 'purple' },
-        { label: 'AgentFloor & Vault', sub: '1-on-1 desk & memory files', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Target One Specialist or the Whole Room',
-        detail: 'Mention @claude, @agy, @codex, or @everyone inside Mission Console. Follow-up messages queue safely if a specialist is still typing.'
-      },
-      {
-        label: 'Roundtable Debates & Isolated Sandboxes',
-        detail: 'Enable Roundtable for multi-round review between agents. Each room gets its own Sandbox directory so deliverables never get mixed up.'
-      },
-      {
-        label: 'AgentFloor, Spoken Audio & Memory Vault',
-        detail: 'Click any desk on AgentFloor (or Fleet Roster) for 1-on-1 chat, toggle spoken voice audio from the top-right speaker icon, and refine agent skills inside Memory Vault.'
-      }
-    ],
-    commands: [
-      '@solaris @claude review this launch plan and list the top 3 risks',
-      '@everyone run a 2-round roundtable on Q4 pricing tiers',
-      '/newroom launch-v2'
-    ]
-  },
-  {
-    id: 'step-models-system',
-    stepNum: '09',
-    stage: 'scale',
-    title: 'Configure AI Failover, Plugins (MCP) & System Health',
-    whereToClick: 'Sidebar -> INTELLIGENCE & MODELS  |  TOOLS & MCP  |  SYSTEM',
-    summary: 'Keep agents resilient with automatic backup models, govern which tools each agent can touch, clean disk storage, and inspect live server logs.',
-    keywords: 'models global failover reasoning budgets context meters mcp tools storage logs daemon self evolving',
-    targetTab: 'models-failover',
-    targetLabel: 'Open Global Failover',
-    visual: {
-      caption: 'Resilience & System Control Layer',
-      type: 'flow',
-      nodes: [
-        { label: 'Primary AI Model', sub: 'Agent Roles & Budgets', tone: 'blue' },
-        { label: 'Auto Failover + MCP', sub: 'Backup chain & tool rules', tone: 'amber' },
-        { label: 'Storage & Live Logs', sub: 'Cleanup & Systemd Logs', tone: 'green' }
-      ]
-    },
-    rules: [
-      {
-        label: 'Global Failover & Agent Roles',
-        detail: 'Assign models and Reasoning Budgets per engine (Hermes, Claude, Codex, OpenCode, Agy) and configure Global Failover so chats switch seamlessly if a provider hits a quota limit.'
-      },
-      {
-        label: 'Tools & MCP Access Control',
-        detail: 'Inspect Verified Catalog (18), manage Configured Daemons, and decide in Privilege Matrix which specialists are allowed to run each plugin.'
-      },
-      {
-        label: 'Storage, Logs, Dispatcher & Self-Evolving Hub',
-        detail: 'Archive old files in Storage & Archival, verify health in Systemd Logs or Restart Daemon, tune War Room routing in Dispatcher Rules, and track upgrades in Self-Evolving Hub.'
-      }
-    ],
-    commands: [
-      'Sidebar -> INTELLIGENCE & MODELS -> Global Failover',
-      'Sidebar -> TOOLS & MCP -> Privilege Matrix',
-      'Sidebar -> SYSTEM -> Systemd Logs'
-    ]
-  }
-];
+const HELP_CHAT_STORAGE_KEY = 'nexusdesk_help_chat_history_v1';
 
-let guideActiveStage = 'all';
-let guideSearchQuery = '';
-let guideSelectedId = NEXUSDESK_GUIDE_ITEMS[0].id;
-
-function escapeGuideHtml(str) {
+function _escGuide(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -386,51 +24,141 @@ function escapeGuideHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function getFilteredGuideItems() {
-  const q = (guideSearchQuery || '').trim().toLowerCase();
-  return NEXUSDESK_GUIDE_ITEMS.filter(item => {
-    if (guideActiveStage !== 'all' && item.stage !== guideActiveStage) return false;
-    if (!q) return true;
-    const stageInfo = GUIDE_STAGE_META[item.stage] || {};
-    const haystack = [
-      item.stepNum,
-      item.title,
-      item.whereToClick || '',
-      item.summary,
-      item.keywords || '',
-      stageInfo.label || '',
-      ...(item.rules || []).map(r => `${r.label} ${r.detail}`),
-      ...(item.commands || [])
-    ].join(' ').toLowerCase();
-    return q.split(/\s+/).every(tok => haystack.includes(tok));
-  });
+function _formatGuideMarkdown(text) {
+  let html = _escGuide(text || '');
+  html = html.replace(/```([\s\S]*?)```/g, '<pre class="bg-[#090b0f] border border-white/[0.08] rounded-lg p-2.5 overflow-x-auto font-mono text-[11px] text-slate-200 my-1.5">$1</pre>');
+  html = html.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-white/[0.06] text-emerald-300 font-mono text-[11px]">$1</code>');
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-100 font-semibold">$1</strong>');
+  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  html = html.replace(/\n/g, '<br/>');
+  return html;
 }
 
-function setGuideStage(stage) {
-  guideActiveStage = GUIDE_STAGE_META[stage] ? stage : 'all';
-  ['all', 'connect', 'setup', 'daily', 'automate', 'scale'].forEach(s => {
-    const btn = document.getElementById(`guide-stage-${s}`);
+function _copyGuideText(text, btn) {
+  const done = () => {
     if (!btn) return;
-    const isActive = s === guideActiveStage;
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    btn.className = isActive
-      ? 'px-3 py-1.5 rounded-lg bg-[#58a6ff]/15 text-[#58a6ff] border border-[#58a6ff]/50 font-semibold transition'
-      : 'px-3 py-1.5 rounded-lg bg-[#0d1117] text-[#8b949e] border border-[#30363d] hover:text-[#f0f6fc] hover:border-[#484f58] font-medium transition';
-  });
-  renderGuideTab();
+    const prev = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = prev; }, 1400);
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).then(done).catch(() => _fallbackCopyGuide(text, done));
+  } else {
+    _fallbackCopyGuide(text, done);
+  }
 }
 
-// Backward-compatible alias if any caller still references setGuideCategory
-function setGuideCategory(cat) {
-  const map = { 'chat-agents': 'connect', warroom: 'scale', 'models-tools': 'scale', system: 'automate' };
-  setGuideStage(map[cat] || 'all');
+function _fallbackCopyGuide(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (_) {}
+  document.body.removeChild(ta);
+  if (done) done();
+}
+
+function _getHelpHistory() {
+  try {
+    const raw = localStorage.getItem(HELP_CHAT_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function _saveHelpHistory(arr) {
+  try {
+    localStorage.setItem(HELP_CHAT_STORAGE_KEY, JSON.stringify((arr || []).slice(-30)));
+  } catch (_) {}
+}
+
+async function initGuideTab() {
+  if (!_guideKb) {
+    try {
+      const res = await fetch('/api/help/kb');
+      if (res.ok) _guideKb = await res.json();
+    } catch (_) {}
+  }
+  if (!_guideKb) {
+    _guideKb = {
+      edition: 'oss',
+      categories: [{ id: 'all', label: 'All' }],
+      starter_prompts: ['How do I set up my first agent?', 'Tips & tricks for my setup'],
+      shortcuts: [],
+      edition_limits: [],
+      tips_and_tricks: [],
+      articles: []
+    };
+  }
+  const edBadge = document.getElementById('guide-edition-badge');
+  if (edBadge) edBadge.textContent = `${(_guideKb.edition || 'oss').toUpperCase()} · v${_guideKb.version || '2.0'}`;
+
+  if (!_guideSelectedId && _guideKb.articles.length) {
+    _guideSelectedId = _guideKb.articles[0].id;
+  }
+  renderGuideCategories();
+  renderGuideListAndDetail();
+  renderGuideShortcutsAndLimits();
+  await loadHelpChatAgents();
+  renderHelpChatHistory();
+}
+
+function openFeatureGuide(preferredView) {
+  if (typeof switchMainTab === 'function') switchMainTab('guide');
+  initGuideTab().then(() => {
+    if (preferredView) switchGuideView(preferredView);
+  });
+}
+
+function switchGuideView(view) {
+  _guideView = ['guide', 'chat', 'shortcuts'].includes(view) ? view : 'guide';
+  ['guide', 'chat', 'shortcuts'].forEach(v => {
+    const el = document.getElementById(`guide-view-${v}`);
+    const btn = document.getElementById(`guide-view-btn-${v}`);
+    if (el) el.classList.toggle('hidden', v !== _guideView);
+    if (btn) {
+      btn.setAttribute('aria-selected', v === _guideView ? 'true' : 'false');
+      if (v === _guideView) {
+        btn.className = 'guide-view-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        btn.className = 'guide-view-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer text-slate-400 hover:text-slate-100 border border-transparent';
+      }
+    }
+  });
+  if (_guideView === 'chat') {
+    loadHelpChatAgents();
+    const inp = document.getElementById('help-chat-input');
+    if (inp) setTimeout(() => inp.focus(), 60);
+  }
+}
+
+function renderGuideCategories() {
+  const wrap = document.getElementById('guide-category-pills');
+  if (!wrap || !_guideKb) return;
+  wrap.innerHTML = (_guideKb.categories || []).map(c => {
+    const active = c.id === _guideCategory;
+    const cls = active
+      ? 'px-3 py-1 rounded-full text-[11.5px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 cursor-pointer transition'
+      : 'px-3 py-1 rounded-full text-[11.5px] font-medium bg-[#11141b] text-slate-400 border border-white/[0.08] hover:text-slate-100 hover:border-white/[0.18] cursor-pointer transition';
+    return `<button type="button" class="${cls}" onclick="setGuideCategory('${_escGuide(c.id)}')">${_escGuide(c.label)}</button>`;
+  }).join('');
+}
+
+function setGuideCategory(catId) {
+  _guideCategory = catId || 'all';
+  renderGuideCategories();
+  renderGuideListAndDetail();
 }
 
 function onGuideSearchInput(val) {
-  guideSearchQuery = val || '';
+  _guideSearch = String(val || '').trim().toLowerCase();
   const clearBtn = document.getElementById('guide-search-clear-btn');
-  if (clearBtn) clearBtn.classList.toggle('hidden', !guideSearchQuery.trim());
-  renderGuideTab();
+  if (clearBtn) clearBtn.classList.toggle('hidden', !_guideSearch);
+  renderGuideListAndDetail();
 }
 
 function clearGuideSearch() {
@@ -439,211 +167,320 @@ function clearGuideSearch() {
   onGuideSearchInput('');
 }
 
-function selectGuideItem(itemId) {
-  guideSelectedId = itemId;
-  renderGuideTab();
+function selectGuideArticle(id) {
+  _guideSelectedId = id;
+  renderGuideListAndDetail();
 }
 
-function goToAdjacentGuide(delta) {
-  const currentIdx = NEXUSDESK_GUIDE_ITEMS.findIndex(i => i.id === guideSelectedId);
-  const nextIdx = (currentIdx === -1 ? 0 : currentIdx) + delta;
-  if (nextIdx < 0 || nextIdx >= NEXUSDESK_GUIDE_ITEMS.length) return;
-  const target = NEXUSDESK_GUIDE_ITEMS[nextIdx];
-  guideSelectedId = target.id;
-  if (guideActiveStage !== 'all' && target.stage !== guideActiveStage) {
-    setGuideStage('all');
-  } else {
-    renderGuideTab();
-  }
+function _getFilteredArticles() {
+  const list = (_guideKb && _guideKb.articles) || [];
+  return list.filter(a => {
+    if (_guideCategory !== 'all' && a.category !== _guideCategory) return false;
+    if (!_guideSearch) return true;
+    const blob = [
+      a.title, a.summary, a.whereToClick,
+      ...(a.keywords || []),
+      ...(a.tips || []),
+      ...(a.steps || []).map(s => `${s.title} ${s.detail}`)
+    ].join(' ').toLowerCase();
+    return blob.includes(_guideSearch);
+  });
 }
 
-function copyGuideSnippet(btnEl, encodedText) {
-  const txt = decodeURIComponent(encodedText);
-  const flash = () => {
-    if (!btnEl) return;
-    const orig = btnEl.innerHTML;
-    btnEl.innerText = 'Copied';
-    btnEl.classList.add('text-[#3fb950]', 'border-[#3fb950]/60');
-    setTimeout(() => {
-      btnEl.innerHTML = orig;
-      btnEl.classList.remove('text-[#3fb950]', 'border-[#3fb950]/60');
-    }, 1500);
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(flash).catch(() => prompt('Copy example:', txt));
-  } else {
-    prompt('Copy example:', txt);
-  }
-}
-
-function openFeatureGuide(initialQuery = '') {
-  if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
-  switchMainTab('guide');
-  if (initialQuery) {
-    const inp = document.getElementById('guide-search-input');
-    if (inp) inp.value = initialQuery;
-    onGuideSearchInput(initialQuery);
-  } else {
-    renderGuideTab();
-  }
-  setTimeout(() => {
-    const inp = document.getElementById('guide-search-input');
-    if (inp) inp.focus();
-  }, 60);
-}
-
-function renderGuideInfographic(visual) {
-  if (!visual || !Array.isArray(visual.nodes) || !visual.nodes.length) return '';
-  const toneClasses = {
-    blue: 'bg-[#58a6ff]/10 border-[#58a6ff]/40 text-[#79c0ff]',
-    green: 'bg-[#3fb950]/10 border-[#3fb950]/40 text-[#56d364]',
-    amber: 'bg-[#d29922]/10 border-[#d29922]/40 text-[#e3b341]',
-    purple: 'bg-[#bc8cff]/10 border-[#bc8cff]/40 text-[#d2a8ff]'
-  };
-  const arrowSvg = `<div class="hidden sm:flex items-center justify-center text-[#484f58] shrink-0" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>`;
-  const cardsHtml = visual.nodes.map((n, idx) => {
-    const cls = toneClasses[n.tone] || toneClasses.blue;
-    return `
-      ${idx > 0 ? arrowSvg : ''}
-      <div class="flex-1 min-w-0 rounded-xl border px-3 py-2.5 ${cls}">
-        <div class="text-[11px] font-semibold leading-tight truncate">${escapeGuideHtml(n.label)}</div>
-        <div class="text-[10.5px] text-[#c9d1d9]/85 mt-0.5 leading-snug">${escapeGuideHtml(n.sub)}</div>
-      </div>
-    `;
-  }).join('');
-
-  return `
-    <div class="rounded-xl border border-[#30363d] bg-[#0d1117]/90 p-3 space-y-2">
-      <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8b949e]">
-        <span>Visual Overview</span>
-        <span class="text-[#58a6ff]">${escapeGuideHtml(visual.caption || '')}</span>
-      </div>
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        ${cardsHtml}
-      </div>
-    </div>
-  `;
-}
-
-function renderGuideTab() {
+function renderGuideListAndDetail() {
   const listEl = document.getElementById('guide-feature-list');
   const detailEl = document.getElementById('guide-detail-panel');
-  const countBadge = document.getElementById('guide-count-badge');
   if (!listEl || !detailEl) return;
 
-  const items = getFilteredGuideItems();
-  if (countBadge) {
-    countBadge.innerText = `${items.length} of ${NEXUSDESK_GUIDE_ITEMS.length} steps`;
-  }
-
-  if (items.length === 0) {
-    listEl.innerHTML = `<div class="p-6 bg-[#161b22] border border-[#30363d] rounded-xl text-center text-[#8b949e] text-xs space-y-2"><div>No steps matched "<span class="text-[#f0f6fc] font-medium">${escapeGuideHtml(guideSearchQuery)}</span>".</div><button type="button" onclick="clearGuideSearch(); setGuideStage('all');" class="px-3 py-1 rounded-lg bg-[#21262d] hover:bg-[#30363d] text-[#f0f6fc] border border-[#30363d] text-[11px] font-medium transition">Reset Filters</button></div>`;
-    detailEl.innerHTML = `<div class="p-8 text-center text-[#8b949e] text-xs">Choose a step on the left to view its workflow diagram, exact menu path, rules, and English examples.</div>`;
+  const items = _getFilteredArticles();
+  if (!items.length) {
+    listEl.innerHTML = `<div class="p-4 rounded-xl bg-[#11141b] border border-white/[0.07] text-xs text-slate-400">No articles matched. Try asking <strong>NexusDesk Guide</strong> directly.</div>`;
+    detailEl.innerHTML = `<div class="space-y-3 text-xs text-slate-400"><p>No matching guide entry found for <code class="text-emerald-300">${_escGuide(_guideSearch)}</code>.</p><button type="button" onclick="askGuidePrompt(${JSON.stringify(_guideSearch || 'Help me find a feature in NexusDesk')})" class="px-3.5 py-2 rounded-lg bg-emerald-500 text-[#04130e] font-semibold cursor-pointer">Ask AI Help →</button></div>`;
     return;
   }
 
-  if (!items.some(i => i.id === guideSelectedId)) {
-    guideSelectedId = items[0].id;
-  }
-  const active = items.find(i => i.id === guideSelectedId) || items[0];
-  const activeStageMeta = GUIDE_STAGE_META[active.stage] || GUIDE_STAGE_META.connect;
+  if (!items.some(x => x.id === _guideSelectedId)) _guideSelectedId = items[0].id;
+  const catMap = Object.fromEntries(((_guideKb && _guideKb.categories) || []).map(c => [c.id, c.label]));
 
-  listEl.innerHTML = items.map(item => {
-    const selected = item.id === active.id;
-    const stageMeta = GUIDE_STAGE_META[item.stage] || GUIDE_STAGE_META.connect;
+  listEl.innerHTML = items.map(a => {
+    const active = a.id === _guideSelectedId;
+    const cls = active
+      ? 'w-full text-left p-3.5 rounded-xl bg-[#131922] border border-emerald-500/45 shadow-[inset_3px_0_0_#34d399] transition cursor-pointer'
+      : 'w-full text-left p-3.5 rounded-xl bg-[#11141b] border border-white/[0.07] hover:border-white/[0.16] transition cursor-pointer';
     return `
-      <button type="button" onclick="selectGuideItem('${item.id}')" class="w-full text-left p-3.5 rounded-xl border transition space-y-1.5 ${selected ? 'bg-[#1c2128] border-[#58a6ff] shadow-[0_0_0_1px_rgba(88,166,255,0.25)]' : 'bg-[#161b22] border-[#30363d] hover:border-[#484f58] hover:bg-[#1c2128]/70'}">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] ${selected ? 'text-[#58a6ff] border-[#58a6ff]/40' : 'text-[#8b949e]'}">${escapeGuideHtml(item.stepNum)}</span>
-            <span class="text-[9.5px] px-2 py-0.5 rounded border font-semibold uppercase tracking-wide truncate ${stageMeta.tone}">${escapeGuideHtml(stageMeta.badge)}</span>
-          </div>
-          ${selected ? '<span class="text-[10px] text-[#58a6ff] font-semibold shrink-0">Active</span>' : ''}
-        </div>
-        <div class="text-xs font-semibold text-[#f0f6fc] leading-snug">${escapeGuideHtml(item.title)}</div>
-        <div class="text-[11px] text-[#8b949e] leading-relaxed line-clamp-2">${escapeGuideHtml(item.summary)}</div>
+      <button type="button" class="${cls}" onclick="selectGuideArticle('${_escGuide(a.id)}')">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">${_escGuide(catMap[a.category] || a.category)}</div>
+        <div class="text-[13px] font-semibold text-slate-100 mt-0.5">${_escGuide(a.title)}</div>
+        <div class="text-[11.5px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">${_escGuide(a.summary)}</div>
       </button>
     `;
   }).join('');
 
-  const fullIndex = NEXUSDESK_GUIDE_ITEMS.findIndex(i => i.id === active.id);
-  const prevItem = fullIndex > 0 ? NEXUSDESK_GUIDE_ITEMS[fullIndex - 1] : null;
-  const nextItem = fullIndex >= 0 && fullIndex < NEXUSDESK_GUIDE_ITEMS.length - 1 ? NEXUSDESK_GUIDE_ITEMS[fullIndex + 1] : null;
+  const cur = items.find(x => x.id === _guideSelectedId) || items[0];
+  const sampleQ = (cur.sampleQuestions && cur.sampleQuestions[0]) || `Explain how to use ${cur.title}`;
+  const stepsHtml = (cur.steps || []).map((s, idx) => `
+    <div class="flex items-start gap-2.5 p-3 rounded-xl bg-white/[0.025] border border-white/[0.06]">
+      <div class="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-300 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</div>
+      <div>
+        <div class="text-xs font-semibold text-slate-100">${_escGuide(s.title)}</div>
+        <div class="text-[11.5px] text-slate-400 mt-0.5 leading-relaxed">${_escGuide(s.detail)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const tipsHtml = (cur.tips && cur.tips.length)
+    ? `<div class="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/25 space-y-1">
+         <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Tips &amp; Notes</div>
+         ${cur.tips.map(t => `<div class="text-[11.5px] text-amber-100/90 leading-relaxed">• ${_escGuide(t)}</div>`).join('')}
+       </div>`
+    : '';
+
+  const limitsHtml = (cur.limits && cur.limits.length)
+    ? `<div class="p-3 rounded-xl bg-sky-500/[0.08] border border-sky-500/25 space-y-1">
+         <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Limits</div>
+         ${cur.limits.map(t => `<div class="text-[11.5px] text-sky-100/90 leading-relaxed">• ${_escGuide(t)}</div>`).join('')}
+       </div>`
+    : '';
 
   detailEl.innerHTML = `
-    <div class="flex items-start justify-between gap-3 pb-4 border-b border-[#30363d] flex-wrap">
-      <div class="space-y-2 min-w-0 flex-1">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-[#58a6ff]">STEP ${escapeGuideHtml(active.stepNum)}</span>
-          <span class="inline-block text-[9.5px] px-2 py-0.5 rounded border font-semibold uppercase tracking-wide ${activeStageMeta.tone}">${escapeGuideHtml(activeStageMeta.badge)}</span>
-        </div>
-        <h3 class="text-sm sm:text-base font-bold text-[#f0f6fc] tracking-tight">${escapeGuideHtml(active.title)}</h3>
-        <p class="text-xs text-[#c9d1d9] leading-relaxed">${escapeGuideHtml(active.summary)}</p>
-        ${active.whereToClick ? `
-          <div class="inline-flex items-center gap-1.5 text-[11px] text-[#79c0ff] bg-[#58a6ff]/10 border border-[#58a6ff]/30 rounded-lg px-2.5 py-1.5">
-            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-            <span><strong class="font-semibold text-[#f0f6fc]">Where to find it:</strong> <span class="font-mono text-[10.5px]">${escapeGuideHtml(active.whereToClick)}</span></span>
-          </div>
-        ` : ''}
-      </div>
-      <button type="button" onclick="switchMainTab('${active.targetTab}')" class="px-3.5 py-2 rounded-lg bg-[#238636] hover:bg-[#2ea043] text-white font-semibold text-xs transition shrink-0 shadow-sm border border-[#3fb950]/40">
-        ${escapeGuideHtml(active.targetLabel)} &rarr;
-      </button>
+    <div class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-mono text-sky-300 bg-sky-500/10 border border-sky-500/25">${_escGuide(cur.whereToClick)}</div>
+    <div>
+      <h3 class="text-base font-semibold text-slate-100">${_escGuide(cur.title)}</h3>
+      <p class="text-xs text-slate-400 mt-1 leading-relaxed">${_escGuide(cur.summary)}</p>
     </div>
-
-    ${renderGuideInfographic(active.visual)}
-
-    <div class="space-y-2">
-      <div class="text-[11px] uppercase font-semibold text-[#58a6ff] tracking-wider">How It Works &amp; Key Rules</div>
-      <div class="divide-y divide-[#30363d] rounded-xl border border-[#30363d] bg-[#0d1117]/80 overflow-hidden">
-        ${(active.rules || []).map(r => `
-          <div class="p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-3 items-start">
-            <div class="sm:col-span-4 text-[11.5px] font-semibold text-[#e3b341] leading-snug">${escapeGuideHtml(r.label)}</div>
-            <div class="sm:col-span-8 text-xs text-[#c9d1d9] leading-relaxed">${escapeGuideHtml(r.detail)}</div>
-          </div>
-        `).join('')}
-      </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      ${cur.targetTab && cur.targetTab !== 'guide'
+        ? `<button type="button" onclick="if(typeof switchMainTab==='function') switchMainTab('${_escGuide(cur.targetTab)}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#04130e] text-xs font-semibold transition cursor-pointer">${_escGuide(cur.targetLabel || 'Open')} →</button>`
+        : ''}
+      <button type="button" onclick="askGuidePrompt(${JSON.stringify(sampleQ)})" class="px-3.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-slate-200 text-xs font-medium transition cursor-pointer">Ask AI about this →</button>
     </div>
-
-    <div class="space-y-2">
-      <div class="text-[11px] uppercase font-semibold text-[#3fb950] tracking-wider">English Examples (Click Copy)</div>
-      <div class="space-y-2">
-        ${(active.commands || []).map(cmd => `
-          <div class="flex items-center justify-between gap-2 bg-[#0d1117] border border-[#30363d] rounded-xl px-3 py-2.5">
-            <code class="font-mono text-[11px] text-[#f0f6fc] select-all break-words leading-relaxed">${escapeGuideHtml(cmd)}</code>
-            <button type="button" onclick="copyGuideSnippet(this, '${encodeURIComponent(cmd)}')" class="px-2.5 py-1 rounded-lg bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] hover:text-white border border-[#30363d] text-[10.5px] font-medium shrink-0 transition">
-              Copy
-            </button>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-
-    <div class="pt-3 border-t border-[#30363d] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-      ${prevItem ? `
-        <button type="button" onclick="goToAdjacentGuide(-1)" class="text-left px-3 py-2 rounded-xl bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] text-[11px] text-[#8b949e] hover:text-[#f0f6fc] transition">
-          <div class="text-[9.5px] uppercase tracking-wider text-[#6e7681]">Previous Step</div>
-          <div class="font-semibold text-[#c9d1d9] truncate">&larr; ${escapeGuideHtml(prevItem.stepNum)} &middot; ${escapeGuideHtml(prevItem.title)}</div>
-        </button>
-      ` : '<div></div>'}
-      ${nextItem ? `
-        <button type="button" onclick="goToAdjacentGuide(1)" class="text-left sm:text-right px-3.5 py-2 rounded-xl bg-[#58a6ff]/10 hover:bg-[#58a6ff]/20 border border-[#58a6ff]/30 text-[11px] transition">
-          <div class="text-[9.5px] uppercase tracking-wider text-[#58a6ff] font-semibold">Follow-Up Next Step</div>
-          <div class="font-semibold text-[#f0f6fc] truncate">${escapeGuideHtml(nextItem.stepNum)} &middot; ${escapeGuideHtml(nextItem.title)} &rarr;</div>
-        </button>
-      ` : `
-        <button type="button" onclick="selectGuideItem('${NEXUSDESK_GUIDE_ITEMS[0].id}'); setGuideStage('all');" class="text-left sm:text-right px-3.5 py-2 rounded-xl bg-[#3fb950]/10 hover:bg-[#3fb950]/20 border border-[#3fb950]/30 text-[11px] transition">
-          <div class="text-[9.5px] uppercase tracking-wider text-[#3fb950] font-semibold">Journey Complete</div>
-          <div class="font-semibold text-[#f0f6fc]">Back to Step 01 &rarr;</div>
-        </button>
-      `}
-    </div>
+    <div class="space-y-2">${stepsHtml}</div>
+    ${tipsHtml}
+    ${limitsHtml}
   `;
 }
 
-document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === '/') {
-    e.preventDefault();
-    openFeatureGuide();
+function renderGuideShortcutsAndLimits() {
+  const scEl = document.getElementById('guide-shortcuts-list');
+  if (scEl && _guideKb) {
+    scEl.innerHTML = (_guideKb.shortcuts || []).map(s => `
+      <div class="flex items-center justify-between py-2.5 gap-3 text-xs">
+        <span class="text-slate-300">${_escGuide(s.action)}</span>
+        <kbd class="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.1] font-mono text-[10.5px] text-slate-200 shrink-0">${_escGuide(s.keys)}</kbd>
+      </div>
+    `).join('');
   }
+
+  const limEl = document.getElementById('guide-limits-tbody');
+  if (limEl && _guideKb) {
+    limEl.innerHTML = (_guideKb.edition_limits || []).map(r => `
+      <tr>
+        <td class="py-2 pr-2 text-slate-200">${_escGuide(r.feature)}</td>
+        <td class="py-2 px-2 ${r.oss === 'Included' ? 'text-emerald-400 font-medium' : 'text-slate-400'}">${_escGuide(r.oss)}</td>
+        <td class="py-2 pl-2 ${r.pro === 'Included' || r.pro.startsWith('Unlimited') ? 'text-emerald-400 font-medium' : 'text-amber-300'}">${_escGuide(r.pro)}</td>
+      </tr>
+    `).join('');
+  }
+
+  const qcEl = document.getElementById('guide-quick-cards');
+  if (qcEl && _guideKb) {
+    const tips = (_guideKb.tips_and_tricks || []).slice(0, 6);
+    qcEl.innerHTML = tips.map(t => `
+      <button type="button" onclick="askGuidePrompt(${JSON.stringify('Explain this tip in detail: ' + t.title)})" class="text-left p-3.5 rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.08] transition cursor-pointer">
+        <div class="text-xs font-semibold text-slate-100">${_escGuide(t.title)}</div>
+        <div class="text-[11px] text-slate-400 mt-1 leading-relaxed">${_escGuide(t.detail)}</div>
+        <div class="text-[11px] text-emerald-400 font-medium mt-2">Ask NexusDesk Guide →</div>
+      </button>
+    `).join('');
+  }
+}
+
+async function loadHelpChatAgents() {
+  const sel = document.getElementById('help-chat-agent-select');
+  const lbl = document.getElementById('help-chat-powered-label');
+  const diag = document.getElementById('help-chat-diag-toggle');
+  if (!sel || !lbl) return;
+  try {
+    const res = await fetch('/api/help/agents');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    _helpAgents = data.agents || [];
+    const saved = data.selected || {};
+    _helpIncludeDiag = saved.include_diagnostics !== false;
+    if (diag) diag.checked = _helpIncludeDiag;
+
+    if (!_helpAgents.length) {
+      sel.innerHTML = '<option value="">No active agents</option>';
+      lbl.textContent = 'Deploy an agent in Intelligence → Agents first';
+      return;
+    }
+    const target = (saved.agent_id || saved.agent_name || '').toLowerCase();
+    const matched = _helpAgents.find(a => a.id.toLowerCase() === target || a.name.toLowerCase() === target) || _helpAgents[0];
+    _helpSelectedAgent = matched.id;
+    sel.innerHTML = _helpAgents.map(a =>
+      `<option value="${_escGuide(a.id)}" ${a.id === _helpSelectedAgent ? 'selected' : ''}>@${_escGuide(a.name)} (${_escGuide(a.engine)})</option>`
+    ).join('');
+    lbl.textContent = `Powered by @${matched.name} (${matched.engine})`;
+  } catch (_) {
+    lbl.textContent = 'Unable to load agents';
+  }
+}
+
+async function onHelpAgentChange(agentId) {
+  _helpSelectedAgent = agentId;
+  const found = _helpAgents.find(a => a.id === agentId);
+  const lbl = document.getElementById('help-chat-powered-label');
+  if (lbl && found) lbl.textContent = `Powered by @${found.name} (${found.engine})`;
+  try {
+    await fetch('/api/help/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent_id: agentId, agent_name: found ? found.name : agentId })
+    });
+  } catch (_) {}
+}
+
+async function onHelpDiagToggle(checked) {
+  _helpIncludeDiag = !!checked;
+  try {
+    await fetch('/api/help/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ include_diagnostics: _helpIncludeDiag })
+    });
+  } catch (_) {}
+}
+
+function renderHelpChatHistory() {
+  const box = document.getElementById('help-chat-messages');
+  if (!box) return;
+  const starters = (_guideKb && _guideKb.starter_prompts) || [];
+  const starterHtml = `
+    <div class="flex items-center gap-1.5 flex-wrap pb-1" id="help-chat-starters">
+      ${starters.map(q => `<button type="button" onclick="askGuidePrompt(${JSON.stringify(q)})" class="px-2.5 py-1 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.1] text-[11px] text-slate-300 transition cursor-pointer">${_escGuide(q)}</button>`).join('')}
+    </div>
+  `;
+  const hist = _getHelpHistory();
+  if (!hist.length) {
+    box.innerHTML = starterHtml + `
+      <div class="p-4 rounded-xl bg-white/[0.025] border border-white/[0.06] text-xs text-slate-400 leading-relaxed max-w-xl">
+        Ask me anything about <strong class="text-slate-200">features</strong>, <strong class="text-slate-200">how-to steps</strong>, <strong class="text-slate-200">tips &amp; tricks</strong>, <strong class="text-slate-200">limits</strong>, <strong class="text-slate-200">workflow ideas</strong>, or <strong class="text-slate-200">troubleshooting</strong>. I use your selected agent in stateless read-only mode.
+      </div>
+    `;
+    return;
+  }
+
+  const msgsHtml = hist.map((m, idx) => {
+    if (m.role === 'user') {
+      return `<div class="flex justify-end"><div class="max-w-[78%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#1b2230] border border-white/[0.08] text-xs text-slate-100 leading-relaxed">${_formatGuideMarkdown(m.content)}</div></div>`;
+    }
+    const sourcesHtml = (m.sources && m.sources.length)
+      ? `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10.5px] text-slate-500">Sources:</span>${m.sources.map(s => {
+          const isArt = s.kind === 'article';
+          return isArt
+            ? `<button type="button" onclick="jumpToGuideSource('${_escGuide(s.id)}')" class="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-sky-300 text-[10.5px] hover:bg-sky-500/20 cursor-pointer">${_escGuide(s.title)}</button>`
+            : `<span class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-slate-400 text-[10.5px]">${_escGuide(s.title)}</span>`;
+        }).join('')}</div>`
+      : '<span></span>';
+    return `
+      <div class="flex justify-start">
+        <div class="max-w-[86%] p-3.5 rounded-2xl rounded-bl-sm bg-[#0d1219] border border-white/[0.08] space-y-2.5">
+          <div class="text-[11px] text-emerald-400 font-semibold">NexusDesk Guide${m.agent_used ? ` • powered by @${_escGuide(m.agent_used)}` : ''}</div>
+          <div class="text-xs text-slate-200 leading-relaxed">${_formatGuideMarkdown(m.content)}</div>
+          <div class="pt-2 border-t border-white/[0.06] flex items-center justify-between flex-wrap gap-2">
+            ${sourcesHtml}
+            <button type="button" onclick="_copyGuideText(_getHelpHistory()[${idx}]?.content || '', this)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] text-[10.5px] text-slate-300 cursor-pointer">Copy</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  box.innerHTML = starterHtml + msgsHtml;
+  box.scrollTop = box.scrollHeight;
+}
+
+function jumpToGuideSource(articleId) {
+  _guideCategory = 'all';
+  _guideSelectedId = articleId;
+  renderGuideCategories();
+  renderGuideListAndDetail();
+  switchGuideView('guide');
+}
+
+function askGuidePrompt(text) {
+  switchGuideView('chat');
+  const inp = document.getElementById('help-chat-input');
+  if (inp) inp.value = text || '';
+  sendHelpChatMessage();
+}
+
+function clearHelpChat() {
+  _saveHelpHistory([]);
+  renderHelpChatHistory();
+}
+
+async function sendHelpChatMessage() {
+  if (_helpChatBusy) return;
+  const inp = document.getElementById('help-chat-input');
+  const btn = document.getElementById('help-chat-send-btn');
+  const box = document.getElementById('help-chat-messages');
+  const msg = (inp ? inp.value : '').trim();
+  if (!msg) return;
+
+  _helpChatBusy = true;
+  if (inp) inp.value = '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Thinking...'; }
+
+  const hist = _getHelpHistory();
+  hist.push({ role: 'user', content: msg });
+  _saveHelpHistory(hist);
+  renderHelpChatHistory();
+
+  if (box) {
+    const waitEl = document.createElement('div');
+    waitEl.id = 'help-chat-thinking';
+    waitEl.className = 'text-xs text-emerald-400/90 px-2 py-1 font-mono';
+    waitEl.textContent = 'NexusDesk Guide is thinking...';
+    box.appendChild(waitEl);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  try {
+    const res = await fetch('/api/help/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: msg,
+        history: hist.slice(-6),
+        agent_id: _helpSelectedAgent || undefined,
+        include_diagnostics: _helpIncludeDiag
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    hist.push({
+      role: 'assistant',
+      content: data.reply || 'No response returned.',
+      agent_used: data.agent_used || '',
+      sources: data.sources || []
+    });
+    _saveHelpHistory(hist);
+  } catch (e) {
+    hist.push({
+      role: 'assistant',
+      content: `**Error:** ${e.message || 'Unable to reach Help Assistant.'}`,
+      agent_used: '',
+      sources: []
+    });
+    _saveHelpHistory(hist);
+  } finally {
+    _helpChatBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Send ↑'; }
+    renderHelpChatHistory();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initGuideTab();
 });

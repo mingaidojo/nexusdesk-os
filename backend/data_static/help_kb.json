@@ -1,0 +1,481 @@
+{
+  "version": "2.0.0",
+  "categories": [
+    { "id": "all", "label": "All" },
+    { "id": "start", "label": "Getting Started" },
+    { "id": "workspace", "label": "Workspace" },
+    { "id": "intelligence", "label": "Intelligence" },
+    { "id": "system", "label": "System & Settings" },
+    { "id": "ideas", "label": "Ideas & Tips" },
+    { "id": "troubleshooting", "label": "Troubleshooting" }
+  ],
+  "starter_prompts": [
+    "How do I set up my first agent?",
+    "Tips & tricks for my setup",
+    "Why isn't my agent replying in War Room?",
+    "How do I connect WhatsApp or Telegram?",
+    "Give me 5 workflow ideas for NexusDesk",
+    "What are the OSS vs Pro limits?"
+  ],
+  "shortcuts": [
+    { "keys": "Ctrl + K", "action": "Open Command Palette (jump to any page or action)" },
+    { "keys": "Ctrl + /", "action": "Open Help & Playbook" },
+    { "keys": "W A S D", "action": "Walk inside AgentFloor 3D (1st-Person View)" },
+    { "keys": "Drag Mouse", "action": "Look around in AgentFloor 3D (1st-Person View)" },
+    { "keys": "Ctrl + Enter", "action": "Send / Queue War Room message" },
+    { "keys": "Shift + Enter", "action": "Interrupt active agent turn in War Room" },
+    { "keys": "Esc", "action": "Close open modal or Command Palette" }
+  ],
+  "edition_limits": [
+    { "feature": "5 CLI Engines (hermes, claude, opencode, codex, agy) + Native Agents", "oss": "Included", "pro": "Included" },
+    { "feature": "AgentFloor 3D (L1/L2 + 1st-Person) & 2D Pixel Loft", "oss": "Included", "pro": "Included" },
+    { "feature": "1-on-1 Direct Chat & Neural TTS / STT", "oss": "Included", "pro": "Included" },
+    { "feature": "Workflows DAG, Crons & Memory / Wiki / MCP", "oss": "Included", "pro": "Included" },
+    { "feature": "Outbound & Residential Proxy Pool", "oss": "Included", "pro": "Included" },
+    { "feature": "Omnichannel Gateways (WhatsApp QR, Telegram, Email, Webhooks)", "oss": "Included", "pro": "Included" },
+    { "feature": "War Rooms", "oss": "#general + 3 custom (3 agents/room)", "pro": "Unlimited rooms & agents" },
+    { "feature": "AI Teammates / Chat Agents (Multi-SIM WhatsApp Studio, .xlsx sync)", "oss": "—", "pro": "Included" },
+    { "feature": "Self-Evolving Hub & Snapshot Vault", "oss": "—", "pro": "Included" },
+    { "feature": "Multi-Tenant SaaS Starter, White-Label, RBAC & Billing", "oss": "—", "pro": "Coming Soon" }
+  ],
+  "tips_and_tricks": [
+    {
+      "id": "tip-warroom-modes",
+      "edition": "all",
+      "title": "Pick the right War Room mode to save tokens",
+      "detail": "Use Turns for focused back-and-forth, Swarm when you want parallel answers from all panelists at once, and Plan when a complex job needs a Lead Planner before workers execute."
+    },
+    {
+      "id": "tip-native-failover",
+      "edition": "all",
+      "title": "Pair a fast Native Agent as failover",
+      "detail": "Even if you mainly use a CLI agent (like Claude, Codex, or OpenCode), add one free/fast Native Agent (e.g. Groq/OpenRouter/Gemini Flash) in Intelligence → Models & Routing as a fallback so work never stalls on quota limits."
+    },
+    {
+      "id": "tip-phone-routing",
+      "edition": "all",
+      "title": "Use /global vs /room from WhatsApp or Telegram",
+      "detail": "Send /global to check system health, manage crons, or trigger workflows. Switch to /room general (or /newroom Topic) when you want agents to actually execute tasks and share deliverables."
+    },
+    {
+      "id": "tip-zero-token-proxy",
+      "edition": "all",
+      "title": "Keep outbound proxies zero-token with trigger gating",
+      "detail": "Configure HTTP/HTTPS/SOCKS5H proxies once in Settings → Storage & Proxy Pool. Proxy env variables are only injected when needed, and you can override per War Room."
+    },
+    {
+      "id": "tip-safe-updates",
+      "edition": "all",
+      "title": "Keep custom port & shared folder safe on updates",
+      "detail": "Store NEXUSDESK_PORT and NEXUSDESK_SHARED_DIR inside .env (gitignored). In-app Pull & Update preserves .env and backend/data/, rebuilds the frontend, and auto-restarts in 30 seconds."
+    },
+    {
+      "id": "tip-cmdk-speed",
+      "edition": "all",
+      "title": "Navigate twice as fast with Ctrl+K",
+      "detail": "Press Ctrl+K anywhere to jump straight to War Rooms, AgentFloor, Agents, Settings, or Help without expanding sidebar menus."
+    },
+    {
+      "id": "tip-chat-agents-guardrails",
+      "edition": "pro",
+      "title": "Lock down WhatsApp groups with 5D Guardrails",
+      "detail": "In AI Teammates → Workspace Studio, keep Owner authority separate from Group Moderators so a moderator can run polls/recaps inside one group without getting powers in 1-on-1 DMs."
+    }
+  ],
+  "articles": [
+    {
+      "id": "five-min-setup",
+      "category": "start",
+      "edition": "all",
+      "title": "5-Minute Setup Checklist",
+      "whereToClick": "Sidebar → Intelligence → Agents",
+      "summary": "Get NexusDesk OS running smoothly on any VPS, Armbian box, Docker container, or Codespace in four quick steps.",
+      "steps": [
+        { "title": "Set Your Owner Profile", "detail": "Open Settings → Profile to set your display name and timezone so timestamps and War Rooms match your clock." },
+        { "title": "Deploy a Native or CLI Agent", "detail": "Open Intelligence → Agents to add a zero-CLI Native Agent (free/custom API) or connect an installed CLI engine (hermes, claude, opencode, codex, agy)." },
+        { "title": "Start Your First War Room", "detail": "Open Workspace → War Rooms, pick #general or create a custom room, invite your agent(s), and send a message." },
+        { "title": "Optional: Connect Telegram or WhatsApp", "detail": "Open Settings → Channels & Gateways to control your fleet from your phone." }
+      ],
+      "tips": [
+        "Telegram, Email, and Webhooks are pure Python and work with zero extra runtimes.",
+        "WhatsApp QR (Baileys) requires Node.js 20+ and npm on the host."
+      ],
+      "limits": [
+        "OSS allows #general + up to 3 custom War Rooms (3 agents per room)."
+      ],
+      "targetTab": "roster",
+      "targetLabel": "Open Agents",
+      "keywords": ["setup", "start", "install", "first", "onboarding", "checklist", "beginner", "armbian", "docker", "codespace"],
+      "sampleQuestions": ["How do I set up my first agent?", "Walk me through the 5-minute setup"]
+    },
+    {
+      "id": "edition-limits",
+      "category": "start",
+      "edition": "all",
+      "title": "OSS vs. Pro Edition & Limits",
+      "whereToClick": "Sidebar → Help & Playbook → Shortcuts & Limits",
+      "summary": "Understand exactly what is included in NexusDesk OS (MIT) versus NexusDesk Pro so you pick the right setup.",
+      "steps": [
+        { "title": "Included in OSS (MIT)", "detail": "5 CLI engines + Native Agents, AgentFloor 3D & 2D, War Rooms (#general + 3 custom), Workflows DAG, Crons, Memory/Wiki/MCP, Proxy Pool, and Omnichannel Gateways (WA QR + Telegram)." },
+        { "title": "Pro Additions", "detail": "Unlimited War Rooms & agents per room, AI Teammates / Chat Agents (Baileys multi-SIM + .xlsx sync), Self-Evolving Hub & Snapshot Vault." },
+        { "title": "Coming Soon in Pro", "detail": "Multi-Tenant SaaS Starter, White-Label Branding, Team RBAC, and Stripe/Webhook Billing (planned roadmap BL-EVO-54 through BL-EVO-57)." }
+      ],
+      "tips": [
+        "Pro-only navigation tabs are automatically hidden in OSS so you never hit empty pages."
+      ],
+      "limits": [
+        "OSS default limits: 3 custom War Rooms, 3 agents per custom room (configurable in Pro)."
+      ],
+      "targetTab": "guide",
+      "targetLabel": "Open Guide",
+      "keywords": ["oss", "pro", "limit", "limits", "quota", "mit", "free", "paid", "compare", "difference", "saas"],
+      "sampleQuestions": ["What are the OSS limits?", "What is the difference between OSS and Pro?"]
+    },
+    {
+      "id": "war-rooms",
+      "category": "workspace",
+      "edition": "all",
+      "title": "War Rooms: Turns, Swarm & Plan",
+      "whereToClick": "Sidebar → Workspace → War Rooms",
+      "summary": "Collaborate with multiple agents in persistent rooms with file sandboxes, voice, reminders, and clean archiving.",
+      "steps": [
+        { "title": "Invite Agents", "detail": "Use the Invite Agent button in the room toolbar to add active agents to the room, or tag them with @AgentName." },
+        { "title": "Choose Execution Mode", "detail": "Use Turns for sequential discussion, Swarm to run panelists in parallel, or Plan to have a Lead Orchestrator coordinate workers." },
+        { "title": "Manage Files & Sandboxes", "detail": "Click Files in the toolbar to browse deliverables and scratch files. Delete/archive rooms cleanly when finished." }
+      ],
+      "tips": [
+        "Use Ctrl+Enter to send/queue and Shift+Enter to interrupt an active turn.",
+        "War Room archives are stored under NEXUSDESK_SHARED_DIR/archives (defaults to backend/data/shared/archives on fresh clones)."
+      ],
+      "limits": [
+        "OSS edition: #general + up to 3 custom rooms (3 agents per room)."
+      ],
+      "targetTab": "console",
+      "targetLabel": "Open War Rooms",
+      "keywords": ["war room", "warrooms", "turns", "swarm", "plan", "invite", "archive", "sandbox", "delete room", "mention", "@everyone"],
+      "sampleQuestions": ["When should I use Turns vs Swarm vs Plan?", "How do War Room sandboxes work?"]
+    },
+    {
+      "id": "agentfloor-3d",
+      "category": "workspace",
+      "edition": "all",
+      "title": "AgentFloor 3D & 1st-Person View",
+      "whereToClick": "Sidebar → Workspace → AgentFloor",
+      "summary": "Watch your agents work live inside a multi-level glass tower (L1 Operations & L2 Hybrid War Rooms) or switch to 2D Pixel Loft.",
+      "steps": [
+        { "title": "Switch Levels & Views", "detail": "Toggle between L1 Operations Ground, L2 Hybrid War Rooms, 3D Orbit, 1st-Person Walkthrough, or the lightweight 2D Pixel Loft." },
+        { "title": "Walk in 1st-Person Mode", "detail": "Click 1st-Person, then use W/A/S/D to move and drag with the mouse to look around your office floor." },
+        { "title": "Inspect Live Agent Activity", "detail": "Click any agent desk or avatar to check live status or jump straight into chat." }
+      ],
+      "tips": [
+        "On low-power devices or mobile browsers, switch to 2D Pixel Loft for smoother frame rates."
+      ],
+      "limits": [],
+      "targetTab": "floor",
+      "targetLabel": "Open AgentFloor",
+      "keywords": ["agentfloor", "floor", "3d", "2d", "pixel", "walkthrough", "first person", "wasd", "office", "avatar"],
+      "sampleQuestions": ["How do I walk around in AgentFloor 3D?", "Why is AgentFloor slow on my phone?"]
+    },
+    {
+      "id": "ai-teammates-pro",
+      "category": "workspace",
+      "edition": "pro",
+      "title": "AI Teammates & WhatsApp Studio (Pro)",
+      "whereToClick": "Sidebar → Workspace → AI Teammates",
+      "summary": "Run dedicated Baileys multi-SIM WhatsApp business agents with .xlsx catalog/order sync, 5D Guardrails, and per-group roles.",
+      "steps": [
+        { "title": "Pair Dedicated SIMs", "detail": "Create an AI Teammate and scan the QR code to bind a dedicated WhatsApp number." },
+        { "title": "Configure 5D Guardrails", "detail": "Assign Owner WhatsApp numbers separately from Group Moderators and customers to prevent privilege leaks in 1-on-1 DMs." },
+        { "title": "Sync Catalog & Orders (.xlsx)", "detail": "Attach spreadsheet data inside Workspace Studio so agents answer pricing questions and record orders automatically." }
+      ],
+      "tips": [
+        "Use distinct Workspace Directives per group: e.g., Silent Monitor + Weekly Recap in team groups vs. Sales Concierge in customer DMs."
+      ],
+      "limits": [
+        "Available in NexusDesk Pro only."
+      ],
+      "targetTab": "chat-agents",
+      "targetLabel": "Open AI Teammates",
+      "keywords": ["ai teammates", "chat agents", "whatsapp studio", "baileys", "multi-sim", "xlsx", "excel", "guardrails", "5d", "moderator"],
+      "sampleQuestions": ["How do 5D Guardrails work in AI Teammates?", "How do I sync Excel orders?"]
+    },
+    {
+      "id": "automations",
+      "category": "workspace",
+      "edition": "all",
+      "title": "Automations: Workflows DAG & Crons",
+      "whereToClick": "Sidebar → Workspace → Automations",
+      "summary": "Build multi-step agent pipelines (DAG workflows) and schedule recurring jobs using UTC or local cron expressions.",
+      "steps": [
+        { "title": "Create a Workflow", "detail": "Chain multiple agent steps in order, pass outputs forward, and inspect step-by-step run logs." },
+        { "title": "Schedule a Cron Job", "detail": "Set recurring schedules (hourly, daily, weekly) and choose which agent/workflow executes." },
+        { "title": "Trigger From Your Phone", "detail": "In Telegram or WhatsApp /global mode, ask your bot to list, create, toggle, or trigger workflows and crons." }
+      ],
+      "tips": [
+        "Double-check UTC vs. local timezone in Settings → Profile (for example, 0 22 * * * UTC is 05:00 AM GMT+7)."
+      ],
+      "limits": [],
+      "targetTab": "workflows",
+      "targetLabel": "Open Automations",
+      "keywords": ["automations", "workflow", "workflows", "dag", "cron", "crons", "schedule", "recurring", "timer", "pipeline"],
+      "sampleQuestions": ["How do I schedule a daily cron job?", "Give me ideas for multi-agent workflows"]
+    },
+    {
+      "id": "agents-roster",
+      "category": "intelligence",
+      "edition": "all",
+      "title": "Agents: CLI Engines, Native Agents & Search",
+      "whereToClick": "Sidebar → Intelligence → Agents",
+      "summary": "Manage all 5 CLI engines and spawn zero-CLI Native Agents powered by any OpenAI-compatible, Gemini, OpenRouter, Groq, or Ollama API.",
+      "steps": [
+        { "title": "Deploy a Native Agent", "detail": "Click + Deploy Agent, enter an API Base URL, API key env/value, and model ID — no local CLI install required." },
+        { "title": "Add a CLI Specialist", "detail": "Connect installed binaries for hermes, claude, opencode, codex, or agy." },
+        { "title": "Cross-Fleet Search", "detail": "Use the search bar to filter agents across all fleets by name, role, engine, or model." }
+      ],
+      "tips": [
+        "Start with one fast Native Agent (e.g. Groq / OpenRouter / Gemini Flash) so you can test War Rooms and Help Chat immediately."
+      ],
+      "limits": [],
+      "targetTab": "roster",
+      "targetLabel": "Open Agents",
+      "keywords": ["agents", "roster", "native agent", "cli", "hermes", "claude", "opencode", "codex", "agy", "ollama", "openrouter", "groq", "search"],
+      "sampleQuestions": ["Native Agent vs CLI Agent — which should I use?", "How do I deploy a free Native Agent?"]
+    },
+    {
+      "id": "models-routing",
+      "category": "intelligence",
+      "edition": "all",
+      "title": "Models & Routing: Failover & Overrides",
+      "whereToClick": "Sidebar → Intelligence → Models & Routing",
+      "summary": "Assign default models per engine, configure automatic failover chains, and tune reasoning settings.",
+      "steps": [
+        { "title": "Set Default Engine Models", "detail": "Pick the active default model for each installed engine and for global dispatch." },
+        { "title": "Configure Failover Chains", "detail": "Add backup providers/models so rate limits or API outages automatically cascade to a healthy fallback." },
+        { "title": "Per-Room Overrides", "detail": "Pin a stronger reasoning model inside a specific War Room while keeping cheaper models elsewhere." }
+      ],
+      "tips": [
+        "Use low-latency models for Help Chat and Dispatcher routing; save heavy reasoning models for coding and architecture War Rooms."
+      ],
+      "limits": [],
+      "targetTab": "models-failover",
+      "targetLabel": "Open Models & Routing",
+      "keywords": ["model", "models", "routing", "failover", "fallback", "reasoning", "temperature", "override", "quota", "429"],
+      "sampleQuestions": ["How do I set up model failover?", "Which model is best for Help Chat?"]
+    },
+    {
+      "id": "knowledge-tools",
+      "category": "intelligence",
+      "edition": "all",
+      "title": "Knowledge & Tools: Memory, Skills & MCP",
+      "whereToClick": "Sidebar → Intelligence → Knowledge & Tools",
+      "summary": "Inspect and edit agent memory files, reusable skills, and MCP servers across supported CLI engines.",
+      "steps": [
+        { "title": "Edit Memory & Wiki", "detail": "Manage persistent MEMORY.md / CLAUDE.md / AGENTS.md instructions so agents remember project rules." },
+        { "title": "Connect MCP Servers", "detail": "Browse the Verified Catalog or add custom MCP servers (see docs/MCP_GUIDE.md for transport formats)." },
+        { "title": "Review Privilege Matrix", "detail": "Control which tools and MCP servers each agent is permitted to call." }
+      ],
+      "tips": [
+        "Use the Engine Scope switcher to inspect memory and MCP configs for Claude, Codex, OpenCode, Agy, or Hermes."
+      ],
+      "limits": [],
+      "targetTab": "memory",
+      "targetLabel": "Open Knowledge & Tools",
+      "keywords": ["knowledge", "memory", "wiki", "skills", "mcp", "tools", "privilege matrix", "catalog"],
+      "sampleQuestions": ["How do I connect an MCP server?", "Where is agent memory stored?"]
+    },
+    {
+      "id": "omnichannel-gateways",
+      "category": "system",
+      "edition": "all",
+      "title": "Omnichannel & Gateways (WhatsApp & Telegram)",
+      "whereToClick": "Sidebar → Settings → Channels & Gateways",
+      "summary": "Control NexusDesk remotely from your phone using WhatsApp (Baileys QR), Telegram Bot, Email, and Webhooks.",
+      "steps": [
+        { "title": "Configure Telegram (Fastest)", "detail": "Paste your @BotFather token, enable Telegram, and detect your chat ID. Zero Node.js required." },
+        { "title": "Configure WhatsApp QR", "detail": "Ensure Node.js 20+ and npm are installed, run ./manage.sh install once, then scan the pairing QR code." },
+        { "title": "Use /global & /room Commands", "detail": "Send /global for system status, crons, and workflows; send /room general or /newroom <Topic> for War Room tasks." }
+      ],
+      "tips": [
+        "Always configure allowed sender numbers/chat IDs so strangers cannot message your bot and trigger agent actions."
+      ],
+      "limits": [
+        "WhatsApp QR requires Node.js/npm on the host. Telegram, Email, and Webhooks work with Python only."
+      ],
+      "targetTab": "system-gateways",
+      "targetLabel": "Open Gateways",
+      "keywords": ["omnichannel", "gateway", "gateways", "whatsapp", "telegram", "qr", "baileys", "webhook", "email", "node", "npm", "/global", "/room"],
+      "sampleQuestions": ["How do I connect WhatsApp QR?", "How do I set up Telegram bot commands?"]
+    },
+    {
+      "id": "updates-service",
+      "category": "system",
+      "edition": "all",
+      "title": "Service, Logs & In-App Pull & Update",
+      "whereToClick": "Sidebar → Settings → Service & Logs",
+      "summary": "Check host health, inspect live logs, pull GitHub updates right from the web UI, and auto-restart cleanly.",
+      "steps": [
+        { "title": "Check for Updates", "detail": "Click Check Updates to see incoming commits and open What's New (CHANGELOG.md)." },
+        { "title": "Pull & Update", "detail": "Click Pull & Update to run git pull --ff-only, install requirements/npm deps, and rebuild the frontend." },
+        { "title": "30-Second Auto-Restart", "detail": "After an update finishes, NexusDesk counts down 30 seconds before restarting automatically (with Cancel Restart and Restart Now buttons)." }
+      ],
+      "tips": [
+        "On non-systemd machines (like Armbian), start NexusDesk with ./manage.sh bg-run so it keeps running after closing SSH."
+      ],
+      "limits": [],
+      "targetTab": "system-daemon",
+      "targetLabel": "Open Service & Logs",
+      "keywords": ["update", "pull", "git", "restart", "logs", "service", "daemon", "bg-run", "manage.sh", "install", "build", "rebuild"],
+      "sampleQuestions": ["What is the difference between manage.sh install, build, and rebuild?", "How does in-app Pull & Update work?"]
+    },
+    {
+      "id": "storage-proxy",
+      "category": "system",
+      "edition": "all",
+      "title": "Storage, NEXUSDESK_SHARED_DIR & Proxy Pool",
+      "whereToClick": "Sidebar → Settings → Storage & Proxy Pool",
+      "summary": "Configure where sandboxes, uploads, and archives live — and manage outbound HTTP/SOCKS5H proxies cleanly.",
+      "steps": [
+        { "title": "Set Shared Workspace Folder", "detail": "Set NEXUSDESK_SHARED_DIR in .env (prompted during interactive ./manage.sh install). Defaults to /home/nexus_shared if writable, else backend/data/shared." },
+        { "title": "Configure Outbound Proxy Pool", "detail": "Add HTTP, HTTPS, SOCKS5H, WS, or WSS proxy profiles with Failover, Round-Robin, Weighted, or Sticky Room balancing." },
+        { "title": "Per-Room Overrides", "detail": "Override the proxy profile for individual War Rooms when only specific tasks need routed egress." }
+      ],
+      "tips": [
+        "Always keep custom paths and ports in .env so git pull never overwrites your machine setup."
+      ],
+      "limits": [],
+      "targetTab": "system-storage",
+      "targetLabel": "Open Storage",
+      "keywords": ["storage", "shared", "nexus_shared", "archives", "uploads", "proxy", "socks5", "socks5h", "residential", "pool", "env"],
+      "sampleQuestions": ["Where are War Room archives stored?", "How do I configure a SOCKS5H proxy?"]
+    },
+    {
+      "id": "security-auth",
+      "category": "system",
+      "edition": "all",
+      "title": "Security, Auth Mode & LAN Access",
+      "whereToClick": "Sidebar → Settings → Security",
+      "summary": "Choose between local Dev Mode, User Login, or Master Secret Key before exposing NexusDesk beyond localhost.",
+      "steps": [
+        { "title": "Local / Private LAN", "detail": "Keep Dev Mode off-internet on localhost/Tailscale, or enable NEXUSDESK_AUTH_ENABLED=true in .env for login protection." },
+        { "title": "Set a Strong Secret Key", "detail": "Replace the placeholder NEXUSDESK_SECRET_KEY in .env with a long random hex string." },
+        { "title": "Allowlist Chat Senders", "detail": "When enabling WhatsApp or Telegram gateways, restrict inbound commands to verified owner phone numbers / chat IDs." }
+      ],
+      "tips": [
+        "Never expose port 9200/9500 publicly without enabling Auth Mode and sender allowlists."
+      ],
+      "limits": [],
+      "targetTab": "security",
+      "targetLabel": "Open Security",
+      "keywords": ["security", "auth", "login", "password", "master key", "secret", "expose", "public", "lan", "tailscale"],
+      "sampleQuestions": ["How do I secure NexusDesk before exposing it to the internet?"]
+    },
+    {
+      "id": "self-evolving-pro",
+      "category": "system",
+      "edition": "pro",
+      "title": "Self-Evolving Hub & Snapshot Vault (Pro)",
+      "whereToClick": "Sidebar → Settings → Self-Evolving",
+      "summary": "Track detected runtime issues, organize prioritized engineering backlogs, and roll back safely via snapshots.",
+      "steps": [
+        { "title": "Review Detected Backlog Items", "detail": "Inspect categorized bugs, UX friction, and roadmap items captured from runtime telemetry." },
+        { "title": "Create Snapshots Before Changes", "detail": "Use Snapshot Vault to capture a rollback point before applying patches." }
+      ],
+      "tips": [
+        "Pair Self-Evolving backlog items with dedicated War Rooms to research and verify fixes cleanly."
+      ],
+      "limits": [
+        "Available in NexusDesk Pro only."
+      ],
+      "targetTab": "self-evolving",
+      "targetLabel": "Open Self-Evolving",
+      "keywords": ["self-evolving", "backlog", "snapshot", "vault", "rollback", "telemetry"],
+      "sampleQuestions": ["How does the Self-Evolving Hub work?"]
+    },
+    {
+      "id": "ideas-playbooks",
+      "category": "ideas",
+      "edition": "all",
+      "title": "5 High-Value Ways to Use NexusDesk",
+      "whereToClick": "Sidebar → Workspace → War Rooms  |  Automations",
+      "summary": "Practical starter ideas to get real leverage from multi-agent War Rooms, Native Agents, Crons, and Omnichannel Gateways.",
+      "steps": [
+        { "title": "1. Pocket Ops Assistant (Telegram/WA + Crons)", "detail": "Link Telegram and use /global to trigger daily morning briefings, server health checks, and task reminders from your phone." },
+        { "title": "2. Debate & Review Room (Turns/Swarm)", "detail": "Put two different models (e.g. Claude + Codex or a Native Agent) in one War Room to critique architecture, contracts, or copy." },
+        { "title": "3. Research & Deliverable Factory", "detail": "Use a War Room sandbox to generate reports, CSVs, and spreadsheets — download them cleanly from the Files drawer." },
+        { "title": "4. Zero-CLI Low-Cost Worker Fleet", "detail": "Spawn 2–3 fast Native Agents on free/low-cost APIs for drafting, summarizing, and triage without burning frontier CLI quota." },
+        { "title": "5. Scheduled Competitor / News Monitor", "detail": "Combine a daily Cron job with a multi-step Workflow DAG that gathers updates and sends a concise summary to your phone." }
+      ],
+      "tips": [
+        "Ask NexusDesk Guide 'Give me workflow ideas tailored to my setup' with Live status ON to get ideas matched to your installed engines."
+      ],
+      "limits": [],
+      "targetTab": "console",
+      "targetLabel": "Open War Rooms",
+      "keywords": ["ideas", "use case", "use cases", "examples", "best practices", "tips", "tricks", "how to get the most", "inspiration"],
+      "sampleQuestions": ["Give me 5 workflow ideas for NexusDesk", "How can I get the most out of NexusDesk?"]
+    },
+    {
+      "id": "troubleshoot-warroom-500",
+      "category": "troubleshooting",
+      "edition": "all",
+      "title": "War Room HTTP 500 or Message Restored",
+      "whereToClick": "Sidebar → Settings → Service & Logs",
+      "summary": "Diagnose why a War Room send, archive, or delete request returned HTTP 500 and restored text to the input box.",
+      "steps": [
+        { "title": "Check the Exact Traceback", "detail": "Run: grep -n -C 8 \"500 Internal Server Error\\|Traceback\" ~/nexusdesk-os/nexusdesk.log | tail -n 35" },
+        { "title": "Common Cause 1: Outdated Code", "detail": "Click Pull & Update in Settings → Service & Logs (auto-restarts in 30s) to pull the latest bug fixes." },
+        { "title": "Common Cause 2: Shared Folder Permissions", "detail": "Verify NEXUSDESK_SHARED_DIR in .env points to a folder your user can write (e.g. backend/data/shared)." }
+      ],
+      "tips": [
+        "If an agent isn't replying with no error, check that at least one active agent is listed in Intelligence → Agents and invited to the room."
+      ],
+      "limits": [],
+      "targetTab": "system-daemon",
+      "targetLabel": "Open Service & Logs",
+      "keywords": ["500", "http 500", "error", "restored", "input box", "archive", "delete", "permission denied", "not replying", "silent", "traceback"],
+      "sampleQuestions": ["My War Room prompt got restored with Error 500", "Why isn't my agent replying in War Room?"]
+    },
+    {
+      "id": "troubleshoot-whatsapp-node",
+      "category": "troubleshooting",
+      "edition": "all",
+      "title": "WhatsApp QR Fails / 'node' Not Found",
+      "whereToClick": "Sidebar → Settings → Channels & Gateways",
+      "summary": "Fix WhatsApp Baileys bridge startup errors when Node.js or npm packages are missing on Armbian/Linux.",
+      "steps": [
+        { "title": "Verify Node.js & npm", "detail": "Run node -v && npm -v. If missing, install Node.js 20+." },
+        { "title": "Install Bridge Dependencies", "detail": "Run ./manage.sh install (or cd backend/services/whatsapp && npm install --omit=dev)." },
+        { "title": "Restart & Re-Pair", "detail": "Restart with ./manage.sh bg-run, then open Settings → Channels & Gateways to scan a fresh QR code." }
+      ],
+      "tips": [
+        "If you don't want Node.js on a low-RAM device, use Telegram Bot instead — it runs 100% in Python."
+      ],
+      "limits": [],
+      "targetTab": "system-gateways",
+      "targetLabel": "Open Gateways",
+      "keywords": ["whatsapp", "qr", "node", "npm", "enoent", "no such file", "bridge", "disconnected", "baileys"],
+      "sampleQuestions": ["Why isn't my WhatsApp QR connecting?", "Log says No such file or directory: node"]
+    },
+    {
+      "id": "troubleshoot-clipboard-update-port",
+      "category": "troubleshooting",
+      "edition": "all",
+      "title": "Copy Button Blocked, Port In Use, or Pull Blocked",
+      "whereToClick": "Sidebar → Settings → Service & Logs",
+      "summary": "Quick fixes for the three most common self-hosting hiccups on LAN/Armbian.",
+      "steps": [
+        { "title": "Copy Button on HTTP LAN (e.g. 100.x.x.x:9500)", "detail": "Modern browsers block navigator.clipboard on plain HTTP. NexusDesk includes an execCommand fallback — pull the latest update and hard-refresh (Ctrl+Shift+R)." },
+        { "title": "Pull & Update Blocked", "detail": "If tracked files are dirty, run git status -s once. Untracked files (.env, backend/data/, logs) are ignored automatically on latest builds." },
+        { "title": "OSError: [Errno 98] Address Already In Use", "detail": "An older server process is still listening on your port. Run ./manage.sh bg-run to stop the old PID and start cleanly." }
+      ],
+      "tips": [
+        "Hard-refresh (Ctrl+Shift+R) after pulling frontend updates so your browser doesn't run a cached older build."
+      ],
+      "limits": [],
+      "targetTab": "system-daemon",
+      "targetLabel": "Open Service & Logs",
+      "keywords": ["copy", "clipboard", "http", "lan", "tailscale", "blocked", "git pull", "stash", "uncommitted", "errno 98", "address already in use", "port"],
+      "sampleQuestions": ["Why isn't the Copy button working on HTTP LAN?", "Fix Address already in use"]
+    }
+  ]
+}
