@@ -34,12 +34,22 @@ function _formatGuideMarkdown(text) {
   return html;
 }
 
+function _fmtGuideTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const _GUIDE_COPY_SVG = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
 function _copyGuideText(text, btn) {
   const done = () => {
     if (!btn) return;
-    const prev = btn.textContent;
-    btn.textContent = 'Copied';
-    setTimeout(() => { btn.textContent = prev; }, 1400);
+    const prev = btn.innerHTML;
+    btn.textContent = '✓';
+    setTimeout(() => { btn.innerHTML = prev; }, 1200);
   };
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
     navigator.clipboard.writeText(text).then(done).catch(() => _fallbackCopyGuide(text, done));
@@ -371,8 +381,19 @@ function renderHelpChatHistory() {
   }
 
   const msgsHtml = hist.map((m, idx) => {
+    const timeStr = _fmtGuideTime(m.ts);
+    const copyBtn = `<button type="button" title="Copy message" aria-label="Copy message" onclick="_copyGuideText(_getHelpHistory()[${idx}]?.content || '', this)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] text-[10.5px] text-slate-300 cursor-pointer transition">${_GUIDE_COPY_SVG}</button>`;
     if (m.role === 'user') {
-      return `<div class="flex justify-end"><div class="max-w-[78%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#1b2230] border border-white/[0.08] text-xs text-slate-100 leading-relaxed">${_formatGuideMarkdown(m.content)}</div></div>`;
+      return `
+        <div class="flex justify-end">
+          <div class="max-w-[78%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#1b2230] border border-white/[0.08] space-y-1.5">
+            <div class="text-xs text-slate-100 leading-relaxed">${_formatGuideMarkdown(m.content)}</div>
+            <div class="flex items-center justify-end gap-2 pt-1 border-t border-white/[0.06]">
+              ${timeStr ? `<span class="text-[10px] font-mono text-slate-400">${_escGuide(timeStr)}</span>` : ''}
+              ${copyBtn}
+            </div>
+          </div>
+        </div>`;
     }
     const sourcesHtml = (m.sources && m.sources.length)
       ? `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10.5px] text-slate-500">Sources:</span>${m.sources.map(s => {
@@ -385,11 +406,14 @@ function renderHelpChatHistory() {
     return `
       <div class="flex justify-start">
         <div class="max-w-[86%] p-3.5 rounded-2xl rounded-bl-sm bg-[#0d1219] border border-white/[0.08] space-y-2.5">
-          <div class="text-[11px] text-emerald-400 font-semibold">NexusDesk Guide${m.agent_used ? ` • powered by @${_escGuide(m.agent_used)}` : ''}</div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="text-[11px] text-emerald-400 font-semibold">NexusDesk Guide${m.agent_used ? ` • powered by @${_escGuide(m.agent_used)}` : ''}</div>
+            ${timeStr ? `<span class="text-[10px] font-mono text-slate-500 shrink-0">${_escGuide(timeStr)}</span>` : ''}
+          </div>
           <div class="text-xs text-slate-200 leading-relaxed">${_formatGuideMarkdown(m.content)}</div>
           <div class="pt-2 border-t border-white/[0.06] flex items-center justify-between flex-wrap gap-2">
             ${sourcesHtml}
-            <button type="button" onclick="_copyGuideText(_getHelpHistory()[${idx}]?.content || '', this)" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] text-[10.5px] text-slate-300 cursor-pointer">Copy</button>
+            ${copyBtn}
           </div>
         </div>
       </div>
@@ -433,7 +457,7 @@ async function sendHelpChatMessage() {
   if (btn) { btn.disabled = true; btn.textContent = 'Thinking...'; }
 
   const hist = _getHelpHistory();
-  hist.push({ role: 'user', content: msg });
+  hist.push({ role: 'user', content: msg, ts: Date.now() });
   _saveHelpHistory(hist);
   renderHelpChatHistory();
 
@@ -468,7 +492,8 @@ async function sendHelpChatMessage() {
       role: 'assistant',
       content: data.reply || 'No response returned.',
       agent_used: data.agent_used || '',
-      sources: data.sources || []
+      sources: data.sources || [],
+      ts: Date.now()
     });
     _saveHelpHistory(hist);
   } catch (e) {
@@ -476,7 +501,8 @@ async function sendHelpChatMessage() {
       role: 'assistant',
       content: `**Error:** ${e.message || 'Unable to reach Help Assistant.'}`,
       agent_used: '',
-      sources: []
+      sources: [],
+      ts: Date.now()
     });
     _saveHelpHistory(hist);
   } finally {

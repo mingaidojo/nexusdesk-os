@@ -1,7 +1,12 @@
 <!-- TAB: HELP & PLAYBOOK (Obsidian Glass v2 + NexusDesk Guide AI Assistant) -->
-<section id="tab-guide" class="hidden flex flex-col gap-4 max-w-6xl mx-auto font-sans h-[calc(100dvh-116px)] min-h-[520px] overflow-hidden">
+<style>
+  #tab-guide:not(.hidden) { display: flex; flex-direction: column; height: calc(100dvh - 116px); gap: 14px; overflow: hidden; }
+  #guide-view-chat:not(.hidden) { display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; overflow: hidden; }
+  #guide-view-guide:not(.hidden), #guide-view-shortcuts:not(.hidden) { flex: 1 1 0%; min-height: 0; overflow-y: auto; }
+</style>
+<section id="tab-guide" class="hidden max-w-6xl mx-auto font-sans">
   <!-- Header & 3-Tab Segmented Switcher (Fixed) -->
-  <div class="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <div style="flex-shrink: 0;" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div>
       <div class="flex items-center gap-2.5 flex-wrap">
         <h2 class="text-lg font-semibold text-slate-100 tracking-tight">Help &amp; Playbook</h2>
@@ -49,10 +54,10 @@
   </div>
 
   <!-- VIEW 2: ASK AI HELP -->
-  <div id="guide-view-chat" class="hidden flex-1 min-h-0 flex flex-col">
-    <div class="bg-[#11141b] border border-white/[0.08] rounded-2xl flex flex-col flex-1 min-h-0 overflow-hidden">
+  <div id="guide-view-chat" class="hidden">
+    <div class="bg-[#11141b] border border-white/[0.08] rounded-2xl overflow-hidden" style="flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column;">
       <!-- Chat Toolbar (Fixed) -->
-      <div class="shrink-0 px-4 py-3 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between flex-wrap gap-3">
+      <div style="flex-shrink: 0;" class="px-4 py-3 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between flex-wrap gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">?</div>
           <div class="min-w-0">
@@ -79,12 +84,12 @@
       </div>
 
       <!-- Messages (Only Scrollable Area) -->
-      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5 custom-scrollbar" id="help-chat-messages">
+      <div style="flex: 1 1 0%; min-height: 0; overflow-y: auto;" class="p-4 space-y-3.5 custom-scrollbar" id="help-chat-messages">
         <div class="flex items-center gap-1.5 flex-wrap" id="help-chat-starters"></div>
       </div>
 
       <!-- Composer (Fixed) -->
-      <form class="shrink-0 p-3 border-t border-white/[0.07] bg-[#0d1016] flex items-center gap-2" onsubmit="event.preventDefault(); sendHelpChatMessage();">
+      <form style="flex-shrink: 0;" class="p-3 border-t border-white/[0.07] bg-[#0d1016] flex items-center gap-2" onsubmit="event.preventDefault(); sendHelpChatMessage();">
         <input
           type="text"
           id="help-chat-input"

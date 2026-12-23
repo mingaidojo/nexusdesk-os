@@ -320,53 +320,72 @@ async def ask_help_assistant(
 
     ed = _detect_edition()
     kb = load_help_kb(edition=ed)
-    hits = retrieve_relevant_context(q, edition=ed, top_k=4)
-    tips_block = "\n".join(f"- {t['title']}: {t['detail']}" for t in kb.get("tips_and_tricks", []))
+
+    # Instant fast-path for simple greetings so "hi" never waits on a CLI subprocess
+    q_norm = re.sub(r"[^a-z\s]", "", q.lower()).strip()
+    if q_norm in ("hi", "hello", "hey", "halo", "hai", "good morning", "good afternoon", "good evening", "ping"):
+        return {
+            "reply": (
+                f"Hi! I'm **NexusDesk Guide** ({ed.upper()} edition), backed by **@{agent['name']}** (`{agent['engine']}`).\n\n"
+                "Ask me anything about:\n"
+                "- **Features & how-to** (War Rooms, AgentFloor 3D, Automations, Gateways, Proxy Pool)\n"
+                "- **Tips & tricks** tailored to your setup\n"
+                "- **OSS vs. Pro limits**\n"
+                "- **Troubleshooting** errors (HTTP 500, WhatsApp QR, `manage.sh`)\n\n"
+                "💡 Pro Tip: Click any quick-ask button above, or switch the backing agent in the dropdown anytime."
+            ),
+            "agent_used": agent["name"],
+            "engine": agent["engine"],
+            "model": agent.get("model") or "default",
+            "sources": [],
+            "elapsed_ms": int((time.time() - t0) * 1000),
+        }
+
+    hits = retrieve_relevant_context(q, edition=ed, top_k=3)
+    wants_tips = any(w in q.lower() for w in ("tip", "trick", "idea", "best", "recommend", "most", "improve", "optimize", "setup"))
+    tips_block = (
+        "\n### TIPS & TRICKS:\n"
+        + "\n".join(f"- {t['title']}: {t['detail']}" for t in kb.get("tips_and_tricks", [])[:5])
+        + "\n"
+    ) if wants_tips else ""
 
     context_blocks = []
     for h in hits:
         loc = f" (UI: {h['whereToClick']})" if h.get("whereToClick") else ""
-        context_blocks.append(f"[{h['title']}{loc}]\n{h['text']}")
+        context_blocks.append(f"[{h['title']}{loc}]\n{h['text'][:650]}")
 
     diag_text = ""
     if include_diagnostics:
         snap = get_sanitized_runtime_snapshot()
-        diag_text = (
-            "\n### LIVE HOST STATUS (READ-ONLY, NO SECRETS):\n"
-            + json.dumps(snap, indent=2)
-            + "\n"
-        )
+        diag_text = "\n### LIVE STATUS (NO SECRETS):\n" + json.dumps(snap) + "\n"
 
     hist_lines = []
-    for msg in (history or [])[-6:]:
+    for msg in (history or [])[-4:]:
         role = "User" if str(msg.get("role")) == "user" else "Guide"
-        txt = str(msg.get("content") or "").strip()[:500]
+        txt = str(msg.get("content") or "").strip()[:280]
         if txt:
             hist_lines.append(f"{role}: {txt}")
-    hist_block = ("\n### RECENT CONVERSATION:\n" + "\n".join(hist_lines) + "\n") if hist_lines else ""
+    hist_block = ("\n### RECENT:\n" + "\n".join(hist_lines) + "\n") if hist_lines else ""
 
     menu_map = (
         "WORKSPACE: War Rooms, AgentFloor, Automations"
         + (", AI Teammates" if ed == "pro" else "")
-        + "\nINTELLIGENCE: Agents, Models & Routing, Knowledge & Tools\n"
-        "SYSTEM: Settings (Profile, Channels & Gateways, Security, Service & Logs, Storage & Proxy Pool"
+        + " | INTELLIGENCE: Agents, Models & Routing, Knowledge & Tools"
+        + " | SYSTEM: Settings (Profile, Channels & Gateways, Security, Service & Logs, Storage & Proxy Pool"
         + (", Self-Evolving" if ed == "pro" else "")
         + ")"
     )
 
     system_prompt = (
-        "You are **NexusDesk Guide**, the built-in Help Assistant inside NexusDesk.\n"
-        "RULES:\n"
-        "- Stay strictly advisory and read-only. Do NOT modify files, run destructive commands, or emit `<action:...>` tags.\n"
-        "- Give concise, practical, plain-English answers using exact current sidebar menu paths.\n"
-        f"- Active edition is **{ed.upper()}**. Do NOT tell OSS users to use Pro-only menus they cannot see.\n"
-        "- If the user asks for tips, tricks, ideas, or best practices, provide a crisp bulleted list tailored to their live status (if provided).\n"
-        "- For normal how-to or troubleshooting questions, optionally append at most ONE short `💡 Pro Tip:` line at the end when genuinely useful.\n\n"
-        f"### CURRENT SIDEBAR MAP ({ed.upper()}):\n{menu_map}\n\n"
-        "### MATCHED DOCUMENTATION:\n" + "\n\n".join(context_blocks) + "\n\n"
-        f"### CURATED TIPS & TRICKS:\n{tips_block}\n"
-        f"{diag_text}{hist_block}\n"
-        f"### USER QUESTION:\n{q}\n"
+        "CRITICAL: Answer DIRECTLY in ONE concise turn using ONLY the notes below. "
+        "Do NOT call any tools, read files, inspect directories, or run bash commands.\n"
+        f"You are **NexusDesk Guide** ({ed.upper()} edition), a read-only help assistant. "
+        "Never recommend Pro-only menus in OSS. Keep answers crisp with exact sidebar paths. "
+        "Optionally add one short `💡 Pro Tip:` line when genuinely helpful.\n\n"
+        f"### MENUS: {menu_map}\n\n"
+        "### DOCS:\n" + "\n\n".join(context_blocks) + "\n"
+        f"{tips_block}{diag_text}{hist_block}\n"
+        f"### QUESTION: {q}\n"
     )
 
     from services.cli_executor import run_agent_cli
@@ -381,8 +400,9 @@ async def ask_help_assistant(
         ctx=ctx,
         workspace_dir=ws_dir,
         session_name="__stateless__",
-        timeout_seconds=90.0,
-        soft_timeout_seconds=75.0,
+        timeout_seconds=120.0,
+        soft_timeout_seconds=95.0,
+        disallowed_tools=["Bash", "Write", "Edit", "Read", "Glob", "Grep", "Task", "WebFetch", "WebSearch"],
     )
     elapsed_ms = int((time.time() - t0) * 1000)
     if err and not (reply or "").strip():
