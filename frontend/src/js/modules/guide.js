@@ -77,7 +77,7 @@ function _saveHelpHistory(arr) {
 }
 
 async function initGuideTab() {
-  if (!_guideKb) {
+  if (!_guideKb || !_guideKb.articles || !_guideKb.articles.length) {
     try {
       const res = await fetch('/api/help/kb');
       if (res.ok) _guideKb = await res.json();
@@ -195,7 +195,7 @@ function renderGuideListAndDetail() {
   const items = _getFilteredArticles();
   if (!items.length) {
     listEl.innerHTML = `<div class="p-4 rounded-xl bg-[#11141b] border border-white/[0.07] text-xs text-slate-400">No articles matched. Try asking <strong>NexusDesk Guide</strong> directly.</div>`;
-    detailEl.innerHTML = `<div class="space-y-3 text-xs text-slate-400"><p>No matching guide entry found for <code class="text-emerald-300">${_escGuide(_guideSearch)}</code>.</p><button type="button" onclick="askGuidePrompt(${JSON.stringify(_guideSearch || 'Help me find a feature in NexusDesk')})" class="px-3.5 py-2 rounded-lg bg-emerald-500 text-[#04130e] font-semibold cursor-pointer">Ask AI Help →</button></div>`;
+    detailEl.innerHTML = `<div class="space-y-3 text-xs text-slate-400"><p>No matching guide entry found for <code class="text-emerald-300">${_escGuide(_guideSearch)}</code>.</p><button type="button" data-prompt="${_escGuide(_guideSearch || 'Help me find a feature in NexusDesk')}" onclick="askGuidePrompt(this.dataset.prompt)" class="px-3.5 py-2 rounded-lg bg-emerald-500 text-[#04130e] font-semibold cursor-pointer">Ask AI Help →</button></div>`;
     return;
   }
 
@@ -252,7 +252,7 @@ function renderGuideListAndDetail() {
       ${cur.targetTab && cur.targetTab !== 'guide'
         ? `<button type="button" onclick="if(typeof switchMainTab==='function') switchMainTab('${_escGuide(cur.targetTab)}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#04130e] text-xs font-semibold transition cursor-pointer">${_escGuide(cur.targetLabel || 'Open')} →</button>`
         : ''}
-      <button type="button" onclick="askGuidePrompt(${JSON.stringify(sampleQ)})" class="px-3.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-slate-200 text-xs font-medium transition cursor-pointer">Ask AI about this →</button>
+      <button type="button" data-prompt="${_escGuide(sampleQ)}" onclick="askGuidePrompt(this.dataset.prompt)" class="px-3.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-slate-200 text-xs font-medium transition cursor-pointer">Ask AI about this →</button>
     </div>
     <div class="space-y-2">${stepsHtml}</div>
     ${tipsHtml}
@@ -286,7 +286,7 @@ function renderGuideShortcutsAndLimits() {
   if (qcEl && _guideKb) {
     const tips = (_guideKb.tips_and_tricks || []).slice(0, 6);
     qcEl.innerHTML = tips.map(t => `
-      <button type="button" onclick="askGuidePrompt(${JSON.stringify('Explain this tip in detail: ' + t.title)})" class="text-left p-3.5 rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.08] transition cursor-pointer">
+      <button type="button" data-prompt="${_escGuide('Explain this tip in detail: ' + t.title)}" onclick="askGuidePrompt(this.dataset.prompt)" class="text-left p-3.5 rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.08] transition cursor-pointer">
         <div class="text-xs font-semibold text-slate-100">${_escGuide(t.title)}</div>
         <div class="text-[11px] text-slate-400 mt-1 leading-relaxed">${_escGuide(t.detail)}</div>
         <div class="text-[11px] text-emerald-400 font-medium mt-2">Ask NexusDesk Guide →</div>
@@ -357,7 +357,7 @@ function renderHelpChatHistory() {
   const starters = (_guideKb && _guideKb.starter_prompts) || [];
   const starterHtml = `
     <div class="flex items-center gap-1.5 flex-wrap pb-1" id="help-chat-starters">
-      ${starters.map(q => `<button type="button" onclick="askGuidePrompt(${JSON.stringify(q)})" class="px-2.5 py-1 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.1] text-[11px] text-slate-300 transition cursor-pointer">${_escGuide(q)}</button>`).join('')}
+      ${starters.map(q => `<button type="button" data-prompt="${_escGuide(q)}" onclick="askGuidePrompt(this.dataset.prompt)" class="px-2.5 py-1 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.1] text-[11px] text-slate-300 transition cursor-pointer">${_escGuide(q)}</button>`).join('')}
     </div>
   `;
   const hist = _getHelpHistory();
