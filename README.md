@@ -92,7 +92,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for topology and WebSocket co
 
 | Feature | NexusDesk OS (MIT) | NexusDesk Cloud / Pro |
 | :--- | :---: | :---: |
-| **5 CLI Engines** (`hermes`, `claude`, `opencode`, `codex`, `agy`) + **Native Agents** (Free/API inference) | ✅ | ✅ |
+| **Built-in Native Agents** (BYO API key) | Up to 3 | Unlimited |
+| **External CLI Engine Connectors** (BYO, not bundled: `hermes`, `claude`, `opencode`, `codex`, `agy`) | Supported | Supported |
 | **AgentFloor** (2D Blueprint & Isometric Pixel Loft) | ✅ | ✅ |
 | **1-on-1 Direct Chat & Neural TTS/STT** | ✅ | ✅ |
 | **Workflows DAG, Crons & Memory/Wiki** | ✅ | ✅ |

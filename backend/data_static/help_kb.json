@@ -27,13 +27,16 @@
     { "keys": "Esc", "action": "Close open modal or Command Palette" }
   ],
   "edition_limits": [
-    { "feature": "5 CLI Engines (hermes, claude, opencode, codex, agy) + Native Agents", "oss": "Included", "pro": "Included" },
+    { "feature": "Built-in Native Agents (BYO API key)", "oss": "Up to 3 agents", "pro": "Unlimited" },
+    { "feature": "External CLI Engine Connectors (BYO — not bundled: hermes, claude, opencode, codex, agy)", "oss": "Supported", "pro": "Supported" },
     { "feature": "AgentFloor 3D (L1/L2 + 1st-Person) & 2D Pixel Loft", "oss": "Included", "pro": "Included" },
     { "feature": "1-on-1 Direct Chat & Neural TTS / STT", "oss": "Included", "pro": "Included" },
     { "feature": "Workflows DAG, Crons & Memory / Wiki / MCP", "oss": "Included", "pro": "Included" },
     { "feature": "Outbound & Residential Proxy Pool", "oss": "Included", "pro": "Included" },
-    { "feature": "Omnichannel Gateways (WhatsApp QR, Telegram, Email, Webhooks)", "oss": "Included", "pro": "Included" },
+    { "feature": "Omnichannel Gateways (Telegram, Email, Webhooks & WA QR*)", "oss": "Included", "pro": "Included" },
     { "feature": "War Rooms", "oss": "#general + 3 custom (3 agents/room)", "pro": "Unlimited rooms & agents" },
+    { "feature": "War Room Sandbox Quota", "oss": "2 GB / room", "pro": "10 GB / room" },
+    { "feature": "Native Sub-Agent Swarm, Smart Router & Docker Sandbox", "oss": "—", "pro": "Included" },
     { "feature": "AI Teammates / Chat Agents (Multi-SIM WhatsApp Studio, .xlsx sync)", "oss": "—", "pro": "Included" },
     { "feature": "Self-Evolving Hub & Snapshot Vault", "oss": "—", "pro": "Included" },
     { "feature": "Multi-Tenant SaaS Starter, White-Label, RBAC & Billing", "oss": "—", "pro": "Coming Soon" }
@@ -92,7 +95,7 @@
       "summary": "Get NexusDesk OS running smoothly on any VPS, Armbian box, Docker container, or Codespace in four quick steps.",
       "steps": [
         { "title": "Set Your Owner Profile", "detail": "Open Settings → Profile to set your display name and timezone so timestamps and War Rooms match your clock." },
-        { "title": "Deploy a Native or CLI Agent", "detail": "Open Intelligence → Agents to add a zero-CLI Native Agent (free/custom API) or connect an installed CLI engine (hermes, claude, opencode, codex, agy)." },
+        { "title": "Deploy a Native or CLI Agent", "detail": "Open Intelligence → Agents to add a built-in Native Agent (BYO API key) or connect an external CLI binary you installed yourself (hermes, claude, opencode, codex, or agy)." },
         { "title": "Start Your First War Room", "detail": "Open Workspace → War Rooms, pick #general or create a custom room, invite your agent(s), and send a message." },
         { "title": "Optional: Connect Telegram or WhatsApp", "detail": "Open Settings → Channels & Gateways to control your fleet from your phone." }
       ],
@@ -116,7 +119,7 @@
       "whereToClick": "Sidebar → Help & Playbook → Shortcuts & Limits",
       "summary": "Understand exactly what is included in NexusDesk OS (MIT) versus NexusDesk Pro so you pick the right setup.",
       "steps": [
-        { "title": "Included in OSS (MIT)", "detail": "5 CLI engines + Native Agents, AgentFloor 3D & 2D, War Rooms (#general + 3 custom), Workflows DAG, Crons, Memory/Wiki/MCP, Proxy Pool, and Omnichannel Gateways (WA QR + Telegram)." },
+        { "title": "Included in OSS (MIT)", "detail": "Up to 3 built-in Native Agents, BYO connectors for 5 external CLI engines (not bundled), AgentFloor 3D & 2D, War Rooms (#general + 3 custom, 2 GB sandbox/room), Workflows DAG, Crons, Memory/Wiki/MCP, Proxy Pool, and Omnichannel Gateways (WA QR* + Telegram)." },
         { "title": "Pro Additions", "detail": "Unlimited War Rooms & agents per room, AI Teammates / Chat Agents (Baileys multi-SIM + .xlsx sync), Self-Evolving Hub & Snapshot Vault." },
         { "title": "Coming Soon in Pro", "detail": "Multi-Tenant SaaS Starter, White-Label Branding, Team RBAC, and Stripe/Webhook Billing (planned roadmap BL-EVO-54 through BL-EVO-57)." }
       ],
@@ -226,10 +229,10 @@
       "edition": "all",
       "title": "Agents: CLI Engines, Native Agents & Search",
       "whereToClick": "Sidebar → Intelligence → Agents",
-      "summary": "Manage all 5 CLI engines and spawn zero-CLI Native Agents powered by any OpenAI-compatible, Gemini, OpenRouter, Groq, or Ollama API.",
+      "summary": "Connect any of 5 external BYO CLI engines (not bundled — install separately on your host) or spawn built-in Native Agents powered by any OpenAI-compatible, Gemini, OpenRouter, Groq, or Ollama API.",
       "steps": [
         { "title": "Deploy a Native Agent", "detail": "Click + Deploy Agent, enter an API Base URL, API key env/value, and model ID — no local CLI install required." },
-        { "title": "Add a CLI Specialist", "detail": "Connect installed binaries for hermes, claude, opencode, codex, or agy." },
+        { "title": "Connect an External CLI Specialist (BYO)", "detail": "Install hermes, claude, opencode, codex, or agy separately on your host machine; NexusDesk auto-detects installed binaries." },
         { "title": "Cross-Fleet Search", "detail": "Use the search bar to filter agents across all fleets by name, role, engine, or model." }
       ],
       "tips": [
