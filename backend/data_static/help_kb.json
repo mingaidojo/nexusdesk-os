@@ -479,6 +479,136 @@
       "targetLabel": "Open Service & Logs",
       "keywords": ["copy", "clipboard", "http", "lan", "tailscale", "blocked", "git pull", "stash", "uncommitted", "errno 98", "address already in use", "port"],
       "sampleQuestions": ["Why isn't the Copy button working on HTTP LAN?", "Fix Address already in use"]
+    },
+    {
+      "id": "about-nexus-vantage-labs",
+      "category": "start",
+      "edition": "all",
+      "title": "About NexusDesk & Nexus Vantage Labs",
+      "whereToClick": "Sidebar → Help & Playbook",
+      "summary": "NexusDesk OS is built and maintained by Nexus Vantage Labs as a self-hosted, local-first mission control for autonomous multi-agent AI fleets.",
+      "steps": [
+        { "title": "Open-Core Philosophy", "detail": "NexusDesk OS (MIT) gives individuals and developers a complete self-hosted control plane. NexusDesk Pro adds unlimited scale, AI Teammates / WhatsApp Studio, and Self-Evolving Hub." },
+        { "title": "Zero-Bloat Architecture", "detail": "Backend runs on Python FastAPI + Uvicorn with local JSON/JSONL persistence (no external database required). Frontend uses a zero-dependency Python compiler (frontend/build.py) assembling modular HTML/JS into frontend/dist/index.html." },
+        { "title": "Two Independent Repositories", "detail": "Public OSS: github.com/mingaidojo/nexusdesk-os (main). Private Pro: nexusdesk-cloud (master)." }
+      ],
+      "tips": [
+        "All mutable runtime data lives under backend/data/ and .env (both gitignored) so git pull updates stay clean."
+      ],
+      "limits": [],
+      "targetTab": "guide",
+      "targetLabel": "Open Guide",
+      "keywords": ["nexus", "vantage", "labs", "nexusvantagelabs", "about", "who made", "creator", "architecture", "stack", "fastapi", "mit", "license", "total files"],
+      "sampleQuestions": ["What is Nexus Vantage Labs?", "What tech stack does NexusDesk use?"]
+    },
+    {
+      "id": "system-requirements-resources",
+      "category": "start",
+      "edition": "all",
+      "title": "Minimal Hardware & Resource Requirements",
+      "whereToClick": "Sidebar → Settings → Service & Logs",
+      "summary": "How much RAM, CPU, and disk NexusDesk needs on Armbian/SBCs, VPS servers, Docker, or Codespaces.",
+      "steps": [
+        { "title": "Lightweight Python Mode (1–2 GB RAM)", "detail": "Core NexusDesk OS (FastAPI + Native Agents + Telegram/Webhook gateways) runs comfortably with ~150–300 MB RAM idle on small SBCs like Armbian or 1 vCPU VPS instances." },
+        { "title": "Recommended Full Mode (4 GB+ RAM)", "detail": "Recommended when running Node.js Baileys WhatsApp bridge, multiple external CLI engines (hermes, claude, codex, opencode, agy), and AgentFloor 3D simultaneously." },
+        { "title": "Disk Footprint", "detail": "Fresh OSS install + Python .venv is roughly ~250–400 MB. Adding WhatsApp node_modules adds ~120–180 MB; War Room sandboxes grow based on generated deliverables." }
+      ],
+      "tips": [
+        "On low-RAM devices, skip Node.js/WhatsApp (use Telegram instead), prefer Native Agents over heavy CLI binaries, and toggle AgentFloor to 2D Pixel Loft."
+      ],
+      "limits": [],
+      "targetTab": "system-daemon",
+      "targetLabel": "Open Service & Logs",
+      "keywords": ["minimal", "minimum", "resource", "resources", "ram", "memory", "cpu", "disk", "size", "requirement", "requirements", "armbian", "raspberry", "sbc", "vps", "slow"],
+      "sampleQuestions": ["What are the minimal RAM and CPU requirements?", "Can NexusDesk run on Armbian with 2GB RAM?"]
+    },
+    {
+      "id": "storage-bloat-pruning",
+      "category": "system",
+      "edition": "all",
+      "title": "Storage Bloat, Pruning & Disk Hygiene",
+      "whereToClick": "Sidebar → Settings → Storage & Proxy Pool",
+      "summary": "Prevent disk growth by understanding what accumulates on disk and how automatic/manual pruning keeps NexusDesk lean.",
+      "steps": [
+        { "title": "What Can Grow on Disk", "detail": "War Room sandboxes (deliverables/ and scratch/), archived room .zip files (NEXUSDESK_SHARED_DIR/archives/), runtime logs (nexusdesk.log), and generated media/spreadsheets." },
+        { "title": "Sandbox Pruning Rules", "detail": "Each War Room enforces a quota (2 GB OSS / 10 GB Pro) and supports scratch TTL cleanup (scratch_ttl_days), duplicate pruning, and keep_last_versions during archive-and-delete." },
+        { "title": "Manual Cleanup", "detail": "Archive completed War Rooms from the room menu (pruning scratch files automatically), and rotate/truncate large logs if running bg-run long-term." }
+      ],
+      "tips": [
+        "Place NEXUSDESK_SHARED_DIR on a larger drive/partition if your agents generate heavy datasets, videos, or PDFs."
+      ],
+      "limits": [
+        "Default War Room sandbox quota: 2 GB/room (OSS), 10 GB/room (Pro)."
+      ],
+      "targetTab": "system-storage",
+      "targetLabel": "Open Storage",
+      "keywords": ["bloat", "bloating", "storage", "disk", "full", "prune", "pruning", "clean", "cleanup", "ttl", "scratch", "archive", "zip", "quota", "space", "total files"],
+      "sampleQuestions": ["How do I stop storage bloating?", "How does War Room scratch pruning work?"]
+    },
+    {
+      "id": "tailscale-remote-access",
+      "category": "system",
+      "edition": "all",
+      "title": "Tailscale, LAN & Remote Connectivity",
+      "whereToClick": "Sidebar → Settings → Security",
+      "summary": "Access your self-hosted NexusDesk securely from your phone or laptop over Tailscale or private LAN without opening public router ports.",
+      "steps": [
+        { "title": "Bind to LAN/Tailscale Interface", "detail": "In .env set NEXUSDESK_HOST=0.0.0.0 (and your preferred NEXUSDESK_PORT, e.g. 9200 or 9500), then restart NexusDesk." },
+        { "title": "Connect via Tailscale IP", "detail": "Open http://<tailscale-ip>:<port> (e.g. http://100.x.x.x:9500) from any device on your Tailnet." },
+        { "title": "Enable Auth & HTTPS Option", "detail": "Set NEXUSDESK_AUTH_ENABLED=true when reachable by others. Optionally run 'tailscale serve' for HTTPS (which also enables native navigator.clipboard)." }
+      ],
+      "tips": [
+        "Over plain HTTP Tailscale URLs, NexusDesk automatically uses an execCommand('copy') fallback so Copy buttons still work."
+      ],
+      "limits": [],
+      "targetTab": "security",
+      "targetLabel": "Open Security",
+      "keywords": ["tailscale", "tailnet", "remote", "lan", "mobile", "phone", "ip", "100.", "host", "0.0.0.0", "port", "https", "serve", "connectivity"],
+      "sampleQuestions": ["How do I access NexusDesk over Tailscale?", "Why do I need 0.0.0.0 in .env?"]
+    },
+    {
+      "id": "cli-vs-native-agents",
+      "category": "intelligence",
+      "edition": "all",
+      "title": "CLI Agents vs. Native Agents",
+      "whereToClick": "Sidebar → Intelligence → Agents",
+      "summary": "Choose between fast built-in Native Agents (zero-CLI API) and external BYO CLI specialists depending on speed, RAM, and tool depth.",
+      "steps": [
+        { "title": "Native Agents (Built-In, Zero-CLI)", "detail": "Use any OpenAI-compatible, Gemini, OpenRouter, Groq, or Ollama API key. Low RAM, instant setup, ideal for Help Chat, triage, drafting, and failover (OSS: up to 3; Pro: unlimited)." },
+        { "title": "External CLI Agents (BYO, Not Bundled)", "detail": "Separate binaries installed on your host (hermes, claude, opencode, codex, agy). Strongest for deep local coding/refactoring/MCP workflows, but heavier RAM and slower startup (20–60s+)." },
+        { "title": "Best Combined Setup", "detail": "Use 1 fast Native Agent for NexusDesk Guide (Help Chat) + failover, and 1–2 CLI agents for heavy engineering War Rooms." }
+      ],
+      "tips": [
+        "In Ask AI Help, selecting a Native Agent uses a direct single-shot HTTP call (~1–3s) instead of spinning up a heavy CLI subprocess."
+      ],
+      "limits": [
+        "External CLI binaries are NOT bundled inside either repository — install only the ones you want."
+      ],
+      "targetTab": "roster",
+      "targetLabel": "Open Agents",
+      "keywords": ["cli vs native", "native vs cli", "difference", "compare", "fast", "slow", "solaris", "hermes", "claude", "codex", "opencode", "agy", "byo"],
+      "sampleQuestions": ["CLI vs Native agents — what is the difference?", "Which agent should I pick for Ask AI Help?"]
+    },
+    {
+      "id": "war-room-scheduler-reminders",
+      "category": "workspace",
+      "edition": "all",
+      "title": "War Room Scheduler & Reminders",
+      "whereToClick": "Sidebar → Workspace → War Rooms  (Clock icon in room toolbar)",
+      "summary": "Set recurring schedules or one-time reminders inside a specific War Room without leaving the conversation.",
+      "steps": [
+        { "title": "Via the Room Toolbar", "detail": "Open your War Room and click the Clock / Schedules icon in the top-right room toolbar to view, add, toggle, or delete room-scoped reminders and schedules." },
+        { "title": "Via Natural Language in Chat", "detail": "Simply write a natural reminder or schedule directive in the War Room (e.g. 'Remind me every day at 08:00 to review server health' or 'Remind @user in 30 minutes to check deployment'). NexusDesk registers it automatically." },
+        { "title": "Global vs. Room Schedules", "detail": "Use Automations → Crons for fleet-wide recurring jobs/DAG workflows; use War Room Schedules/Reminders when you want output posted directly back into that specific War Room." }
+      ],
+      "tips": [
+        "Check your timezone in Settings → Profile (e.g. GMT+7) so scheduled clock times match your local expectations."
+      ],
+      "limits": [],
+      "targetTab": "console",
+      "targetLabel": "Open War Rooms",
+      "keywords": ["scheduler", "schedule", "reminder", "reminders", "clock", "recurring", "daily", "war room schedule", "warroom", "timer", "alarm"],
+      "sampleQuestions": ["How to set a scheduler in War Room?", "War Room Schedule vs global Cron — what's the difference?"]
     }
   ]
 }

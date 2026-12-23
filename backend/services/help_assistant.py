@@ -300,6 +300,50 @@ def _resolve_backing_agent(agent_ref: Optional[str]) -> Optional[Dict[str, Any]]
     return agents[0]
 
 
+async def _call_native_direct(agent: Dict[str, Any], system_prompt: str, question: str) -> Optional[str]:
+    """Direct single-shot chat/completions HTTP call for Native Agents (~1-3s, skips ReAct tool loop)."""
+    try:
+        import urllib.request
+        from services.native_agent.spawner import get_native_agent
+        full_cfg = get_native_agent(agent["id"], include_secrets=True)
+        if not full_cfg:
+            return None
+        base_url = str(full_cfg.get("base_url") or "").rstrip("/")
+        api_key = str(full_cfg.get("api_key") or "").strip()
+        model = str(agent.get("model") or full_cfg.get("model") or "").strip()
+        if not base_url or not model:
+            return None
+        endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
+        payload = json.dumps({
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 700,
+        }).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        def _do_post():
+            req = urllib.request.Request(endpoint, data=payload, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+        import asyncio
+        data = await asyncio.to_thread(_do_post)
+        choices = data.get("choices") or []
+        if choices:
+            content = ((choices[0].get("message") or {}).get("content") or "").strip()
+            if content:
+                return content
+    except Exception:
+        return None
+    return None
+
+
 async def ask_help_assistant(
     question: str,
     history: Optional[List[Dict[str, str]]] = None,
@@ -388,22 +432,31 @@ async def ask_help_assistant(
         f"### QUESTION: {q}\n"
     )
 
-    from services.cli_executor import run_agent_cli
-    ctx = get_instance_user_context(agent.get("fleet") if agent.get("fleet") not in ("cli_registry", "native") else None)
-    ws_dir = agent.get("workspace_dir") or str(ctx.get("workspace", BASE_DIR))
+    # Fast-path: Native Agents call chat/completions directly (~1-3s, no ReAct tool loop)
+    reply = ""
+    err = None
+    if agent.get("engine") == "native":
+        direct_reply = await _call_native_direct(agent, system_prompt, q)
+        if direct_reply:
+            reply = direct_reply
 
-    reply, err = await run_agent_cli(
-        agent_name=agent["name"],
-        agent_engine=agent["engine"],
-        agent_model=agent.get("model"),
-        prompt=system_prompt,
-        ctx=ctx,
-        workspace_dir=ws_dir,
-        session_name="__stateless__",
-        timeout_seconds=120.0,
-        soft_timeout_seconds=95.0,
-        disallowed_tools=["Bash", "Write", "Edit", "Read", "Glob", "Grep", "Task", "WebFetch", "WebSearch"],
-    )
+    if not reply:
+        from services.cli_executor import run_agent_cli
+        ctx = get_instance_user_context(agent.get("fleet") if agent.get("fleet") not in ("cli_registry", "native") else None)
+        ws_dir = agent.get("workspace_dir") or str(ctx.get("workspace", BASE_DIR))
+
+        reply, err = await run_agent_cli(
+            agent_name=agent["name"],
+            agent_engine=agent["engine"],
+            agent_model=agent.get("model"),
+            prompt=system_prompt,
+            ctx=ctx,
+            workspace_dir=ws_dir,
+            session_name="__stateless__",
+            timeout_seconds=120.0,
+            soft_timeout_seconds=95.0,
+            disallowed_tools=["Bash", "Write", "Edit", "Read", "Glob", "Grep", "Task", "WebFetch", "WebSearch"],
+        )
     elapsed_ms = int((time.time() - t0) * 1000)
     if err and not (reply or "").strip():
         raise RuntimeError(f"{agent['name']} ({agent['engine']}) failed: {err}")
