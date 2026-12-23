@@ -29,7 +29,7 @@ class HelpConfigRequest(BaseModel):
 
 class HelpChatRequest(BaseModel):
     message: str
-    history: Optional[List[Dict[str, str]]] = None
+    history: Optional[List[Dict[str, Any]]] = None
     agent_id: Optional[str] = None
     include_diagnostics: bool = True
 

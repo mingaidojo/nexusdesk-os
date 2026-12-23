@@ -452,13 +452,18 @@ async function sendHelpChatMessage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: msg,
-        history: hist.slice(-6),
+        history: hist.slice(-6).map(m => ({ role: String(m.role || 'user'), content: String(m.content || '') })),
         agent_id: _helpSelectedAgent || undefined,
         include_diagnostics: _helpIncludeDiag
       })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    if (!res.ok) {
+      const errDetail = typeof data.detail === 'string'
+        ? data.detail
+        : (Array.isArray(data.detail) ? data.detail.map(d => d.msg || JSON.stringify(d)).join('; ') : `HTTP ${res.status}`);
+      throw new Error(errDetail || `HTTP ${res.status}`);
+    }
     hist.push({
       role: 'assistant',
       content: data.reply || 'No response returned.',
