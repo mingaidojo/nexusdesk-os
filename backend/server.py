@@ -225,8 +225,8 @@ async def auth_and_cache_middleware(request: Request, call_next):
 
     response = await call_next(request)
 
-    # Prevent aggressive mobile browser 304 caching of index.html & API responses
-    if path == "/" or path.endswith(".html") or path.startswith("/api/"):
+    # Prevent aggressive mobile browser 304 caching of index.html, PWA manifest/sw & API responses
+    if path in ("/", "/sw.js", "/manifest.json") or path.endswith(".html") or path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"

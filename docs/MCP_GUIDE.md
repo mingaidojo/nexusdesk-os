@@ -34,12 +34,14 @@ NexusDesk OS supports connecting **Model Context Protocol (MCP)** servers so you
 - **Env:** `GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...`
 
 ### Local Filesystem (Scoped)
-- **Command:** `npx`
-- **Args:** `["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"]`
+- **Command:** `npx` *(on Windows, NexusDesk resolves `npx.cmd` via `PATH`)*
+- **Args (Linux/macOS):** `["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"]`
+- **Args (Windows):** `["-y", "@modelcontextprotocol/server-filesystem", "C:\\path\\to\\allowed\\dir"]`
 
 ### SQLite Database
 - **Command:** `npx`
-- **Args:** `["-y", "mcp-server-sqlite-npx", "/path/to/database.db"]`
+- **Args (Linux/macOS):** `["-y", "mcp-server-sqlite-npx", "/path/to/database.db"]`
+- **Args (Windows):** `["-y", "mcp-server-sqlite-npx", "C:\\path\\to\\database.db"]`
 
 ---
 

@@ -24,17 +24,26 @@
 
 ## Quickstart
 
-### Option 1: 1-Click Universal Installer (Recommended)
+### Option 1: 1-Click Universal Installer (Linux & macOS)
 ```bash
-# Single-user mode (default, zero root required):
+# Single-user mode (default, zero root required; installs LaunchAgent on macOS):
 curl -fsSL https://raw.githubusercontent.com/mingaidojo/nexusdesk-os/main/install.sh | bash
 
-# Multi-user VPS-wide fleet mode (requires sudo):
+# Multi-user Linux VPS-wide fleet mode (requires sudo):
 sudo ./install.sh --multi-user
 ```
 Manage with `./install.sh --status | --update | --uninstall [--purge]`.
 
-### Option 2: GitHub Codespaces
+### Option 2: Windows & macOS Desktop Launchers (Web UI)
+- **Windows:** Double-click **`start.bat`** or run `powershell -ExecutionPolicy Bypass -File .\install.ps1` *(auto-creates `.venv`, installs deps, builds the frontend, starts `backend/server.py`, and opens `http://127.0.0.1:9200` in single-user mode)*.
+- **macOS:** Double-click **`start.command`** *(or run `./install.sh` for background LaunchAgent auto-start)*.
+
+### Option 3: Android & iOS (Thin Remote Client — PWA)
+Run NexusDesk OS on your **Linux VPS, Windows PC, or Mac**, then open its URL (via **Tailscale**, **Cloudflare Tunnel**, or HTTPS reverse proxy) in **Chrome (Android)** or **Safari (iOS)** and tap **Add to Home Screen** — or control your fleet through the built-in **WhatsApp / Telegram gateways**.
+
+Every push is automatically tested across **`ubuntu-latest`**, **`macos-latest`**, and **`windows-latest`** via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+### Option 4: GitHub Codespaces
 1. Click **`<> Code` → `Codespaces` → `Create codespace on main`**.
 2. Once setup completes, run:
    ```bash

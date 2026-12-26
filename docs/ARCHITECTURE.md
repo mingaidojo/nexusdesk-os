@@ -103,3 +103,16 @@ The frontend is built using zero external dependencies via [`frontend/build.py`]
 | `war_room_inquiries_updated` | Server $\to$ Client | `{ room_id: str, inquiries: List[dict] }` | Synchronizes active Operator Inquiries Deck |
 | `war_room_reminders_updated` | Server $\to$ Client | `{ room_id: str, reminders: List[dict] }` | Updates reminder pill indicators & tray |
 | `war_room_tasks_updated` | Server $\to$ Client | `{ room_id: str, tasks: List[dict] }` | Synchronizes two-phase async background jobs |
+
+---
+
+## 5. Cross-Platform Runtime Layer (`backend/core/platform_compat.py`, `BL-DIST-07`)
+
+All OS-specific behavior is isolated inside [`backend/core/platform_compat.py`](../backend/core/platform_compat.py) so the rest of `backend/` runs identically on **Linux VPS (multi-user)**, **macOS (single-user)**, and **Windows (single-user)**:
+
+- **Runtime Profile Detection**: `is_linux_multiuser()`, `has_systemd()`, `get_os_name()` (`linux` | `macos` | `windows`). Set `NEXUSDESK_SINGLE_USER=true` to force single-user mode on Linux.
+- **Process Lifecycle**: Cross-platform `psutil` tree termination (`terminate_process_tree`), soft interrupt (`send_soft_interrupt`), liveness/zombie checks (`is_pid_running`), and IO/command inspection (`inspect_process_tree_cmds`, `inspect_process_tree_io_rchar`).
+- **Path & Permission Guards**: `is_abs_path()` recognizes both POSIX `/...` and Windows `C:\...` drive paths; `is_protected_system_dir()` blocks system roots (including macOS `/private/etc` & Windows `C:\Windows`); `safe_chmod()` / `safe_chown()` are safe no-ops on Windows.
+- **Subprocess Wrapping**: `build_user_exec_cmd()` emits `sudo -u <user> -H` only on Linux multi-user hosts and runs directly with a merged `env` dict on Windows/macOS.
+- **Mobile PWA Thin Client**: Phones (Android & iOS) connect remotely to a desktop/VPS host over LAN, Tailscale, or HTTPS reverse proxy using `frontend/dist/manifest.json` + network-first `frontend/dist/sw.js` (never caching `/api/*` or HTML).
+- **Automated Multi-OS CI**: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) verifies `build.py`, `py_compile`, `test_platform_compat.py`, and live `/api/system` + `/api/version` boot on `ubuntu-latest`, `macos-latest`, and `windows-latest`.

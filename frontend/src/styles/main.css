@@ -1070,6 +1070,23 @@
       color: #7dd3fc;
     }
 
+    /* BL-DIST-07 Phase 3: Mobile PWA safe-area & narrow-viewport polish */
+    @media (max-width: 768px) {
+      html, body {
+        -webkit-text-size-adjust: 100%;
+        overscroll-behavior-y: contain;
+      }
+      header, .mobile-safe-top {
+        padding-top: max(0px, env(safe-area-inset-top));
+      }
+      footer, .mobile-safe-bottom {
+        padding-bottom: max(0px, env(safe-area-inset-bottom));
+      }
+      input, textarea, select {
+        font-size: 16px;
+      }
+    }
+
 
 
 

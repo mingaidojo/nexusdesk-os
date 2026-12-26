@@ -243,6 +243,7 @@ def get_sanitized_runtime_snapshot() -> Dict[str, Any]:
     ed = _detect_edition()
     agents = get_selectable_help_agents()
     engines_present = sorted({a["engine"] for a in agents if a.get("engine")})
+    from core.platform_compat import get_os_name, has_systemd, is_linux_multiuser
     shared_dir = get_env_value("NEXUSDESK_SHARED_DIR", "")
     if not shared_dir:
         vps_shared = Path("/home/nexus_shared")
@@ -273,6 +274,9 @@ def get_sanitized_runtime_snapshot() -> Dict[str, Any]:
         "edition": ed,
         "version": APP_VERSION,
         "build_id": get_build_id(),
+        "platform": get_os_name(),
+        "multi_user_mode": is_linux_multiuser(),
+        "has_systemd": has_systemd(),
         "active_agent_count": len(agents),
         "engines_configured": engines_present,
         "node_installed": bool(shutil.which("node")),

@@ -47,18 +47,24 @@ def ensure_bridge_running() -> bool:
 
     try:
         from core.config import SHARED_ROOT
+        from core.platform_compat import find_executable, subprocess_detached_kwargs
+        node_bin = find_executable("node")
+        if not node_bin:
+            print("[WHATSAPP_MGR] Node.js not found on PATH; skipping WhatsApp Baileys bridge.")
+            return False
+
         env = os.environ.copy()
         env.setdefault("NEXUSDESK_SHARED_DIR", str(SHARED_ROOT))
         env["WHATSAPP_PORT"] = "9205"
         env["WHATSAPP_HOST"] = "127.0.0.1"
 
         _bridge_proc = subprocess.Popen(
-            ["node", str(BRIDGE_JS)],
+            [node_bin, str(BRIDGE_JS)],
             cwd=str(WHATSAPP_DIR),
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,
+            **subprocess_detached_kwargs(),
         )
         print(f"[WHATSAPP_MGR] Spawned WhatsApp Baileys bridge (PID {_bridge_proc.pid})")
 

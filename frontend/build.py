@@ -316,6 +316,11 @@ def build():
     if vendor_src.is_dir():
         vendor_dst = DIST_DIR / "vendor"
         shutil.copytree(vendor_src, vendor_dst, dirs_exist_ok=True)
+    pwa_src = SRC_DIR / "pwa"
+    if pwa_src.is_dir():
+        for pwa_file in pwa_src.iterdir():
+            if pwa_file.is_file():
+                shutil.copy2(pwa_file, DIST_DIR / pwa_file.name)
     print(f"✅ Build complete: {DIST_HTML} ({len(html_output.splitlines())} lines, {len(html_output)} bytes)")
 
 if __name__ == "__main__":

@@ -9,15 +9,16 @@ Thank you for contributing to **NexusDesk OS**! We keep the codebase lightweight
 ```bash
 git clone https://github.com/mingaidojo/nexusdesk-os.git
 cd nexusdesk-os
-./install.sh          # Creates .venv, installs requirements, builds frontend
+./install.sh          # Linux/macOS: creates .venv, installs requirements, builds frontend
 ```
 
-Or run manually without systemd:
-
-```bash
-./manage.sh install
-./manage.sh run       # Foreground dev server on http://127.0.0.1:9200
-```
+- **Windows:** Run `start.bat` or `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
+- **macOS:** Double-click `start.command` or run `./install.sh`.
+- **Linux foreground dev server:**
+  ```bash
+  ./manage.sh install
+  ./manage.sh run       # Foreground dev server on http://127.0.0.1:9200
+  ```
 
 ---
 
@@ -46,6 +47,8 @@ NexusDesk uses a **zero-dependency** Python bundler (`frontend/build.py`):
    ```
 3. **Never commit secrets or runtime data:**
    `backend/data/`, `.env`, and personal proxy/gateway configs are gitignored — double-check `git status` before pushing.
-4. **No hardcoded user paths:**
-   Always resolve paths dynamically via `Path(__file__)`, `$HOME`, or environment variables (`NEXUSDESK_SHARED_DIR`).
-5. **Keep PRs focused:** One feature or bug fix per pull request with a clear summary of what changed and how you tested it.
+4. **No hardcoded user paths or unguarded POSIX calls:**
+   Always resolve paths dynamically via `Path(__file__)`, `Path.home()`, or `NEXUSDESK_SHARED_DIR`, and route OS-specific process/user/shell operations through `backend/core/platform_compat.py` so Linux, macOS, and Windows CI stays green.
+5. **Multi-OS CI check:**
+   Every push/PR to `main`/`master` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) across `ubuntu-latest`, `macos-latest`, and `windows-latest` (`build.py`, `py_compile`, `backend/tests/test_platform_compat.py`, and live `/api/system` boot smoke-test).
+6. **Keep PRs focused:** One feature or bug fix per pull request with a clear summary of what changed and how you tested it.
