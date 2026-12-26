@@ -44,6 +44,7 @@ from services.war_room.execution import (
     read_war_room_history,
 )
 from services.war_room.inquiries import (
+    extract_branch_proposal_from_reply,
     extract_inquiry_from_reply,
     extract_quick_chips,
     get_room_inquiries,
@@ -91,7 +92,7 @@ ACTIVE_PREFLIGHT_GATES: Dict[str, Dict[str, Any]] = {}
 # ---------------------------------------------------------------------------
 
 _WAR_ROOM_CONTROL_TAG_RE = re.compile(
-    r"<(chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config|async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step)\b[^>]*>.*?</\1>",
+    r"<(chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config|async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch)\b[^>]*>.*?</\1>",
     re.DOTALL | re.IGNORECASE,
 )
 
@@ -498,6 +499,51 @@ async def _process_war_room_chat_agent_bridges(
             await _post_sys(f"📢 **{ag_display} (`{aid}`) Group Broadcast to `{res.get('target')}`**: {sent_names} ✓")
         except Exception as e:
             await _post_sys(f"⚠️ **Group Broadcast Failed**: {e}")
+
+
+async def _register_branch_proposal_if_present(
+    reply: str,
+    room_id: str,
+    agent: Dict[str, Any],
+    msg_id: str,
+) -> Optional[Dict[str, Any]]:
+    """
+    Detects `<propose_branch>` in an agent reply and registers a human-in-the-loop
+    1-click Branch Proposal card in Operator Inquiries (strictly top-level rooms only).
+    """
+    proposal = extract_branch_proposal_from_reply(reply)
+    if not proposal:
+        return None
+    try:
+        rooms = get_all_rooms()
+        room_meta = next((r for r in rooms if r.get("id") == room_id), None)
+        if room_meta and room_meta.get("parent_room_id"):
+            return None
+    except Exception:
+        pass
+    enriched = {
+        **proposal,
+        "parent_room_id": room_id,
+        "branch_from_msg_id": msg_id,
+        "proposed_by": agent.get("name") or "Agent",
+    }
+    b_reason = enriched.get("reason") or enriched.get("topic") or ""
+    inquiry_entry = {
+        "id": str(uuid.uuid4()),
+        "room_id": room_id,
+        "agent": agent["name"],
+        "engine": agent["engine"],
+        "color": agent["color"],
+        "timestamp": time.time(),
+        "status": "branch_proposal",
+        "question": f"{agent['name']} suggests branching sub-room \"{enriched['name']}\"" + (f" — {b_reason[:180]}" if b_reason else "."),
+        "next_step": None,
+        "branch_proposal": enriched,
+        "chips": [],
+    }
+    set_room_inquiry(room_id, inquiry_entry)
+    await broadcast_event("war_room_inquiries_updated", {"room_id": room_id, "inquiries": get_room_inquiries(room_id)})
+    return enriched
 
 
 async def _handle_user_yield_inquiry(
@@ -930,6 +976,9 @@ async def _finalize_agent_reply(
     }
     if extra_meta:
         msg_entry.update(extra_meta)
+    bp_meta = await _register_branch_proposal_if_present(reply, room_id, agent, msg_entry["id"])
+    if bp_meta:
+        msg_entry["branch_proposal"] = bp_meta
 
     append_war_room_message(msg_entry, room_id=room_id)
     await broadcast_event("war_room_message", msg_entry)
@@ -1939,6 +1988,9 @@ async def _war_room_chat_impl(req: WarRoomChatRequest, request: Optional[Request
             "max_turns": max_turns,
             "origin_channel": req.origin_channel or "web",
         }
+        bp_meta = await _register_branch_proposal_if_present(reply, room_id, agent, msg_entry["id"])
+        if bp_meta:
+            msg_entry["branch_proposal"] = bp_meta
         append_war_room_message(msg_entry, room_id=room_id)
         await broadcast_event("war_room_message", msg_entry)
 

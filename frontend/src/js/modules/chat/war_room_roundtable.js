@@ -140,6 +140,8 @@
       if (!payload || !payload.type) return;
       // BL-UI-57: feed War Room switcher live/unread/orchestrator indicators
       if (typeof window.roomSwitcherNote === 'function') window.roomSwitcherNote(payload);
+      // BL-WAR-62 Phase 3: feed live Goal / Plan / Context updates
+      if (typeof window.handleWarRoomMissionWsEvent === 'function') window.handleWarRoomMissionWsEvent(payload);
 
       if (payload.type === 'war_room_message') {
         const msgRoom = payload.data?.room_id || 'general';

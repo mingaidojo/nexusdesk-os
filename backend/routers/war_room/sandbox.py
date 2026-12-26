@@ -7,8 +7,10 @@ Handles sandbox disk usage stats, deliverable/scratch file browsing, batch metad
 lookup, authenticated file serving, tar.gz archiving, and scratch pruning.
 """
 
+import difflib
 import mimetypes
 import os
+import re
 import subprocess
 import threading
 import time
@@ -347,6 +349,268 @@ def war_room_sandbox_file(
         return Response(content=content, media_type="text/html; charset=utf-8")
 
     return FileResponse(target, media_type=mime_type or "application/octet-stream", filename=target.name)
+
+
+_TEXT_PREVIEW_EXTS = frozenset({
+    ".md", ".markdown", ".txt", ".py", ".js", ".ts", ".jsx", ".tsx", ".json",
+    ".html", ".htm", ".css", ".scss", ".yaml", ".yml", ".toml", ".ini", ".cfg",
+    ".sh", ".bash", ".sql", ".csv", ".tsv", ".xml", ".svg", ".env", ".log", ".diff", ".patch",
+})
+
+
+def _fmt_bytes(n: int) -> str:
+    if n >= 1024 * 1024:
+        return f"{n / (1024 * 1024):.1f} MB"
+    if n >= 1024:
+        return f"{n / 1024:.1f} KB"
+    return f"{n} B"
+
+
+@router.get("/api/war-room/sandbox/text-preview")
+def war_room_sandbox_text_preview(
+    path: str = Query(..., description="File path (absolute or relative to room sandbox)"),
+    room_id: Optional[str] = Query(None, description="War Room ID"),
+):
+    """Returns bounded UTF-8 text content for the Split-Canvas Artifact Drawer (BL-WAR-62 Phase 4)."""
+    target = validate_and_resolve_path(path, room_id=room_id)
+    if not target.is_file():
+        raise HTTPException(status_code=400, detail="Path is not a file")
+    st = target.stat()
+    ext = target.suffix.lower()
+    max_bytes = 200 * 1024
+    truncated = st.st_size > max_bytes
+    try:
+        with open(target, "rb") as f:
+            raw = f.read(max_bytes)
+        if b"\x00" in raw[:4096]:
+            return {
+                "name": target.name,
+                "ext": ext,
+                "abs_path": str(target),
+                "size_bytes": st.st_size,
+                "size_str": _fmt_bytes(st.st_size),
+                "is_binary": True,
+                "truncated": False,
+                "content": "",
+            }
+        text = raw.decode("utf-8", errors="replace")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read file: {e}")
+
+    return {
+        "name": target.name,
+        "ext": ext,
+        "abs_path": str(target),
+        "size_bytes": st.st_size,
+        "size_str": _fmt_bytes(st.st_size),
+        "is_binary": False,
+        "truncated": truncated,
+        "content": text,
+    }
+
+
+def _collect_deliverables_map(deliv_dir: Path) -> Dict[str, Path]:
+    out: Dict[str, Path] = {}
+    if not deliv_dir.exists():
+        return out
+
+    def _walk(cur: Path, depth: int = 0):
+        if depth > 4:
+            return
+        try:
+            with os.scandir(cur) as it:
+                entries = list(it)
+        except Exception:
+            return
+        for entry in entries:
+            if entry.name.startswith("."):
+                continue
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    if should_skip_sandbox_dir(entry.name):
+                        continue
+                    _walk(Path(entry.path), depth + 1)
+                elif entry.is_file(follow_symlinks=False):
+                    fp = Path(entry.path)
+                    rel = str(fp.relative_to(deliv_dir)).replace("\\", "/")
+                    out[rel] = fp
+            except Exception:
+                continue
+
+    _walk(deliv_dir)
+    return out
+
+
+def _compute_text_diff(old_fp: Optional[Path], new_fp: Path, label: str, max_lines: int = 320) -> Tuple[bool, int, int, List[str]]:
+    """Computes bounded unified diff lines between old_fp (optional) and new_fp."""
+    try:
+        new_size = new_fp.stat().st_size
+        old_size = old_fp.stat().st_size if (old_fp and old_fp.exists()) else 0
+        if new_size > 512 * 1024 or old_size > 512 * 1024:
+            return True, 0, 0, []
+        new_raw = new_fp.read_bytes()
+        if b"\x00" in new_raw[:4096]:
+            return True, 0, 0, []
+        new_lines = new_raw.decode("utf-8", errors="replace").splitlines()
+        if old_fp and old_fp.exists():
+            old_raw = old_fp.read_bytes()
+            if b"\x00" in old_raw[:4096]:
+                return True, 0, 0, []
+            old_lines = old_raw.decode("utf-8", errors="replace").splitlines()
+        else:
+            old_lines = []
+
+        diff_iter = list(difflib.unified_diff(
+            old_lines,
+            new_lines,
+            fromfile=f"parent/{label}" if old_fp else "/dev/null",
+            tofile=f"branch/{label}",
+            lineterm="",
+            n=3,
+        ))
+        adds = sum(1 for ln in diff_iter if ln.startswith("+") and not ln.startswith("+++"))
+        dels = sum(1 for ln in diff_iter if ln.startswith("-") and not ln.startswith("---"))
+        if len(diff_iter) > max_lines:
+            diff_iter = diff_iter[:max_lines] + [f"... ({len(diff_iter) - max_lines} more diff lines omitted)"]
+        return False, adds, dels, diff_iter
+    except Exception:
+        return True, 0, 0, []
+
+
+@router.get("/api/war-room/sandbox/diff")
+def war_room_sandbox_diff(room_id: str = Query("general")):
+    """
+    Returns deliverable diffs for the Split-Canvas Diff tab (BL-WAR-62 Phase 4):
+      - Branch rooms: unified diff of branch deliverables/ vs parent deliverables/.
+      - Top-level rooms: version-pair diffs (e.g. *_v2.* vs *_v1.*) + recently updated deliverables.
+    """
+    from services.war_room.participants import get_all_rooms
+
+    rid = (room_id or "general").strip()
+    rooms = get_all_rooms()
+    room_meta = next((r for r in rooms if r.get("id") == rid), None) or {}
+    parent_id = room_meta.get("parent_room_id")
+    parent_meta = next((r for r in rooms if r.get("id") == parent_id), None) if parent_id else None
+
+    s_path = get_room_sandbox_path(rid)
+    deliv_map = _collect_deliverables_map(s_path / "deliverables")
+
+    # Mode 1: Child Branch vs Parent Room Deliverables Diff
+    if parent_id and parent_meta:
+        p_path = get_room_sandbox_path(parent_id)
+        parent_map = _collect_deliverables_map(p_path / "deliverables")
+        files_out: List[Dict[str, Any]] = []
+        added_c = modified_c = unchanged_c = 0
+
+        for rel in sorted(deliv_map.keys()):
+            fp = deliv_map[rel]
+            st = fp.stat()
+            parent_fp = parent_map.get(rel)
+            if not parent_fp:
+                is_bin, adds, dels, d_lines = _compute_text_diff(None, fp, rel)
+                added_c += 1
+                files_out.append({
+                    "rel_path": f"deliverables/{rel}",
+                    "name": fp.name,
+                    "status": "added",
+                    "size_str": _fmt_bytes(st.st_size),
+                    "mtime": st.st_mtime,
+                    "is_binary": is_bin,
+                    "additions": adds,
+                    "deletions": dels,
+                    "diff_lines": d_lines,
+                })
+            else:
+                is_bin, adds, dels, d_lines = _compute_text_diff(parent_fp, fp, rel)
+                if not is_bin and not d_lines:
+                    status = "unchanged"
+                    unchanged_c += 1
+                elif is_bin and fp.stat().st_size == parent_fp.stat().st_size and fp.read_bytes() == parent_fp.read_bytes():
+                    status = "unchanged"
+                    unchanged_c += 1
+                else:
+                    status = "modified"
+                    modified_c += 1
+                files_out.append({
+                    "rel_path": f"deliverables/{rel}",
+                    "name": fp.name,
+                    "status": status,
+                    "size_str": _fmt_bytes(st.st_size),
+                    "mtime": st.st_mtime,
+                    "is_binary": is_bin,
+                    "additions": adds,
+                    "deletions": dels,
+                    "diff_lines": d_lines,
+                })
+
+        order = {"modified": 0, "added": 1, "unchanged": 2}
+        files_out.sort(key=lambda x: (order.get(x["status"], 9), -x["mtime"]))
+        return {
+            "mode": "branch_vs_parent",
+            "room_id": rid,
+            "parent_room_id": parent_id,
+            "parent_name": parent_meta.get("name") or parent_id,
+            "summary": {"added": added_c, "modified": modified_c, "unchanged": unchanged_c},
+            "files": files_out[:60],
+        }
+
+    # Mode 2: Top-level room — detect version pairs (e.g. report_v2.md vs report_v1.md) + recent files
+    version_groups: Dict[Tuple[str, str], List[Tuple[int, str, Path]]] = {}
+    ver_re = re.compile(r"^(.*?)[_\-\.]v(\d+)(\.[^.]+)$", re.IGNORECASE)
+    for rel, fp in deliv_map.items():
+        m = ver_re.match(rel)
+        if m:
+            key = (m.group(1).lower(), m.group(3).lower())
+            version_groups.setdefault(key, []).append((int(m.group(2)), rel, fp))
+
+    files_out = []
+    seen_rels = set()
+    modified_c = 0
+    for _, versions in version_groups.items():
+        if len(versions) >= 2:
+            versions.sort(key=lambda x: x[0])
+            prev_v, prev_rel, prev_fp = versions[-2]
+            cur_v, cur_rel, cur_fp = versions[-1]
+            is_bin, adds, dels, d_lines = _compute_text_diff(prev_fp, cur_fp, f"{prev_rel} -> {cur_rel}")
+            modified_c += 1
+            seen_rels.add(cur_rel)
+            files_out.append({
+                "rel_path": f"deliverables/{cur_rel}",
+                "name": f"{cur_fp.name} (vs v{prev_v})",
+                "status": "modified",
+                "size_str": _fmt_bytes(cur_fp.stat().st_size),
+                "mtime": cur_fp.stat().st_mtime,
+                "is_binary": is_bin,
+                "additions": adds,
+                "deletions": dels,
+                "diff_lines": d_lines,
+            })
+
+    recent_items = sorted(deliv_map.items(), key=lambda kv: -kv[1].stat().st_mtime)
+    for rel, fp in recent_items[:25]:
+        if rel in seen_rels:
+            continue
+        st = fp.stat()
+        files_out.append({
+            "rel_path": f"deliverables/{rel}",
+            "name": fp.name,
+            "status": "recent",
+            "size_str": _fmt_bytes(st.st_size),
+            "mtime": st.st_mtime,
+            "is_binary": fp.suffix.lower() not in _TEXT_PREVIEW_EXTS,
+            "additions": 0,
+            "deletions": 0,
+            "diff_lines": [],
+        })
+
+    return {
+        "mode": "room_deliverables",
+        "room_id": rid,
+        "parent_room_id": None,
+        "parent_name": None,
+        "summary": {"added": len(deliv_map), "modified": modified_c, "unchanged": 0},
+        "files": files_out[:40],
+    }
 
 
 @router.post("/api/war-room/sandbox/archive")

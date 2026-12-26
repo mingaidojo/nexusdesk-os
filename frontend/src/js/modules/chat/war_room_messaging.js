@@ -312,7 +312,8 @@ function appendWarRoomMessage(msg) {
   }
   // Strip internal executed XML+JSON control tags so raw JSON never leaks into War Room bubbles (also cleans legacy logs)
   bodyText = bodyText
-    .replace(/<(chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config|async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config|async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(?:milestone_done|goal_complete)\b[^>]*\/?>/gi, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
@@ -330,6 +331,16 @@ function appendWarRoomMessage(msg) {
     bubble.dataset.editedAt = String(msg.edited_at);
   }
 
+  const canBranchFromHere = typeof window.isActiveWarRoomBranch === 'function' ? !window.isActiveWarRoomBranch() : true;
+  const safeMsgIdAttr = String(msg.id || '').replace(/'/g, "\\'");
+  const safeMsgPreviewAttr = rawText.replace(/\s+/g, ' ').slice(0, 200).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  const branchActionBtnHtml = canBranchFromHere ? `
+    <button type="button" onclick="openCreateBranchModal('${safeMsgIdAttr}', '${safeMsgPreviewAttr}')" class="btn-msg-branch px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30 transition flex items-center gap-1 cursor-pointer" title="Branch 1-level Sub-Room from this message">
+      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      <span>Branch</span>
+    </button>
+  ` : '';
+
   if (msg.sender_type === 'user') {
     bubble.className = 'flex gap-2.5 items-start justify-end msg-user-directive';
     bubble.setAttribute('data-role', 'user-directive');
@@ -339,8 +350,9 @@ function appendWarRoomMessage(msg) {
           <strong class="text-slate-200 text-[11.5px] font-semibold flex items-center gap-1.5">
             <span>${(window.nexusOperatorName || 'User').replace(/</g, '&lt;')}</span>
           </strong>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
             <span class="text-[10px] font-mono text-slate-500">${timeStr}</span>
+            ${branchActionBtnHtml}
             <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
               <span class="copy-lbl">Copy</span>
@@ -351,14 +363,22 @@ function appendWarRoomMessage(msg) {
       </div>
     `;
   } else if (msg.sender_type === 'system') {
+    const isMergeCard = msg.branch_meta && msg.branch_meta.event === 'branch_merged';
+    const isBranchSeedCard = msg.branch_meta && msg.branch_meta.event === 'branch_created';
+    const sysCardClass = isMergeCard
+      ? 'w-full max-w-2xl px-4 py-3 rounded-2xl bg-emerald-950/25 border border-emerald-500/35 text-xs text-slate-200 flex items-start justify-between gap-3 shadow-sm'
+      : (isBranchSeedCard
+          ? 'w-full max-w-2xl px-4 py-3 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 text-xs text-slate-200 flex items-start justify-between gap-3 shadow-sm'
+          : 'w-full max-w-2xl px-3.5 py-2 rounded-xl bg-[#11141b] border border-white/[0.07] text-xs text-slate-300 flex items-start justify-between gap-3');
+    const sysDotClass = isMergeCard ? 'bg-emerald-400' : (isBranchSeedCard ? 'bg-cyan-400' : 'bg-slate-400');
     bubble.className = 'w-full my-1 flex justify-center';
     bubble.innerHTML = `
-      <div class="w-full max-w-2xl px-3.5 py-2 rounded-xl bg-[#11141b] border border-white/[0.07] text-xs text-slate-300 flex items-start justify-between gap-3">
+      <div class="${sysCardClass}">
         <div class="flex items-start gap-2.5 flex-1 min-w-0">
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
+          <span class="w-1.5 h-1.5 rounded-full ${sysDotClass} mt-1.5 shrink-0"></span>
           <div class="flex-1 min-w-0">
-            <div class="text-[11px] font-mono text-slate-300">${parsedHtml}</div>
-            <div class="text-[9.5px] font-mono text-slate-500 mt-0.5">${timeStr}</div>
+            <div class="prose prose-invert prose-xs text-[12px] text-slate-200 leading-relaxed">${parsedHtml}</div>
+            <div class="text-[9.5px] font-mono text-slate-500 mt-1">${timeStr}</div>
           </div>
         </div>
         <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer shrink-0" title="Copy message text">
@@ -432,8 +452,9 @@ function appendWarRoomMessage(msg) {
             ${mentionsOperator ? `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-medium">Awaiting @user</span>` : ''}
             ${isContextError ? `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/30 font-medium animate-pulse">Context Limit</span>` : ''}
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-[10px] font-mono text-slate-500 whitespace-nowrap">${timeStr}</span>
+            ${branchActionBtnHtml}
             <button type="button" onclick="copyMessageBubble(this)" class="btn-copy-msg px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 cursor-pointer" title="Copy message text">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
               <span class="copy-lbl">Copy</span>
@@ -444,6 +465,57 @@ function appendWarRoomMessage(msg) {
         ${execSummaryHtml}
         ${swarmDispatchHtml}
         <div class="prose prose-invert prose-xs text-[13px] font-sans text-slate-200 leading-relaxed">${parsedHtml}</div>
+        ${(() => {
+          if (!msg.branch_proposal || !msg.branch_proposal.name || !canBranchFromHere) return '';
+          window._branchProposalPayloads = window._branchProposalPayloads || {};
+          const bpKey = String(msg.id || `bp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).replace(/[^a-zA-Z0-9_\-:.]/g, '');
+          window._branchProposalPayloads[bpKey] = msg.branch_proposal;
+          const escBp = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const bp = msg.branch_proposal;
+          const bpAgents = Array.isArray(bp.agents) && bp.agents.length > 0 ? bp.agents.join(', ') : 'Inherited from parent';
+          const parentRid = bp.parent_room_id || msg.room_id || (typeof activeWarRoomId !== 'undefined' ? activeWarRoomId : 'general');
+          const existingBranchTab = (typeof consoleTabs !== 'undefined' && Array.isArray(consoleTabs) && typeof getRoomMeta === 'function')
+            ? consoleTabs.find(t => {
+                if (t.type !== 'warroom') return false;
+                const m = getRoomMeta(t.roomId || 'general');
+                if (!m || m.parentRoomId !== parentRid) return false;
+                if (msg.id && m.branchFromMsgId && m.branchFromMsgId === msg.id) return true;
+                const dName = typeof roomDisplayName === 'function' ? roomDisplayName(t) : (t.title || '');
+                return dName.trim().toLowerCase() === String(bp.name || '').trim().toLowerCase();
+              })
+            : null;
+          if (existingBranchTab) {
+            const safeTabId = String(existingBranchTab.id || '').replace(/'/g, "\\'");
+            const bMeta = getRoomMeta(existingBranchTab.roomId || 'general');
+            const isMerged = bMeta && bMeta.branchStatus === 'merged';
+            return `
+              <div class="mt-2.5 p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-500/35 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 text-[11.5px] font-semibold text-emerald-200 min-w-0">
+                  <span class="text-emerald-400">✓</span>
+                  <span class="truncate">Branch ${isMerged ? 'Merged' : 'Created'}: <code class="text-white bg-white/[0.06] px-1.5 py-0.5 rounded">${escBp(bp.name)}</code></span>
+                </div>
+                <button type="button" onclick="activateConsoleTab('${safeTabId}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-[11px] font-semibold transition cursor-pointer shrink-0">Open Branch →</button>
+              </div>
+            `;
+          }
+          return `
+            <div class="mt-2.5 p-2.5 rounded-xl bg-cyan-950/25 border border-cyan-500/35 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 text-[11.5px] font-semibold text-cyan-200">
+                  <svg class="w-3.5 h-3.5 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                  <span>Suggested Sub-Room Branch: <code class="text-white bg-white/[0.06] px-1.5 py-0.5 rounded">${escBp(bp.name)}</code></span>
+                </div>
+                <span class="text-[10px] font-mono text-slate-400">Agents: ${escBp(bpAgents)}</span>
+              </div>
+              ${bp.topic ? `<p class="text-[11px] text-slate-300 leading-snug">${escBp(bp.topic)}</p>` : ''}
+              ${bp.reason ? `<p class="text-[10.5px] font-mono text-cyan-300/90 leading-snug"><span class="text-slate-400">Why:</span> ${escBp(bp.reason)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="approveProposedBranchByKey('${bpKey}', this)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition cursor-pointer shadow-sm">🌿 Approve &amp; Create Branch</button>
+                <button type="button" onclick="customizeProposedBranchByKey('${bpKey}')" class="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-slate-300 hover:text-white text-[11px] font-mono transition cursor-pointer">✏️ Customize</button>
+              </div>
+            </div>
+          `;
+        })()}
         ${contextActionsHtml}
         ${(() => {
           // Quick jump navigation footer on substantive turns: jump up to operator request
@@ -1329,6 +1401,19 @@ async function sendWarRoomChat() {
   let text = input ? input.value.trim() : '';
   const attList = Array.isArray(activeChatAttachment.warroom) ? activeChatAttachment.warroom : [];
   if (!text && attList.length === 0) return;
+
+  // BL-WAR-62 Phase 3: Intercept War Room slash commands (/goal, /plan, /compact, /branch, /grill, /review, /schedule, /pause)
+  if (text.startsWith('/') && attList.length === 0 && typeof handleWarRoomSlashCommand === 'function') {
+    if (input) {
+      input.value = '';
+      if (typeof autoResizeTextarea === 'function') autoResizeTextarea(input);
+    }
+    const slashResult = await handleWarRoomSlashCommand(text);
+    if (slashResult === true) return;
+    if (typeof slashResult === 'string' && slashResult.trim()) {
+      text = slashResult.trim();
+    }
+  }
 
   if (attList.length > 0) {
     const linkMd = formatBatchAttachmentsMarkdown(attList);

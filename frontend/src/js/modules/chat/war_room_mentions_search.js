@@ -43,6 +43,12 @@ function handleWarRoomInputChange(e) {
   const popover = document.getElementById('warroom-mention-popover');
   if (!input || !popover) return;
 
+  // BL-WAR-62 Phase 3: Check leading `/` slash command palette first
+  if (typeof syncWarRoomSlashAutocomplete === 'function' && syncWarRoomSlashAutocomplete(input)) {
+    popover.classList.add('hidden');
+    return;
+  }
+
   const cursorPos = input.selectionStart || input.value.length;
   const textBeforeCursor = input.value.slice(0, cursorPos);
   const match = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_\-]*)$/);
@@ -106,6 +112,9 @@ function applyWarRoomMentionAutocomplete(tag) {
 }
 
 function handleWarRoomInputKeydown(e) {
+  if (typeof handleWarRoomSlashKeydown === 'function' && handleWarRoomSlashKeydown(e)) {
+    return;
+  }
   const popover = document.getElementById('warroom-mention-popover');
   const popoverOpen = popover && !popover.classList.contains('hidden') && warRoomAutocompleteCandidates.length > 0;
 

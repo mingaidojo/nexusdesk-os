@@ -39,6 +39,8 @@ from services.war_room.participants import clear_agent_room_overrides, get_all_c
 from routers.war_room.routing_helpers import WAR_ROOM_PRESETS_CATALOG
 from schemas.models import (
     WarRoomAgentModelRequest,
+    WarRoomBranchCreateRequest,
+    WarRoomBranchMergeRequest,
     WarRoomClearRequest,
     WarRoomCreateRoomRequest,
     WarRoomInviteRequest,
@@ -46,6 +48,11 @@ from schemas.models import (
     WarRoomPresetRequest,
     WarRoomRemoveAgentRequest,
     WarRoomRenameRequest,
+)
+from services.war_room.branching import (
+    execute_branch_merge_to_parent,
+    generate_branch_merge_preview,
+    seed_branch_context,
 )
 from services.war_room.context_engine import (
     clear_room_context_state,
@@ -66,6 +73,8 @@ from services.war_room.participants import (
     resolve_participant,
     save_rooms,
 )
+from services.war_room.inquiries import load_inquiries_state
+from services.war_room.tasks import load_bg_tasks_state
 
 router = APIRouter(tags=["war_room"])
 
@@ -76,8 +85,51 @@ router = APIRouter(tags=["war_room"])
 
 @router.get("/api/war-room/rooms")
 def list_war_room_rooms():
-    """Lists all available War Room instances."""
-    return {"rooms": get_all_rooms()}
+    """Lists all available War Room instances with live triage metadata (BL-WAR-62 Phase 1)."""
+    rooms = get_all_rooms()
+    try:
+        inquiries_map = load_inquiries_state()
+    except Exception:
+        inquiries_map = {}
+    try:
+        bg_tasks_map = load_bg_tasks_state()
+    except Exception:
+        bg_tasks_map = {}
+
+    enriched: List[Dict[str, Any]] = []
+    for raw in rooms:
+        r = dict(raw)
+        rid = str(r.get("id") or "general")
+        r["pinned"] = bool(r.get("pinned", False))
+        r["archived"] = bool(r.get("archived", False)) if rid != "general" else False
+        r["tags"] = list(r.get("tags") or [])
+        r["folder"] = str(r.get("folder") or "")
+        # BL-WAR-62 Phase 2: Additive 1-level branch metadata (safe defaults for legacy rooms)
+        r["parent_room_id"] = r.get("parent_room_id") or None
+        r["branch_from_msg_id"] = r.get("branch_from_msg_id") or None
+        r["branch_status"] = r.get("branch_status") or ("open" if r["parent_room_id"] else None)
+        r["merged_summary_msg_id"] = r.get("merged_summary_msg_id") or None
+        r["merged_at"] = r.get("merged_at") or None
+
+        room_tasks = bg_tasks_map.get(rid) or []
+        r["running_tasks"] = sum(
+            1 for t in room_tasks
+            if isinstance(t, dict) and str(t.get("status") or "").lower() in ("running", "queued", "in_progress")
+        )
+        room_inqs = inquiries_map.get(rid) or []
+        r["pending_inquiries"] = len(room_inqs) if isinstance(room_inqs, list) else 0
+
+        last_ts = float(r.get("created_at") or 0)
+        try:
+            rf = get_room_file(rid)
+            if rf.exists():
+                last_ts = max(last_ts, float(rf.stat().st_mtime))
+        except Exception:
+            pass
+        r["last_activity_at"] = last_ts
+        enriched.append(r)
+
+    return {"rooms": enriched}
 
 
 @router.post("/api/war-room/rooms")
@@ -119,6 +171,160 @@ async def create_war_room_room(req: WarRoomCreateRoomRequest):
     save_rooms(rooms)
     await broadcast_event("war_room_room_created", new_room)
     return {"status": "created", "room": new_room}
+
+
+@router.post("/api/war-room/rooms/{parent_room_id}/branch")
+async def create_war_room_branch(parent_room_id: str, req: WarRoomBranchCreateRequest):
+    """
+    Creates a 1-level Sub/Branch War Room from a parent room (BL-WAR-62 Phase 2).
+    Strictly enforces max_depth = 1 (Parent -> Child only; cannot branch a branch).
+    """
+    pid = (parent_room_id or "general").strip()
+    name = (req.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Branch name cannot be empty")
+
+    rooms = get_all_rooms()
+    parent_room = next((r for r in rooms if r.get("id") == pid), None)
+    if not parent_room:
+        if pid == "general":
+            parent_room = {"id": "general", "name": "War Room: General", "type": "warroom", "created_at": 0, "is_default": True}
+            rooms.insert(0, parent_room)
+        else:
+            raise HTTPException(status_code=404, detail="Parent War Room not found")
+
+    # Enforce strict max_depth = 1 guardrail
+    if parent_room.get("parent_room_id"):
+        raise HTTPException(
+            status_code=400,
+            detail="Branching is strictly limited to 1 level (Parent -> Child only). Cannot create a sub-room inside an existing branch.",
+        )
+
+    if NEXUSDESK_MAX_CUSTOM_WAR_ROOMS > 0:
+        custom_count = sum(1 for r in rooms if r.get("id") != "general" and not r.get("is_default"))
+        if custom_count >= NEXUSDESK_MAX_CUSTOM_WAR_ROOMS:
+            raise HTTPException(
+                status_code=403,
+                detail=f"OSS Edition limit reached: maximum {NEXUSDESK_MAX_CUSTOM_WAR_ROOMS} custom War Rooms (plus #general).",
+            )
+
+    branch_id = f"branch_{uuid.uuid4().hex[:8]}"
+    inherited_participants = list(
+        req.participants
+        or parent_room.get("participants")
+        or ["solaris", "claude", "agy"]
+    )
+    if NEXUSDESK_MAX_WAR_ROOM_AGENTS > 0 and len(inherited_participants) > NEXUSDESK_MAX_WAR_ROOM_AGENTS:
+        inherited_participants = inherited_participants[:NEXUSDESK_MAX_WAR_ROOM_AGENTS]
+
+    new_branch = {
+        "id": branch_id,
+        "name": name,
+        "topic": (req.topic or name).strip(),
+        "type": "warroom",
+        "preset": parent_room.get("preset") or "general_conference",
+        "wow_rules": parent_room.get("wow_rules") or "",
+        "worktree_isolation": bool(parent_room.get("worktree_isolation", False)),
+        "created_at": time.time(),
+        "is_default": False,
+        "participants": inherited_participants,
+        "parent_room_id": pid,
+        "branch_from_msg_id": (req.branch_from_msg_id or "").strip() or None,
+        "branch_status": "open",
+        "merged_summary_msg_id": None,
+        "merged_at": None,
+    }
+    if parent_room.get("model_overrides"):
+        new_branch["model_overrides"] = dict(parent_room["model_overrides"])
+
+    rooms.append(new_branch)
+    save_rooms(rooms)
+
+    seed_result = await asyncio.to_thread(
+        seed_branch_context,
+        branch_id,
+        name,
+        parent_room,
+        new_branch["branch_from_msg_id"],
+        new_branch["topic"],
+    )
+
+    await broadcast_event("war_room_room_created", new_branch)
+    return {
+        "status": "created",
+        "room": new_branch,
+        "seed_summary": seed_result.get("seed_summary", ""),
+        "sandbox": seed_result.get("sandbox", {}),
+    }
+
+
+@router.get("/api/war-room/rooms/{branch_id}/merge-preview")
+async def get_branch_merge_preview(branch_id: str, use_llm: bool = Query(True)):
+    """Generates deliverables conflict list & editable executive summary before merging a branch."""
+    bid = (branch_id or "").strip()
+    rooms = get_all_rooms()
+    branch_room = next((r for r in rooms if r.get("id") == bid), None)
+    if not branch_room:
+        raise HTTPException(status_code=404, detail="Branch War Room not found")
+    parent_id = branch_room.get("parent_room_id")
+    if not parent_id:
+        raise HTTPException(status_code=400, detail="This room is not a sub-room branch")
+    parent_room = next((r for r in rooms if r.get("id") == parent_id), None)
+    if not parent_room:
+        raise HTTPException(status_code=404, detail=f"Parent War Room '{parent_id}' not found")
+
+    return await generate_branch_merge_preview(branch_room, parent_room, use_llm=use_llm)
+
+
+@router.post("/api/war-room/rooms/{branch_id}/merge")
+async def merge_war_room_branch(branch_id: str, req: WarRoomBranchMergeRequest):
+    """Merges a branch's executive summary and approved deliverables into its parent War Room."""
+    bid = (branch_id or "").strip()
+    rooms = get_all_rooms()
+    branch_room = next((r for r in rooms if r.get("id") == bid), None)
+    if not branch_room:
+        raise HTTPException(status_code=404, detail="Branch War Room not found")
+    parent_id = branch_room.get("parent_room_id")
+    if not parent_id:
+        raise HTTPException(status_code=400, detail="This room is not a sub-room branch")
+    parent_room = next((r for r in rooms if r.get("id") == parent_id), None)
+    if not parent_room:
+        raise HTTPException(status_code=404, detail=f"Parent War Room '{parent_id}' not found")
+
+    merge_res = await asyncio.to_thread(
+        execute_branch_merge_to_parent,
+        branch_room,
+        parent_room,
+        req.summary,
+        req.selected_deliverables,
+        req.overwrite_conflicts,
+    )
+
+    branch_room["branch_status"] = "merged"
+    branch_room["merged_summary_msg_id"] = merge_res["parent_message"]["id"]
+    branch_room["merged_at"] = time.time()
+    if req.auto_archive:
+        branch_room["archived"] = True
+        branch_room["pinned"] = False
+    save_rooms(rooms)
+
+    await broadcast_event("war_room_message", merge_res["parent_message"])
+    await broadcast_event("war_room_message", merge_res["branch_message"])
+    await broadcast_event("war_room_room_updated", {"room_id": bid, "room": branch_room})
+    await broadcast_event("war_room_branch_merged", {
+        "branch_id": bid,
+        "parent_room_id": parent_id,
+        "merged_summary_msg_id": merge_res["parent_message"]["id"],
+        "copied_files": merge_res["copied_files"],
+    })
+    return {
+        "status": "merged",
+        "branch_id": bid,
+        "parent_room_id": parent_id,
+        "merged_summary_msg_id": merge_res["parent_message"]["id"],
+        "copied_files": merge_res["copied_files"],
+        "room": branch_room,
+    }
 
 
 @router.post("/api/war-room/invite")
@@ -203,33 +409,80 @@ async def remove_agent_from_room(req: WarRoomRemoveAgentRequest):
 
 @router.patch("/api/war-room/rooms/{room_id}")
 async def rename_war_room(room_id: str, req: WarRoomRenameRequest):
-    """Renames an existing War Room."""
+    """Updates War Room metadata: name, pinned, archived, tags, folder (BL-WAR-62 Phase 1)."""
     rid = (room_id or "general").strip()
-    new_name = req.name.strip()
-    if not new_name:
-        raise HTTPException(status_code=400, detail="Room name cannot be empty")
+
+    has_any_field = any(
+        getattr(req, field) is not None
+        for field in ("name", "pinned", "archived", "tags", "folder")
+    )
+    if not has_any_field:
+        raise HTTPException(status_code=400, detail="No metadata fields provided to update")
 
     rooms = get_all_rooms()
     matched = next((r for r in rooms if r.get("id") == rid), None)
     if not matched:
-        raise HTTPException(status_code=404, detail="War Room not found")
+        if rid == "general":
+            matched = {"id": "general", "name": "War Room: General", "type": "warroom", "created_at": 0, "is_default": True}
+            rooms.insert(0, matched)
+        else:
+            raise HTTPException(status_code=404, detail="War Room not found")
 
+    renamed = False
     old_name = matched.get("name", rid)
-    matched["name"] = new_name
+    if req.name is not None:
+        new_name = req.name.strip()
+        if not new_name:
+            raise HTTPException(status_code=400, detail="Room name cannot be empty")
+        if new_name != old_name:
+            matched["name"] = new_name
+            renamed = True
+
+    if req.archived is not None:
+        if rid == "general" and req.archived:
+            raise HTTPException(status_code=400, detail="Cannot archive default General War Room")
+        matched["archived"] = bool(req.archived)
+        if matched["archived"]:
+            matched["pinned"] = False
+
+    if req.pinned is not None:
+        matched["pinned"] = bool(req.pinned)
+        if matched["pinned"]:
+            matched["archived"] = False
+
+    if req.tags is not None:
+        clean_tags: List[str] = []
+        seen_tags = set()
+        for t in req.tags:
+            val = str(t or "").strip()[:32]
+            if val and val.lower() not in seen_tags:
+                seen_tags.add(val.lower())
+                clean_tags.append(val)
+            if len(clean_tags) >= 10:
+                break
+        matched["tags"] = clean_tags
+
+    if req.folder is not None:
+        matched["folder"] = req.folder.strip()[:48]
+
     save_rooms(rooms)
 
-    rename_msg = {
-        "id": str(uuid.uuid4()),
-        "room_id": rid,
-        "sender": "NexusDesk Moderator",
-        "sender_type": "system",
-        "text": f"🏷️ **War Room Renamed**: Room updated from **{old_name}** to **{new_name}**.",
-        "timestamp": time.time(),
-    }
-    append_war_room_message(rename_msg, room_id=rid)
-    await broadcast_event("war_room_message", rename_msg)
-    await broadcast_event("war_room_room_renamed", {"room_id": rid, "name": new_name, "old_name": old_name})
-    return {"status": "ok", "room_id": rid, "name": new_name}
+    if renamed:
+        new_name = matched["name"]
+        rename_msg = {
+            "id": str(uuid.uuid4()),
+            "room_id": rid,
+            "sender": "NexusDesk Moderator",
+            "sender_type": "system",
+            "text": f"🏷️ **War Room Renamed**: Room updated from **{old_name}** to **{new_name}**.",
+            "timestamp": time.time(),
+        }
+        append_war_room_message(rename_msg, room_id=rid)
+        await broadcast_event("war_room_message", rename_msg)
+        await broadcast_event("war_room_room_renamed", {"room_id": rid, "name": new_name, "old_name": old_name})
+
+    await broadcast_event("war_room_room_updated", {"room_id": rid, "room": matched})
+    return {"status": "ok", "room_id": rid, "name": matched.get("name", rid), "room": matched}
 
 
 @router.post("/api/war-room/rooms/{room_id}/agent-model")
@@ -421,8 +674,12 @@ async def delete_war_room_room(
         )
 
     # Remove from war_room_rooms.json only after verified archival + cleanup
+    # Also detach any child branches so they aren't orphaned invisibly
     rooms_latest = get_all_rooms()
     rooms_latest = [r for r in rooms_latest if r.get("id") != room_id]
+    for r in rooms_latest:
+        if r.get("parent_room_id") == room_id:
+            r["parent_room_id"] = None
     save_rooms(rooms_latest)
 
     await broadcast_event("war_room_room_deleted", {"room_id": room_id, **archive_result})
@@ -564,8 +821,9 @@ async def update_war_room_context(payload: Dict[str, Any] = Body(...)):
 
 @router.post("/api/war-room/context/compact")
 async def trigger_war_room_context_compaction(payload: Dict[str, Any] = Body(...)):
-    """Triggers immediate compaction of a War Room's conversation history."""
+    """Triggers immediate compaction of a War Room's conversation history (supports optional `/compact [focus]`)."""
     rid = (payload.get("room_id") or "general").strip()
+    focus_hint = (payload.get("focus") or "").strip() or None
     full_msgs = read_war_room_history(rid, limit=0)
-    await maybe_trigger_async_compaction(rid, full_msgs, force=True)
+    await maybe_trigger_async_compaction(rid, full_msgs, force=True, focus_hint=focus_hint)
     return get_room_context_inspector_payload(rid, full_msgs, get_room_file(rid))

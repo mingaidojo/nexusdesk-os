@@ -180,6 +180,51 @@ def extract_quick_chips(question: str, next_step: Optional[str] = None, full_rep
     ]
 
 
+def extract_branch_proposal_from_reply(reply: str) -> Optional[Dict[str, Any]]:
+    """
+    Parses a `<propose_branch>{...}</propose_branch>` JSON tag emitted by an agent
+    suggesting a 1-level Sub-Room Branch for operator approval (BL-WAR-62 Phase 2).
+    """
+    if not reply:
+        return None
+    cleaned = re.sub(r"`<propose_branch>`", "", reply, flags=re.IGNORECASE)
+    m = re.search(
+        r"<propose_branch>((?:(?!</?propose_branch>).)*?)</propose_branch>",
+        cleaned,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if not m:
+        return None
+    raw_json = m.group(1).strip()
+    raw_json = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_json, flags=re.IGNORECASE).strip()
+    if not raw_json:
+        return None
+    try:
+        data = json.loads(raw_json)
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    name = str(data.get("name") or data.get("title") or "").strip()[:64]
+    if not name:
+        return None
+    topic = str(data.get("topic") or data.get("objective") or name).strip()[:280]
+    reason = str(data.get("reason") or data.get("why") or "").strip()[:260]
+    raw_agents = data.get("agents") or data.get("participants") or []
+    agents_list: List[str] = []
+    if isinstance(raw_agents, list):
+        for item in raw_agents:
+            s = str(item or "").strip().lstrip("@")
+            if s and s.lower() not in [x.lower() for x in agents_list]:
+                agents_list.append(s)
+    return {
+        "name": name,
+        "topic": topic,
+        "reason": reason,
+        "agents": agents_list[:8],
+    }
+
+
 def extract_inquiry_from_reply(
     reply: str,
     agent_name: str,
@@ -214,8 +259,9 @@ def extract_inquiry_from_reply(
     exec_sum_text = exec_sum_match.group(1).strip() if exec_sum_match else ""
 
     body = re.sub(r"<executive_summary>[\s\S]*?</executive_summary>", "", reply, flags=re.IGNORECASE)
-    body = re.sub(r"<(?:async_task|swarm_dispatch|set_reminder|set_schedule|manage_schedule|outbound_message|next_step)\b[^>]*>[\s\S]*?</(?:async_task|swarm_dispatch|set_reminder|set_schedule|manage_schedule|outbound_message|next_step)>", "", body, flags=re.IGNORECASE)
+    body = re.sub(r"<(?:async_task|swarm_dispatch|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch)\b[^>]*>[\s\S]*?</(?:async_task|swarm_dispatch|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch)>", "", body, flags=re.IGNORECASE)
     body = re.sub(r"```[\s\S]*?```", "", body)
+    branch_proposal = extract_branch_proposal_from_reply(reply)
 
     raw_lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
 
@@ -256,12 +302,15 @@ def extract_inquiry_from_reply(
             if direct_callout_re.search(sent) or any(w in sent.lower() for w in ("need your", "please", "confirm", "reply", "approve", "decision")):
                 callout_lines.append(re.sub(r"[*_`#]", "", sent).strip())
 
-    # 3. Check if passive mention only (e.g. "Per @Min's directive..." with no questions, no callouts, no next_step)
-    if not q_lines and not callout_lines and not extracted_ns:
+    # 3. Check if passive mention only (e.g. "Per @Min's directive..." with no questions, no callouts, no next_step, no branch proposal)
+    if not q_lines and not callout_lines and not extracted_ns and not branch_proposal:
         return None
 
     # 4. Format concise inquiry question summary
-    if len(q_lines) >= 2:
+    if branch_proposal:
+        b_reason = branch_proposal.get("reason") or branch_proposal.get("topic") or ""
+        inquiry_q = f"{agent_name} recommends branching sub-room \"{branch_proposal['name']}\"" + (f" — {b_reason[:180]}" if b_reason else ".")
+    elif len(q_lines) >= 2:
         picked = q_lines[-3:] if len(q_lines) > 3 else q_lines
         inquiry_q = " • ".join(f"{idx+1}) {q[:120]}" for idx, q in enumerate(picked))
     elif len(q_lines) == 1:
@@ -273,9 +322,12 @@ def extract_inquiry_from_reply(
     else:
         return None
 
-    return {
+    res_payload: Dict[str, Any] = {
         "question": inquiry_q,
         "next_step": extracted_ns,
-        "status": "input_needed",
+        "status": "branch_proposal" if branch_proposal else "input_needed",
         "chips": extract_quick_chips(inquiry_q, next_step=extracted_ns, full_reply=reply),
     }
+    if branch_proposal:
+        res_payload["branch_proposal"] = branch_proposal
+    return res_payload

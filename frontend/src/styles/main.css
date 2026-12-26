@@ -794,6 +794,282 @@
       z-index: 18;
     }
 
+    /* ============================================================== */
+    /* BL-WAR-62 Phase 1: Collapsible Left War Room Rail & Switcher   */
+    /* ============================================================== */
+    .warroom-left-rail {
+      width: 260px;
+      transition: width 180ms ease, transform 200ms ease;
+    }
+    .warroom-left-rail.is-collapsed {
+      width: 56px;
+    }
+    .warroom-left-rail.is-collapsed #warroom-rail-expanded {
+      display: none !important;
+    }
+    .warroom-left-rail.is-collapsed #warroom-rail-collapsed {
+      display: flex !important;
+    }
+    @media (max-width: 1023px) {
+      .warroom-left-rail {
+        position: fixed;
+        top: 10px;
+        bottom: 10px;
+        left: 10px;
+        width: 280px !important;
+        max-width: calc(100vw - 24px);
+        z-index: 50;
+        transform: translateX(-115%);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      }
+      .warroom-left-rail.mobile-open {
+        transform: translateX(0);
+      }
+      .warroom-left-rail.is-collapsed #warroom-rail-expanded {
+        display: flex !important;
+      }
+      .warroom-left-rail.is-collapsed #warroom-rail-collapsed {
+        display: none !important;
+      }
+    }
+    .rail-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #8a94a6;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .rail-filter-pill:hover {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .rail-filter-pill.is-active {
+      color: #f8fafc;
+      background: #171c26;
+      border-color: rgba(255, 255, 255, 0.12);
+      font-weight: 600;
+    }
+    .rail-section-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #64748b;
+      padding: 2px 8px;
+    }
+    .rail-room-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .rail-room-row:hover {
+      background: rgba(255, 255, 255, 0.045);
+      color: #f8fafc;
+    }
+    .rail-room-row.is-active {
+      background: #161b25;
+      border-color: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .rail-room-row .rail-row-actions {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+    .rail-room-row:hover .rail-row-actions,
+    .rail-room-row:focus-within .rail-row-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @media (hover: none) {
+      .rail-room-row .rail-row-actions {
+        opacity: 0.9;
+        pointer-events: auto;
+      }
+    }
+    .rail-triage-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rail-triage-tasks {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .rail-triage-inquiry {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.38);
+    }
+    .rail-triage-unread {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .cmdk-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(4, 6, 10, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: min(12vh, 96px);
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    .cmdk-backdrop.hidden {
+      display: none !important;
+    }
+    /* BL-WAR-62 Phase 2: 1-Level Branch Tree in Left Rail */
+    .rail-branch-children {
+      margin-left: 14px;
+      padding-left: 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.09);
+      margin-top: 2px;
+      margin-bottom: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rail-branch-row {
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+    .rail-branch-merged-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-msg-branch {
+      opacity: 0;
+      transition: opacity 130ms ease, background-color 130ms ease, color 130ms ease;
+    }
+    .msg-agent-turn:hover .btn-msg-branch,
+    .msg-user-directive:hover .btn-msg-branch,
+    .btn-msg-branch:focus-visible {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .btn-msg-branch {
+        opacity: 0.9;
+      }
+    }
+    /* BL-WAR-62 Phase 3: Slash Command Palette & Mission Drawer */
+    .slash-cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .slash-cmd-row:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .slash-cmd-row.is-active {
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+    .mission-progress-track {
+      height: 5px;
+      width: 100%;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    .mission-progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      transition: width 240ms ease;
+    }
+    /* BL-WAR-62 Phase 4: Right Split-Canvas Inspector Tabs & Diff Viewer */
+    .inspector-tab-btn {
+      position: relative;
+      padding: 4px 2px 9px 2px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #8a94a6;
+      background: transparent;
+      border: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+    .inspector-tab-btn:hover {
+      color: #e2e8f0;
+    }
+    .inspector-tab-btn.is-active {
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .inspector-tab-btn.is-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: #38bdf8;
+      border-radius: 2px;
+    }
+    #warroom-mission-drawer.is-wide {
+      width: 52% !important;
+      max-width: 780px;
+    }
+    @media (max-width: 1023px) {
+      #warroom-mission-drawer.is-wide {
+        width: 100% !important;
+      }
+    }
+    .diff-line-add {
+      background: rgba(16, 185, 129, 0.13);
+      color: #6ee7b7;
+    }
+    .diff-line-del {
+      background: rgba(244, 63, 94, 0.13);
+      color: #fda4af;
+    }
+    .diff-line-hunk {
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+    }
+
 
 
 

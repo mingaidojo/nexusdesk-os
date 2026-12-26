@@ -360,6 +360,11 @@ function renderServerArtifactsCards(paths, roomId) {
               ${artifactMetaRowHtml(doc.path, (doc.path.includes('/deliverables/') ? 'deliverables/' : 'scratch/') + baseName)}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openArtifactInSplitCanvas(this.closest('[data-artifact-card]')?.querySelector('[data-artifact-meta]')?.dataset.absPath || '${safePath}')" 
+                      class="hidden sm:inline-flex px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-emerald-300 border border-slate-700 transition cursor-pointer text-[10px] font-mono items-center gap-1" 
+                      title="Open side-by-side in Split Canvas drawer">
+                <span>◫</span> <span>Canvas</span>
+              </button>
               <button type="button" onclick="openFsQuickViewModal(this.closest('[data-artifact-card]')?.querySelector('[data-artifact-meta]')?.dataset.absPath || '${safePath}')" 
                       class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-cyan-300 border border-slate-700 transition cursor-pointer text-[10px] font-mono flex items-center gap-1" 
                       title="Preview artifact">

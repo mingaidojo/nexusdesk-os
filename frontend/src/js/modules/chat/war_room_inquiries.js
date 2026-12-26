@@ -50,13 +50,18 @@
         const color = inq.color || '#38bdf8';
         const st = String(inq.status || '').toLowerCase();
         const isErrStatus = (st === 'timeout' || st === 'failed');
+        const isBranchProposal = Boolean(inq.branch_proposal) || st === 'branch_proposal';
         const borderCls = isErrStatus
           ? 'border-rose-700/80 bg-rose-950/25'
-          : (st === 'completed' ? 'border-emerald-700/70 bg-slate-950/85' : 'border-slate-800 bg-slate-950/80');
+          : (isBranchProposal
+              ? 'border-cyan-600/60 bg-cyan-950/20'
+              : (st === 'completed' ? 'border-emerald-700/70 bg-slate-950/85' : 'border-slate-800 bg-slate-950/80'));
         card.className = `p-2 rounded-lg border ${borderCls} flex flex-col gap-1.5 transition`;
 
         let statusBadgeHtml = '<span class="text-[9px] px-1.5 py-0.2 rounded bg-amber-950/90 text-amber-300 border border-amber-600/70 font-mono font-bold">❓ INPUT NEEDED</span>';
-        if (st === 'timeout') {
+        if (isBranchProposal) {
+          statusBadgeHtml = '<span class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-950/90 text-cyan-300 border border-cyan-500/70 font-mono font-bold">🌿 BRANCH PROPOSAL</span>';
+        } else if (st === 'timeout') {
           statusBadgeHtml = '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-950 text-rose-200 border border-rose-500/80 font-mono font-bold">⏱️ TIMED OUT</span>';
         } else if (st === 'failed') {
           statusBadgeHtml = '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-950 text-rose-200 border border-rose-500/80 font-mono font-bold">❌ TASK FAILED</span>';
@@ -97,7 +102,34 @@
           </div>
         ` : '';
 
-        const qBorderCls = isErrStatus ? 'border-rose-500/70 text-rose-100' : 'border-amber-500/50 text-amber-100';
+        // BL-WAR-62: Dedicated 1-click Agent Branch Proposal approval block
+        let branchProposalHtml = '';
+        if (inq.branch_proposal && inq.branch_proposal.name) {
+          const bp = inq.branch_proposal;
+          const safeInqId = String(inq.id || '').replace(/'/g, "\\'");
+          const bpAgents = Array.isArray(bp.agents) && bp.agents.length > 0 ? bp.agents.join(', ') : 'Inherited from parent';
+          branchProposalHtml = `
+            <div class="pl-3.5 pt-0.5 space-y-1.5">
+              <div class="px-2.5 py-1.5 rounded-lg bg-cyan-950/35 border border-cyan-500/35 text-[11px] font-mono space-y-0.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-cyan-300 font-bold">🌿 Sub-Room: <span class="text-white">${_escapeInqHtml(bp.name)}</span></span>
+                  <span class="text-[10px] text-slate-400">Agents: ${_escapeInqHtml(bpAgents)}</span>
+                </div>
+                ${bp.topic ? `<div class="text-slate-300 text-[10.5px]">${_escapeInqHtml(bp.topic)}</div>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="approveInquiryBranchProposal('${safeInqId}', this)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-semibold font-sans transition cursor-pointer shadow-sm flex items-center gap-1">
+                  <span>🌿</span><span>Approve &amp; Create Branch</span>
+                </button>
+                <button type="button" onclick="customizeInquiryBranchProposal('${safeInqId}')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-[10.5px] font-mono transition cursor-pointer">
+                  ✏️ Customize
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        const qBorderCls = isErrStatus ? 'border-rose-500/70 text-rose-100' : (isBranchProposal ? 'border-cyan-500/50 text-cyan-100' : 'border-amber-500/50 text-amber-100');
         card.innerHTML = `
           <div class="flex items-center justify-between text-[11px]">
             <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
@@ -111,9 +143,8 @@
           </div>
           <p class="text-xs font-mono leading-relaxed pl-3.5 border-l-2 ${qBorderCls} select-text">${_escapeInqHtml(inq.question)}</p>
           ${nextStepHtml}
-          <div class="flex flex-wrap gap-1.5 pt-0.5 pl-3.5">
-            ${chipsHtml}
-          </div>
+          ${branchProposalHtml}
+          ${chipsHtml ? `<div class="flex flex-wrap gap-1.5 pt-0.5 pl-3.5">${chipsHtml}</div>` : ''}
         `;
         body.appendChild(card);
       });
@@ -176,6 +207,22 @@
     window.renderInquiriesDeck = renderInquiriesDeck;
     window.toggleInquiriesTray = toggleInquiriesTray;
     window.fetchRoomInquiries = fetchRoomInquiries;
+
+    window.approveInquiryBranchProposal = function(inquiryId, btnEl) {
+      const inq = (activeRoomInquiries || []).find(i => i.id === inquiryId);
+      if (!inq || !inq.branch_proposal) return;
+      if (typeof approveProposedBranch === 'function') {
+        approveProposedBranch(inq.branch_proposal, inq.id, inq.agent, btnEl);
+      }
+    };
+
+    window.customizeInquiryBranchProposal = function(inquiryId) {
+      const inq = (activeRoomInquiries || []).find(i => i.id === inquiryId);
+      if (!inq || !inq.branch_proposal) return;
+      if (typeof customizeProposedBranch === 'function') {
+        customizeProposedBranch(inq.branch_proposal);
+      }
+    };
 
     function selectInquiryQuickChip(inquiryId, agentName, chipIdxOrText) {
       const input = document.getElementById('warroom-text-input');
@@ -874,6 +921,9 @@
       const sidecar = document.getElementById('warroom-files-sidecar');
       if (!sidecar) return;
       warRoomFilesSidecarOpen = !warRoomFilesSidecarOpen;
+      if (warRoomFilesSidecarOpen && typeof toggleWarRoomMissionDrawer === 'function') {
+        toggleWarRoomMissionDrawer(false);
+      }
       if (!warRoomFilesSidecarOpen && warRoomFilesFullscreen) {
         warRoomFilesFullscreen = false;
         updateWarRoomFilesFullscreenUI();

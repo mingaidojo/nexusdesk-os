@@ -507,6 +507,42 @@ def sanitize_engine_output(raw_output: str, engine: str, agent_name: str) -> str
                 continue
             lines.append(l)
         return "\n".join(lines).strip() or f"Directive processed by {agent_name} [CODEX]."
+    elif engine == "opencode":
+        # BL-WAR-63: Strip OpenCode CLI tool-call frame echoes and collapse huge raw source code dumps
+        cleaned_lines: List[str] = []
+        for l in raw_output.split("\n"):
+            line_str = l.strip()
+            if (line_str.startswith("|  Read ") or
+                line_str.startswith("|  Edit ") or
+                line_str.startswith("|  Write ") or
+                line_str.startswith("|  Bash ") or
+                line_str.startswith("|  Glob ") or
+                line_str.startswith("|  Grep ") or
+                line_str.startswith("╭─") or
+                line_str.startswith("╰─") or
+                line_str.startswith("[NX_STATUS]") or
+                line_str.startswith("Session ") or
+                line_str.startswith("session_id:")):
+                continue
+            cleaned_lines.append(l)
+        cleaned_text = "\n".join(cleaned_lines).strip()
+
+        # Collapse oversized fenced code blocks (>25 lines) so full source files never flood chat
+        def _collapse_large_code_block(match: re.Match) -> str:
+            lang = (match.group(1) or "").strip()
+            body = match.group(2) or ""
+            body_lines = body.splitlines()
+            if len(body_lines) <= 25:
+                return match.group(0)
+            lang_lbl = f" ({lang})" if lang else ""
+            return f"\n> *[Code block{lang_lbl} omitted — {len(body_lines)} lines; inspect saved file in sandbox deliverables/ or scratch/]*\n"
+
+        cleaned_text = re.sub(
+            r"```([^\n`]*)\n([\s\S]*?)```",
+            _collapse_large_code_block,
+            cleaned_text,
+        )
+        return cleaned_text.strip() or f"Directive processed by {agent_name} [OPENCODE]."
     else:
         for l in raw_output.split("\n"):
             line_str = l.strip()
@@ -534,6 +570,7 @@ EXHAUSTION_PATTERNS = [
     r"429\s+too\s+many\s+requests",
     r"credit_balance_too_low",
     r"credit balance is too low",
+    r"free usage limit reached",
     r"insufficient_quota",
     r"you exceeded your current quota",
     r"resource_exhausted",
@@ -741,7 +778,7 @@ async def run_agent_cli(
             "--disable-slash-commands",
             "--output-format", "text"
         ]
-        chosen_m = normalize_agy_model_slug(agent_model) if agent_model and agent_model not in ("default", "none") else "gemini-3.8-flash-medium"
+        chosen_m = normalize_agy_model_slug(agent_model) if agent_model and agent_model not in ("default", "none") else "Gemini Helium (Medium)"
         cmd.extend(["--model", chosen_m])
 
     elif agent_engine == "opencode":

@@ -529,7 +529,7 @@ def should_skip_sandbox_dir(name: str) -> bool:
         return True
     if name.startswith(".") or name.startswith("profile_"):
         return True
-    if name in _SANDBOX_SKIP_DIRS:
+    if name in _SANDBOX_SKIP_DIRS or name == "parent_sandbox":
         return True
     low = name.lower()
     if low.endswith(("_venv", "-venv", "_pydeps", "-pydeps", ".egg-info")):

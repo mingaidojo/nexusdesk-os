@@ -14,6 +14,7 @@ from routers.war_room.chat_turn import (
     war_room_chat,
     war_room_queue_drain_watcher,
 )
+from routers.war_room.goals import router as goals_router
 from routers.war_room.ops import router as ops_router
 from routers.war_room.rooms import router as rooms_router
 from routers.war_room.routing_helpers import (
@@ -38,6 +39,7 @@ router.include_router(helpers_router)
 router.include_router(rooms_router)
 router.include_router(sandbox_router)
 router.include_router(ops_router)
+router.include_router(goals_router)
 router.include_router(chat_turn_router)
 
 __all__ = [

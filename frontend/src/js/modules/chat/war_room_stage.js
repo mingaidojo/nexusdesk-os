@@ -499,13 +499,28 @@ function renderLiveWorkingCards(roomId = null) {
           </div>`).join('')}</div>`
       : '';
 
-    const streamPreviewHtml = sp.streamPreview
+    // BL-WAR-63: Strip <executive_summary> wrappers and internal XML control tags from live stream preview
+    const formatLiveStreamPreview = (raw) => {
+      if (!raw) return '';
+      let out = String(raw);
+      // Remove completed internal XML control blocks
+      out = out.replace(/<(async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch|swarm_dispatch|chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config)\b[^>]*>[\s\S]*?<\/\1>/gi, '[Preparing action…]');
+      // Hide in-progress/unclosed internal control blocks while still streaming
+      out = out.replace(/<(async_task|set_reminder|set_schedule|manage_schedule|outbound_message|next_step|propose_branch|swarm_dispatch|chat_agent_whatsapp|chat_agent_publish|chat_agent_recap_config)\b[^>]*>[\s\S]*$/gi, '[Preparing action…]');
+      // Unwrap <executive_summary> and </executive_summary> tags cleanly (including partial mid-stream tags)
+      out = out.replace(/<\/?executive_summary\b[^>]*>/gi, '');
+      out = out.replace(/<\/?executive_sum[a-z_]*$/i, '');
+      return out.trim();
+    };
+    const cleanedStreamPreview = formatLiveStreamPreview(sp.streamPreview);
+
+    const streamPreviewHtml = cleanedStreamPreview
       ? `<div class="mt-2 pt-1.5 border-t border-cyan-900/60">
            <div class="text-[9px] font-mono uppercase tracking-wider text-cyan-400/80 mb-1 flex items-center gap-1.5">
              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
              <span>Live Stream</span>
            </div>
-           <pre class="max-h-36 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-slate-200 bg-slate-950/75 border border-slate-800/80 rounded-lg p-2 custom-scrollbar">${esc(sp.streamPreview)}</pre>
+           <pre class="max-h-36 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-slate-200 bg-slate-950/75 border border-slate-800/80 rounded-lg p-2 custom-scrollbar">${esc(cleanedStreamPreview)}</pre>
          </div>`
       : '';
 

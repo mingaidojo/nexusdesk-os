@@ -1,0 +1,146 @@
+<!-- BL-WAR-62 Phase 2: Create Sub-Room Branch Modal -->
+<div id="modal-warroom-create-branch" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-lg bg-[#11151d] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <div class="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-2 bg-[#0d1016]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+        </span>
+        <div class="min-w-0">
+          <h3 class="text-sm font-semibold text-white truncate">Branch Sub-Room</h3>
+          <p class="text-[11px] text-slate-400 truncate">From <span id="branch-create-parent-name" class="text-slate-200 font-medium">Parent Room</span> · 1-level write-isolated branch</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeCreateBranchModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/[0.06] cursor-pointer transition">✕</button>
+    </div>
+
+    <div class="p-5 space-y-3.5 text-xs">
+      <!-- Optional Anchor Message Preview -->
+      <div id="branch-create-anchor-box" class="hidden rounded-xl bg-[#090b0f] border border-white/[0.08] p-3">
+        <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-400 mb-1 flex items-center justify-between">
+          <span>Branching From Message</span>
+          <span id="branch-create-anchor-id" class="text-slate-500"></span>
+        </div>
+        <p id="branch-create-anchor-preview" class="text-[11.5px] text-slate-300 line-clamp-3 leading-relaxed"></p>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-medium text-slate-300 mb-1">Sub-Room Branch Name</label>
+        <input id="branch-create-name-input" type="text" placeholder="e.g. data-scraping, ui-atlas-v4, qa-audit"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();submitCreateBranchModal();}"
+               class="w-full bg-[#090b0f] border border-white/[0.1] focus:border-cyan-500/70 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 outline-none transition" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-medium text-slate-300 mb-1">Focused Mission / Objective <span class="text-slate-500 font-normal">(optional)</span></label>
+        <textarea id="branch-create-topic-input" rows="2" placeholder="What specific side-investigation or deliverable should this branch focus on?"
+                  class="w-full bg-[#090b0f] border border-white/[0.1] focus:border-cyan-500/70 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none resize-none transition"></textarea>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-[11px] font-medium text-slate-300">Branch Agents <span class="text-slate-500 font-normal">(inherited from parent)</span></label>
+          <span id="branch-create-agent-count" class="text-[10px] font-mono text-cyan-300">0 selected</span>
+        </div>
+        <div id="branch-create-participants-list" class="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-0.5">
+          <!-- Populated dynamically by openCreateBranchModal() -->
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-cyan-950/25 border border-cyan-500/20 px-3 py-2 text-[11px] text-slate-300 leading-relaxed">
+        Inherits a compact summary + parent directives (not raw full log) and mounts <code class="text-cyan-300">parent_sandbox/</code> read-only while isolating new writes to this branch.
+      </div>
+    </div>
+
+    <div class="px-5 py-3 border-t border-white/[0.07] bg-[#0d1016] flex items-center justify-end gap-2">
+      <button type="button" onclick="closeCreateBranchModal()" class="px-3.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/[0.08] text-xs font-medium cursor-pointer transition">Cancel</button>
+      <button type="button" id="branch-create-submit-btn" onclick="submitCreateBranchModal()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition shadow-sm">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+        <span>Create Branch</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- BL-WAR-62 Phase 2: Merge Preview & Approve Modal -->
+<div id="modal-warroom-merge-branch" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-2xl max-h-[86vh] bg-[#11151d] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <div class="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between gap-2 bg-[#0d1016] shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>
+        </span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-semibold text-white truncate">Merge Preview</h3>
+            <span id="branch-merge-ready-pill" class="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Ready to Merge</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">
+            <span id="branch-merge-source-name" class="text-slate-200 font-medium">branch</span>
+            <span class="mx-1 text-slate-600">→</span>
+            <span id="branch-merge-parent-name" class="text-emerald-300 font-medium">parent</span>
+          </p>
+        </div>
+      </div>
+      <button type="button" onclick="closeMergeBranchModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/[0.06] cursor-pointer transition">✕</button>
+    </div>
+
+    <div class="p-5 space-y-4 overflow-y-auto custom-scrollbar flex-1 min-h-0 text-xs">
+      <!-- Stats Summary Bar -->
+      <div id="branch-merge-stats-bar" class="px-3.5 py-2 rounded-xl bg-[#090b0f] border border-white/[0.08] font-mono text-[11px] text-slate-300 flex items-center justify-between gap-2">
+        <span id="branch-merge-stats-text">Analyzing branch deliverables &amp; drafting summary...</span>
+        <button type="button" onclick="refreshBranchMergePreview(true)" class="text-[10.5px] text-cyan-300 hover:text-cyan-200 cursor-pointer shrink-0">↻ Regenerate</button>
+      </div>
+
+      <!-- Deliverables Checklist -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-200 uppercase tracking-wider">Deliverables to Copy → Parent</span>
+          <div class="flex items-center gap-2 text-[10.5px] font-mono">
+            <button type="button" onclick="toggleAllMergeDeliverables(true)" class="text-slate-400 hover:text-white cursor-pointer">Select All</button>
+            <span class="text-slate-700">·</span>
+            <button type="button" onclick="toggleAllMergeDeliverables(false)" class="text-slate-400 hover:text-white cursor-pointer">None</button>
+          </div>
+        </div>
+        <div id="branch-merge-deliverables-list" class="rounded-xl bg-[#090b0f] border border-white/[0.08] divide-y divide-white/[0.05] max-h-44 overflow-y-auto custom-scrollbar">
+          <div class="p-4 text-center text-slate-500">Loading deliverables...</div>
+        </div>
+
+        <!-- Conflict Policy Toggle (shown when >=1 conflict exists) -->
+        <label id="branch-merge-conflict-row" class="hidden flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-950/30 border border-amber-500/30 text-[11px] text-amber-200 cursor-pointer">
+          <input type="checkbox" id="branch-merge-overwrite-cb" class="accent-amber-500 cursor-pointer" />
+          <span>Overwrite conflicting files in parent <code class="text-amber-300">deliverables/</code> (unchecked = safe rename with branch suffix)</span>
+        </label>
+      </div>
+
+      <!-- Editable Executive Summary -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-semibold text-slate-200 uppercase tracking-wider">Executive Summary <span class="text-slate-500 font-normal normal-case">(posted into parent room)</span></label>
+          <span id="branch-merge-summary-mode" class="text-[10px] font-mono text-slate-500"></span>
+        </div>
+        <textarea id="branch-merge-summary-input" rows="7" placeholder="Executive summary of findings, decisions, and next steps..."
+                  class="w-full bg-[#090b0f] border border-white/[0.1] focus:border-emerald-500/60 rounded-xl p-3 text-xs font-mono text-slate-100 placeholder-slate-500 outline-none leading-relaxed custom-scrollbar"></textarea>
+      </div>
+
+      <!-- Post-merge Options -->
+      <label class="flex items-center gap-2 text-[11.5px] text-slate-300 cursor-pointer select-none">
+        <input type="checkbox" id="branch-merge-archive-cb" checked class="accent-emerald-500 cursor-pointer" />
+        <span>Auto-archive this branch after merging (marks <span class="text-emerald-300 font-mono">✓ Merged</span> and collapses it under parent)</span>
+      </label>
+    </div>
+
+    <div class="px-5 py-3 border-t border-white/[0.07] bg-[#0d1016] flex items-center justify-between gap-2 shrink-0">
+      <span id="branch-merge-status-msg" class="text-[11px] font-mono text-slate-400 truncate"></span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="closeMergeBranchModal()" class="px-3.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/[0.08] text-xs font-medium cursor-pointer transition">Cancel</button>
+        <button type="button" id="branch-merge-confirm-btn" onclick="submitMergeBranchModal()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition shadow-sm">
+          <span>Approve &amp; Merge → Parent</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

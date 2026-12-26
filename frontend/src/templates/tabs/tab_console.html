@@ -11,52 +11,143 @@
         </button>
       </div>
       
-      <!-- Console Sub-Navigation: Dynamic Multi-Tab Chat Room Bar (BL-CHAT-28) -->
-      <div class="flex items-center justify-between border-b border-white/[0.06] pb-2 shrink-0 gap-2 overflow-hidden">
-        <!-- Room Tabs Row with Scrollable Container -->
-        <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto custom-scrollbar pr-1" id="console-room-tabs-bar">
-          <!-- Dynamically populated room tabs -->
-        </div>
+      <!-- War Room v3 Workspace: Collapsible Left Room Rail + Main Stage (BL-WAR-62 Phase 1) -->
+      <div id="console-v3-workspace" class="flex-1 flex min-h-0 h-full overflow-hidden relative">
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 pl-2 border-l border-white/[0.06]">
-          <!-- Continuous Bi-Directional Voice / Mic Toggle (BL-VOICE-24, BL-EVO-46, BL-EVO-47) -->
-          <button type="button" id="btn-warroom-bidir-voice" onclick="toggleHandsFreeVoice()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] border border-white/[0.08] text-slate-400 hover:text-slate-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap" title="Toggle War Room Microphone / Bi-Directional Voice (Click to turn ON or OFF)">
-            <span id="warroom-bidir-icon" class="inline-flex items-center"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></span>
-            <span id="warroom-bidir-label" class="text-slate-400 font-mono text-[11px] hidden sm:inline">Mic Off</span>
-            <span id="warroom-bidir-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
-          </button>
+        <!-- Mobile Drawer Backdrop (<1024px) -->
+        <div id="warroom-rail-backdrop" onclick="closeWarRoomMobileDrawer()" class="hidden fixed inset-0 bg-black/65 backdrop-blur-[2px] z-40 lg:hidden"></div>
 
-          <!-- Voice & Synthesizer Settings Trigger (Relocated to Console Sub-Nav) -->
-          <button type="button" onclick="toggleMobileVoiceSettingsModal()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shrink-0" title="Voice & Synthesizer Settings">
-            <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 8v8M4 11v2M16 7v10M20 10v4"/></svg>
-            <span class="hidden sm:inline text-[11px]">Voice</span>
-          </button>
-
-          <!-- + Add Tab Button with Dropdown -->
-          <div class="relative" id="new-room-dropdown-wrapper">
-            <button type="button" onclick="toggleNewRoomDropdown()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Open new chat tab or new war room discussion">
-              <svg class="w-3.5 h-3.5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              <span class="hidden sm:inline">New Room</span>
-            </button>
-            <div id="new-room-dropdown" class="hidden nexus-popover-menu absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-60 p-1.5 z-50 text-xs font-mono">
-              <button onclick="createNewDirectChatTabPrompt()" class="w-full text-left p-2 rounded-lg hover:bg-slate-800/80 text-slate-200 flex items-center gap-2 transition cursor-pointer">
-                <span>💬</span>
-                <div>
-                  <div class="font-bold text-slate-100">1-on-1 Agent Chat</div>
-                  <div class="text-[10px] text-slate-400">Direct dedicated session</div>
-                </div>
+        <!-- Collapsible Left War Room Rail (260px expanded / 56px collapsed / mobile slide-over) -->
+        <aside id="warroom-left-rail" class="warroom-left-rail flex flex-col shrink-0 bg-[#0d1016] border border-white/[0.06] rounded-xl min-h-0 overflow-hidden select-none">
+          <!-- Expanded Rail Content -->
+          <div id="warroom-rail-expanded" class="flex flex-col flex-1 min-h-0">
+            <!-- Rail Top: Mode Switch & Collapse Button -->
+            <div class="px-2.5 pt-2.5 pb-2 border-b border-white/[0.06] flex items-center justify-between gap-1.5 shrink-0">
+              <div class="flex items-center bg-[#090b0f] p-0.5 rounded-lg border border-white/[0.06] flex-1 min-w-0">
+                <button type="button" id="rail-mode-warroom-btn" onclick="switchRailMode('warroom')" class="flex-1 py-1 px-2 rounded-md text-[11px] font-semibold transition cursor-pointer truncate bg-[#161b24] text-white">War Rooms</button>
+                <button type="button" id="rail-mode-direct-btn" onclick="switchRailMode('direct')" class="flex-1 py-1 px-2 rounded-md text-[11px] font-medium transition cursor-pointer truncate text-slate-400 hover:text-slate-200">1-on-1</button>
+              </div>
+              <button type="button" onclick="toggleWarRoomRailCollapsed()" class="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer shrink-0" title="Collapse room rail (56px icon mode)">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 9l-3 3 3 3"/></svg>
               </button>
-              <button onclick="createNewWarRoomTabPrompt()" class="w-full text-left p-2 rounded-lg hover:bg-slate-800/80 text-slate-200 flex items-center gap-2 transition cursor-pointer">
-                <span>👥</span>
-                <div>
-                  <div class="font-bold text-slate-100">New War Room Tab</div>
-                  <div class="text-[10px] text-slate-400">Multi-agent roundtable debate</div>
-                </div>
+              <button type="button" onclick="closeWarRoomMobileDrawer()" class="lg:hidden inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer shrink-0" title="Close rooms drawer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+
+            <!-- Rail Search + Cmd+K Trigger -->
+            <div class="px-2.5 pt-2.5 pb-2 shrink-0">
+              <div class="relative flex items-center">
+                <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                <input id="warroom-rail-search" type="text" placeholder="Search rooms..." autocomplete="off"
+                       oninput="handleWarRoomRailSearch(this.value)"
+                       onkeydown="if(event.key==='Escape'){this.value='';handleWarRoomRailSearch('');this.blur();}"
+                       class="w-full bg-[#11141b] border border-white/[0.07] hover:border-white/15 focus:border-white/25 rounded-lg pl-8 pr-11 py-1.5 text-[11.5px] text-slate-200 placeholder-slate-500 outline-none transition" />
+                <button type="button" onclick="openRoomSwitcher()" class="absolute right-1.5 px-1.5 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[9.5px] font-mono text-slate-400 hover:text-slate-200 transition cursor-pointer" title="Open Quick Switcher (Ctrl+K / ⌘K)">⌘K</button>
+              </div>
+            </div>
+
+            <!-- One-Click Status Filters: All / Live / Needs You -->
+            <div id="warroom-rail-filters" class="px-2.5 pb-2 border-b border-white/[0.06] flex items-center gap-1 shrink-0">
+              <button type="button" data-rail-filter="all" onclick="setWarRoomRailFilter('all')" class="rail-filter-pill is-active">All <span id="rail-count-all" class="opacity-75">(0)</span></button>
+              <button type="button" data-rail-filter="live" onclick="setWarRoomRailFilter('live')" class="rail-filter-pill">Live <span id="rail-count-live" class="opacity-75">(0)</span></button>
+              <button type="button" data-rail-filter="needs_you" onclick="setWarRoomRailFilter('needs_you')" class="rail-filter-pill"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>Needs You <span id="rail-count-needs" class="opacity-75">(0)</span></button>
+            </div>
+
+            <!-- Scrollable Smart Buckets: Pinned / Active Missions / Archived (or Pinned / Fleet Agents in 1-on-1 mode) -->
+            <div id="warroom-rail-list" class="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-3 min-h-0">
+              <!-- Populated dynamically by renderWarRoomRail() -->
+            </div>
+
+            <!-- Bottom Rail CTA -->
+            <div class="p-2.5 border-t border-white/[0.06] shrink-0">
+              <button type="button" id="warroom-rail-cta-btn" onclick="handleRailCtaClick()" class="w-full py-2 px-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-dashed border-white/[0.14] hover:border-white/25 text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="warroom-rail-cta-label">New War Room</span>
               </button>
             </div>
           </div>
-        </div>
-      </div>
+
+          <!-- Collapsed Icon Rail (56px desktop mode) -->
+          <div id="warroom-rail-collapsed" class="hidden flex-col items-center flex-1 min-h-0 py-2 gap-1.5">
+            <button type="button" onclick="toggleWarRoomRailCollapsed()" class="w-9 h-9 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center transition cursor-pointer shrink-0" title="Expand room rail">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M13 9l3 3-3 3"/></svg>
+            </button>
+            <button type="button" onclick="openRoomSwitcher()" class="w-9 h-9 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center transition cursor-pointer shrink-0" title="Quick Switcher (Ctrl+K / ⌘K)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            </button>
+            <button type="button" onclick="switchRailMode('direct')" id="rail-collapsed-direct-btn" class="w-9 h-9 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center transition cursor-pointer shrink-0 text-xs font-mono font-bold" title="1-on-1 Direct Chat">
+              1:1
+            </button>
+            <div class="w-6 border-t border-white/[0.08] my-0.5 shrink-0"></div>
+            <div id="warroom-rail-collapsed-list" class="flex-1 overflow-y-auto custom-scrollbar flex flex-col items-center gap-1.5 w-full px-1 min-h-0">
+              <!-- Populated dynamically by renderWarRoomRail() -->
+            </div>
+            <button type="button" id="rail-collapsed-cta-btn" onclick="handleRailCtaClick()" class="w-9 h-9 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-dashed border-white/[0.15] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0 mt-1" title="New War Room">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Main Stage Column (Clean Single-Row Header + Active View) -->
+        <div id="console-v3-main" class="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden lg:pl-3 gap-2">
+
+          <!-- Clean Single-Row Room Header / Breadcrumb (BL-WAR-62 Phase 1) -->
+          <div id="console-v3-topbar" class="flex items-center justify-between border-b border-white/[0.06] pb-2 shrink-0 gap-2 min-w-0">
+            <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+              <!-- Rail Toggle Button (Mobile Drawer / Desktop Collapse) -->
+              <button type="button" id="btn-warroom-rail-toggle" onclick="handleWarRoomRailToggleClick()" class="w-7 h-7 rounded-lg bg-[#11141b] hover:bg-white/[0.07] border border-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0" title="Toggle War Rooms Rail">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+              </button>
+
+              <!-- Breadcrumb / Active Room Pill (keeps #console-room-tabs-bar ID for compatibility) -->
+              <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto custom-scrollbar pr-1" id="console-room-tabs-bar">
+                <!-- Dynamically populated by renderConsoleTabs() -->
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 pl-2 border-l border-white/[0.06]">
+              <!-- Compact Room Participant Avatar Stack (populated in War Room mode) -->
+              <div id="warroom-header-avatar-stack" class="hidden md:flex items-center -space-x-1.5 mr-1 cursor-pointer" onclick="openInviteAgentModal()" title="Active room panelists • Click to manage"></div>
+
+              <!-- Continuous Bi-Directional Voice / Mic Toggle (BL-VOICE-24, BL-EVO-46, BL-EVO-47) -->
+              <button type="button" id="btn-warroom-bidir-voice" onclick="toggleHandsFreeVoice()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] border border-white/[0.08] text-slate-400 hover:text-slate-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap" title="Toggle War Room Microphone / Bi-Directional Voice (Click to turn ON or OFF)">
+                <span id="warroom-bidir-icon" class="inline-flex items-center"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></span>
+                <span id="warroom-bidir-label" class="text-slate-400 font-mono text-[11px] hidden sm:inline">Mic Off</span>
+                <span id="warroom-bidir-dot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+              </button>
+
+              <!-- Voice & Synthesizer Settings Trigger -->
+              <button type="button" onclick="toggleMobileVoiceSettingsModal()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shrink-0" title="Voice & Synthesizer Settings">
+                <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 8v8M4 11v2M16 7v10M20 10v4"/></svg>
+                <span class="hidden sm:inline text-[11px]">Voice</span>
+              </button>
+
+              <!-- + Add Tab Button with Dropdown -->
+              <div class="relative" id="new-room-dropdown-wrapper">
+                <button type="button" onclick="toggleNewRoomDropdown()" class="px-2.5 py-1 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Open new chat tab or new war room discussion">
+                  <svg class="w-3.5 h-3.5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  <span class="hidden sm:inline">New</span>
+                </button>
+                <div id="new-room-dropdown" class="hidden nexus-popover-menu absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 w-60 p-1.5 z-50 text-xs font-mono">
+                  <button onclick="createNewDirectChatTabPrompt()" class="w-full text-left p-2 rounded-lg hover:bg-slate-800/80 text-slate-200 flex items-center gap-2 transition cursor-pointer">
+                    <span>💬</span>
+                    <div>
+                      <div class="font-bold text-slate-100">1-on-1 Agent Chat</div>
+                      <div class="text-[10px] text-slate-400">Direct dedicated session</div>
+                    </div>
+                  </button>
+                  <button onclick="createNewWarRoomTabPrompt()" class="w-full text-left p-2 rounded-lg hover:bg-slate-800/80 text-slate-200 flex items-center gap-2 transition cursor-pointer">
+                    <span>👥</span>
+                    <div>
+                      <div class="font-bold text-slate-100">New War Room Tab</div>
+                      <div class="text-[10px] text-slate-400">Multi-agent roundtable debate</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
 
       <!-- VIEW A: DIRECT 1-ON-1 CHAT -->
       <div id="console-direct-view" class="flex flex-col flex-1 min-h-0 h-full overflow-hidden">
@@ -68,8 +159,8 @@
           <div class="flex items-center justify-between pb-2.5 border-b border-white/[0.06] gap-1.5 sm:gap-2 shrink-0 min-w-0">
             <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
               
-              <!-- BL-UI-51: Unified Agent Capsule with Dropdown Switcher (Zero Redundancy) -->
-              <div class="relative shrink-0" id="direct-agent-dropdown-wrapper">
+              <!-- BL-UI-51: Unified Agent Capsule with Dropdown Switcher (Mobile/collapsed fallback; desktop selects from Left Rail) -->
+              <div class="relative shrink-0 lg:hidden" id="direct-agent-dropdown-wrapper">
                 <button type="button" onclick="toggleDirectAgentDropdown(event)" id="direct-agent-dropdown-btn" class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 hover:border-emerald-500 text-slate-100 font-mono text-xs transition cursor-pointer shadow-sm group">
                   <div id="chat-agent-avatar" class="w-6 h-6 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-400 text-xs shrink-0 font-sans">?</div>
                   <div class="flex items-center gap-1.5 min-w-0">
@@ -235,6 +326,15 @@
 
           <!-- Right: Safe-Spaced Monochrome Thin-Stroke Action Cluster (BL-EVO-39) -->
           <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button type="button" id="btn-warroom-mission-panel" onclick="toggleWarRoomMissionDrawer()" class="h-8 px-2 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-emerald-300 border border-white/[0.08] text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0 relative" title="Mission Checklist, Autonomous /goal & /plan Gate">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+              <span class="hidden xl:inline text-[11px] font-medium">Mission</span>
+              <span id="warroom-mission-dot" class="hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 border border-[#090b0f] animate-pulse"></span>
+            </button>
+            <button type="button" id="btn-warroom-create-branch" onclick="openCreateBranchModal(null)" class="h-8 px-2 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-cyan-300 border border-white/[0.08] text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0" title="Branch a 1-level Sub-Room from this War Room">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              <span class="hidden xl:inline text-[11px] font-medium">Branch</span>
+            </button>
             <button id="btn-warroom-reminders" onclick="openWarRoomRemindersModal()" class="h-8 px-2 rounded-lg bg-[#11141b] hover:bg-white/[0.06] text-slate-300 hover:text-white border border-white/[0.08] text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0 relative" title="War Room Scheduler, Reminders & Async Background Jobs">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
               <span id="warroom-reminders-count" class="hidden text-[10px] font-mono font-semibold text-slate-200">0</span>
@@ -287,6 +387,42 @@
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- BL-WAR-62 Phase 2: Sub-Room Branch Context & Merge Banner (shown only inside child branch rooms) -->
+        <div id="warroom-branch-banner" class="hidden mt-2 mb-1 px-3 py-2 rounded-xl bg-[#101622] border border-cyan-500/25 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0 text-xs">
+            <svg class="w-3.5 h-3.5 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            <span class="text-slate-400 shrink-0">Branched from:</span>
+            <button type="button" id="branch-banner-parent-btn" onclick="jumpToActiveBranchParent()" class="font-semibold text-white hover:text-cyan-300 underline decoration-white/25 hover:decoration-cyan-400 truncate max-w-[180px] sm:max-w-[260px] cursor-pointer transition">Parent Room</button>
+            <span class="text-slate-600 hidden sm:inline">·</span>
+            <span class="text-[11px] text-slate-400 hidden sm:inline" title="Parent files readable via parent_sandbox/; branch writes go to isolated deliverables/ &amp; scratch/">Shared Sandbox (Write-Isolated)</span>
+            <span id="branch-banner-status-pill" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 shrink-0">✓ Merged</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openWarRoomDiffInspector()" class="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/[0.1] text-[11px] font-mono flex items-center gap-1 cursor-pointer transition" title="View unified diff vs parent deliverables">
+              <span>&lt;/&gt;</span><span class="hidden sm:inline">View Diff</span>
+            </button>
+            <button type="button" id="btn-branch-merge-parent" onclick="openMergeBranchModal()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer transition shadow-sm">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>
+              <span id="btn-branch-merge-label">Merge Summary → Parent</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- BL-WAR-62 Phase 3: Ultra-Slim Active Goal / Plan Strip (Hidden when idle to keep layout uncluttered) -->
+        <div id="warroom-goal-strip" class="hidden mt-1.5 px-3 py-1.5 rounded-xl bg-[#10151e] border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span id="goal-strip-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] font-semibold shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>GOAL</span>
+            </span>
+            <span id="goal-strip-objective" class="text-slate-100 font-medium truncate">Objective...</span>
+            <span id="goal-strip-progress" class="hidden sm:inline text-[10.5px] font-mono text-slate-400 shrink-0">0/0 · Turn 0/10</span>
+          </div>
+          <div id="goal-strip-actions" class="flex items-center gap-1.5 shrink-0">
+            <!-- Dynamically populated by renderWarRoomMissionUI() -->
           </div>
         </div>
 
@@ -391,6 +527,45 @@
               </div>
             </div>
           </div>
+
+          <!-- BL-WAR-62 Phase 3 & Phase 4: Unified Collapsible Right Split-Canvas Inspector (Goal & Plan | Artifacts | Context | Diff) -->
+          <div id="warroom-mission-drawer" class="hidden w-full sm:w-[380px] lg:w-[400px] flex flex-col bg-[#0d1016] border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden shrink-0 transition-all duration-200">
+            <!-- Top Tab Strip & Split-Canvas Width Toggle -->
+            <div class="px-3 pt-2 bg-[#0d1016] border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-3 overflow-x-auto custom-scrollbar" id="warroom-inspector-tabs">
+                <button type="button" data-inspector-tab="goal" onclick="switchWarRoomInspectorTab('goal')" class="inspector-tab-btn is-active">Goal &amp; Plan</button>
+                <button type="button" data-inspector-tab="artifacts" onclick="switchWarRoomInspectorTab('artifacts')" class="inspector-tab-btn">Artifacts <span id="inspector-tab-artifacts-count" class="opacity-70"></span></button>
+                <button type="button" data-inspector-tab="context" onclick="switchWarRoomInspectorTab('context')" class="inspector-tab-btn">Context <span id="mission-drawer-ctx-pill" class="opacity-75 font-mono">0%</span></button>
+                <button type="button" data-inspector-tab="diff" onclick="switchWarRoomInspectorTab('diff')" class="inspector-tab-btn">Diff</button>
+              </div>
+              <div class="flex items-center gap-1 pb-1.5 shrink-0">
+                <button type="button" id="btn-inspector-wide-toggle" onclick="toggleWarRoomSplitCanvasWide()" class="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.07] transition cursor-pointer" title="Toggle Wide Split-Canvas Mode (52% width)">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                </button>
+                <button type="button" onclick="toggleWarRoomMissionDrawer(false)" class="inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.07] transition text-sm cursor-pointer" title="Close Inspector Drawer">&times;</button>
+              </div>
+            </div>
+
+            <!-- Tab Pane 1: Goal & Plan (Phase 3) -->
+            <div id="warroom-mission-drawer-body" class="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar text-xs">
+              <!-- Dynamically rendered by renderWarRoomMissionUI() -->
+            </div>
+
+            <!-- Tab Pane 2: Split-Canvas Live Artifact Preview (Phase 4) -->
+            <div id="warroom-inspector-artifacts-pane" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+              <!-- Populated lazily by war_room_artifact_drawer.js -->
+            </div>
+
+            <!-- Tab Pane 3: Context & Pinned Directives Inspector (Phase 4) -->
+            <div id="warroom-inspector-context-pane" class="hidden flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar text-xs">
+              <!-- Populated lazily by war_room_artifact_drawer.js -->
+            </div>
+
+            <!-- Tab Pane 4: Branch & Deliverable Diff Viewer (Phase 4) -->
+            <div id="warroom-inspector-diff-pane" class="hidden flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar text-xs">
+              <!-- Populated lazily by war_room_artifact_drawer.js -->
+            </div>
+          </div>
         </div>
 
         <!-- Operator @user Mention Non-blocking Toast (Replaces giant modal cover) -->
@@ -453,6 +628,11 @@
             <!-- Dynamically populated by handleWarRoomInputKey -->
           </div>
 
+          <!-- BL-WAR-62 Phase 3: Floating Slash Command Palette (/) -->
+          <div id="warroom-slash-popover" class="hidden absolute bottom-full left-0 right-0 sm:right-auto sm:w-[480px] max-w-full mb-2 max-h-72 overflow-y-auto rounded-2xl bg-[#11151e]/95 border border-white/[0.12] shadow-2xl z-50 p-1.5 backdrop-blur-md">
+            <!-- Dynamically populated by renderWarRoomSlashPopover() -->
+          </div>
+
           <!-- File Attachment Preview Pill Ribbon (BL-WAR-10: Multi-File Batch Support up to 5 files) -->
           <div id="warroom-attachment-ribbon" class="hidden flex flex-wrap items-center gap-1.5 px-1 py-0.5 text-xs">
             <!-- Populated dynamically by renderChatAttachmentRibbon('warroom') -->
@@ -462,7 +642,7 @@
           <div class="rounded-2xl bg-[#11141b] border border-white/[0.09] focus-within:border-white/25 shadow-xl transition-colors flex flex-col overflow-hidden">
             <!-- Row 1: 100% Full-Width Spacious Textarea -->
             <textarea id="warroom-text-input" rows="2"
-                   placeholder="Message @Agent, @user... (Ctrl+Enter to Send / Queue, Shift+Enter to Interrupt)" 
+                   placeholder="Type / for commands, @Agent to route, or send a directive... (Ctrl+Enter to Send)" 
                    oninput="handleWarRoomInputChange(event); autoResizeTextarea(this, event);"
                    onkeydown="handleWarRoomInputKeydown(event)"
                    class="w-full min-h-[54px] max-h-[240px] resize-none bg-transparent px-4 pt-3 pb-2 text-[13px] text-slate-100 placeholder-slate-500 focus:outline-none leading-relaxed custom-scrollbar"></textarea>
@@ -475,6 +655,7 @@
                 <button type="button" onclick="document.getElementById('warroom-file-input').click()" class="p-1.5 h-[30px] w-[30px] rounded-lg bg-transparent hover:bg-white/[0.06] text-slate-400 hover:text-slate-200 border border-transparent hover:border-white/[0.08] transition cursor-pointer shrink-0 flex items-center justify-center" title="Attach up to 5 files / any format (max 100MB each, 250MB total) or drag & drop">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
                 </button>
+                <button type="button" onclick="toggleWarRoomSlashPalette()" class="h-[30px] w-[30px] rounded-lg bg-transparent hover:bg-white/[0.06] text-slate-400 hover:text-cyan-300 border border-transparent hover:border-white/[0.08] font-mono font-bold text-xs transition cursor-pointer shrink-0 flex items-center justify-center" title="Slash Commands (/goal, /plan, /compact, /branch, /grill, /review, /schedule, /pause)">/</button>
               </div>
 
               <!-- Execution Mode Segmented Pill (Mobile Row 1 full-width 3-col / Desktop #2) -->
@@ -527,7 +708,8 @@
         </div>
       </div>
 
-
+        </div> <!-- /#console-v3-main -->
+      </div> <!-- /#console-v3-workspace -->
     </div>
 
     <!-- Compact Modal: Link Chat Agent Workspace to Active War Room -->

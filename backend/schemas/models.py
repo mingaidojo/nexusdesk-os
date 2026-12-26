@@ -202,7 +202,52 @@ class WarRoomRemoveAgentRequest(BaseModel):
     agent_name: str
 
 class WarRoomRenameRequest(BaseModel):
+    name: Optional[str] = None
+    pinned: Optional[bool] = None
+    archived: Optional[bool] = None
+    tags: Optional[List[str]] = None
+    folder: Optional[str] = None
+
+class WarRoomBranchCreateRequest(BaseModel):
     name: str
+    topic: Optional[str] = None
+    branch_from_msg_id: Optional[str] = None
+    participants: Optional[List[str]] = None
+
+class WarRoomBranchMergeRequest(BaseModel):
+    summary: str
+    selected_deliverables: List[str] = []
+    overwrite_conflicts: bool = False
+    auto_archive: bool = True
+
+class WarRoomGoalStartRequest(BaseModel):
+    objective: str
+    milestones: Optional[List[Any]] = None
+    verify_cmd: Optional[str] = ""
+    max_turns: Optional[int] = 10
+
+class WarRoomGoalControlRequest(BaseModel):
+    action: str  # pause | resume | stop | reset | toggle_milestone
+    milestone_id: Optional[str] = None
+    max_turns: Optional[int] = None
+
+class WarRoomPlanDraftRequest(BaseModel):
+    objective: str
+    verify_cmd: Optional[str] = ""
+    max_turns: Optional[int] = 10
+
+class WarRoomPlanUpdateRequest(BaseModel):
+    objective: Optional[str] = None
+    steps: Optional[List[Any]] = None
+    verify_cmd: Optional[str] = None
+    max_turns: Optional[int] = None
+
+class WarRoomPlanApproveRequest(BaseModel):
+    action: Optional[str] = "approve"  # approve | reject
+    mode: Optional[str] = "goal"       # goal | kickoff
+    steps: Optional[List[Any]] = None
+    verify_cmd: Optional[str] = None
+    max_turns: Optional[int] = None
 
 class WarRoomAgentModelRequest(BaseModel):
     room_id: str

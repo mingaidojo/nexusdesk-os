@@ -321,21 +321,28 @@ async function loadWarRoomRooms() {
     const data = await res.json();
     if (data.rooms && Array.isArray(data.rooms)) {
       data.rooms.forEach(r => {
-        const existing = consoleTabs.find(t => t.roomId === r.id);
-        if (existing) {
-          if (r.participants) existing.participants = r.participants;
-        } else if (r.id !== 'general') {
-          consoleTabs.push({
-            id: 'tab-warroom-' + r.id,
-            type: 'warroom',
-            title: `War Room: ${r.name}`,
-            roomId: r.id,
-            participants: r.participants || null,
-            closable: true
-          });
+        if (typeof syncRoomRecordFromApi === 'function') {
+          syncRoomRecordFromApi(r);
+        } else {
+          const existing = consoleTabs.find(t => t.roomId === r.id);
+          if (existing) {
+            if (r.participants) existing.participants = r.participants;
+          } else if (r.id !== 'general') {
+            consoleTabs.push({
+              id: 'tab-warroom-' + r.id,
+              type: 'warroom',
+              title: `War Room: ${r.name}`,
+              roomId: r.id,
+              participants: r.participants || null,
+              closable: true
+            });
+          }
         }
       });
       renderConsoleTabs();
+      if (typeof refreshRoomLiveStates === 'function') {
+        refreshRoomLiveStates().then(() => renderConsoleTabs()).catch(() => {});
+      }
     }
   } catch (e) {
     console.warn('Failed to load war room list:', e);
@@ -408,6 +415,7 @@ async function loadWarRoomParticipants() {
   }
 
   renderWarRoomParticipantsRibbon();
+  if (typeof renderWarRoomHeaderAvatarStack === 'function') renderWarRoomHeaderAvatarStack();
   renderWarRoomMentionHelpers();
   populateRoundTablePanelists();
   renderTeamsStageGrid();
@@ -562,4 +570,350 @@ window.clearWarRoomChatBridge = async function() {
     body: JSON.stringify({ linked_chat_workspaces: [] })
   });
   closeWarRoomChatBridgeModal();
+};
+
+// ==============================================================
+// --- BL-WAR-62 Phase 2: 1-LEVEL BRANCH SUB-ROOMS & MERGE UI ---
+// ==============================================================
+let pendingBranchParentId = null;
+let pendingBranchFromMsgId = null;
+let cachedMergePreviewData = null;
+
+window.openCreateBranchModal = async function(msgId = null, msgPreview = '') {
+  const parentId = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
+  const meta = typeof getRoomMeta === 'function' ? getRoomMeta(parentId) : {};
+  if (meta && meta.parentRoomId) {
+    if (typeof showToast === 'function') showToast('Branching is limited to 1 level (Parent → Child only).', 'warning');
+    else alert('Branching is limited to 1 level (Parent → Child only).');
+    return;
+  }
+
+  pendingBranchParentId = parentId;
+  pendingBranchFromMsgId = msgId ? String(msgId) : null;
+
+  const modal = document.getElementById('modal-warroom-create-branch');
+  if (!modal) return;
+
+  const parentTab = consoleTabs.find(t => t.type === 'warroom' && (t.roomId || 'general') === parentId);
+  const parentName = parentTab ? roomDisplayName(parentTab) : parentId;
+  const parentNameEl = document.getElementById('branch-create-parent-name');
+  if (parentNameEl) parentNameEl.textContent = parentName;
+
+  const anchorBox = document.getElementById('branch-create-anchor-box');
+  const anchorIdEl = document.getElementById('branch-create-anchor-id');
+  const anchorPrevEl = document.getElementById('branch-create-anchor-preview');
+  if (anchorBox) {
+    if (pendingBranchFromMsgId || msgPreview) {
+      anchorBox.classList.remove('hidden');
+      if (anchorIdEl) anchorIdEl.textContent = pendingBranchFromMsgId ? `#${pendingBranchFromMsgId.slice(0, 8)}` : '';
+      if (anchorPrevEl) anchorPrevEl.textContent = (msgPreview || 'Selected parent message').slice(0, 260);
+    } else {
+      anchorBox.classList.add('hidden');
+    }
+  }
+
+  const nameInput = document.getElementById('branch-create-name-input');
+  const topicInput = document.getElementById('branch-create-topic-input');
+  if (nameInput) nameInput.value = '';
+  if (topicInput) topicInput.value = '';
+
+  const listEl = document.getElementById('branch-create-participants-list');
+  const parentParts = getEffectiveWarRoomParticipants();
+  if (listEl) {
+    listEl.innerHTML = parentParts.map(p => {
+      const pid = (p.id || p.name || '').toLowerCase();
+      const eng = (p.engine || 'hermes').toLowerCase();
+      const color = p.color || '#38bdf8';
+      return `
+        <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#090b0f] border border-white/[0.08] hover:border-cyan-500/50 cursor-pointer select-none">
+          <input type="checkbox" value="${escRoomHtml(p.name || pid)}" checked onchange="updateBranchCreateAgentCount()" class="branch-create-cb accent-cyan-500 cursor-pointer" />
+          <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold shrink-0" style="background:${color}22;border:1px solid ${color};color:${color}">${escRoomHtml((p.name || '?')[0])}</span>
+          <span class="truncate text-slate-200 font-medium flex-1">${escRoomHtml(p.name || pid)}</span>
+          <span class="text-[8.5px] font-mono uppercase text-slate-400">${escRoomHtml(eng)}</span>
+        </label>`;
+    }).join('') || '<div class="col-span-2 text-slate-500 text-center py-2">Will inherit parent room agents</div>';
+  }
+  updateBranchCreateAgentCount();
+
+  modal.classList.remove('hidden');
+  if (nameInput) setTimeout(() => nameInput.focus(), 40);
+};
+
+window.closeCreateBranchModal = function() {
+  document.getElementById('modal-warroom-create-branch')?.classList.add('hidden');
+  pendingBranchParentId = null;
+  pendingBranchFromMsgId = null;
+};
+
+window.updateBranchCreateAgentCount = function() {
+  const checked = document.querySelectorAll('.branch-create-cb:checked').length;
+  const el = document.getElementById('branch-create-agent-count');
+  if (el) el.textContent = `${checked} selected`;
+};
+
+window.submitCreateBranchModal = async function() {
+  const parentId = pendingBranchParentId || activeWarRoomId || 'general';
+  const nameInput = document.getElementById('branch-create-name-input');
+  const topicInput = document.getElementById('branch-create-topic-input');
+  const submitBtn = document.getElementById('branch-create-submit-btn');
+
+  const cleanName = (nameInput ? nameInput.value.trim() : '') || `branch-${Date.now().toString().slice(-4)}`;
+  const cleanTopic = (topicInput ? topicInput.value.trim() : '') || cleanName;
+  const selectedAgents = Array.from(document.querySelectorAll('.branch-create-cb:checked')).map(cb => cb.value);
+
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const res = await fetch(`/api/war-room/rooms/${encodeURIComponent(parentId)}/branch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: cleanName,
+        topic: cleanTopic,
+        branch_from_msg_id: pendingBranchFromMsgId,
+        participants: selectedAgents.length > 0 ? selectedAgents : null
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+    const created = data.room;
+    closeCreateBranchModal();
+    if (created && created.id) {
+      if (typeof syncRoomRecordFromApi === 'function') syncRoomRecordFromApi(created);
+      const tabId = 'tab-warroom-' + created.id;
+      activateConsoleTab(tabId);
+      if (typeof showToast === 'function') showToast(`Created sub-room branch "${created.name}".`, 'success');
+    }
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(`Branch failed: ${e.message}`, 'error');
+    else alert(`Failed to create branch: ${e.message}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+};
+
+window.jumpToActiveBranchParent = function() {
+  const rid = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
+  const meta = typeof getRoomMeta === 'function' ? getRoomMeta(rid) : {};
+  if (!meta || !meta.parentRoomId) return;
+  const parentTab = consoleTabs.find(t => t.type === 'warroom' && (t.roomId || 'general') === meta.parentRoomId);
+  if (parentTab) activateConsoleTab(parentTab.id);
+};
+
+window.openMergeBranchModal = async function() {
+  const branchId = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
+  const meta = typeof getRoomMeta === 'function' ? getRoomMeta(branchId) : {};
+  if (!meta || !meta.parentRoomId) {
+    if (typeof showToast === 'function') showToast('This room is not a sub-room branch.', 'info');
+    return;
+  }
+
+  const modal = document.getElementById('modal-warroom-merge-branch');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+
+  const statusMsg = document.getElementById('branch-merge-status-msg');
+  if (statusMsg) statusMsg.textContent = '';
+
+  await refreshBranchMergePreview(true);
+};
+
+window.closeMergeBranchModal = function() {
+  document.getElementById('modal-warroom-merge-branch')?.classList.add('hidden');
+};
+
+window.refreshBranchMergePreview = async function(useLlm = true) {
+  const branchId = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
+  const statsEl = document.getElementById('branch-merge-stats-text');
+  const delivEl = document.getElementById('branch-merge-deliverables-list');
+  const summaryEl = document.getElementById('branch-merge-summary-input');
+  const modeEl = document.getElementById('branch-merge-summary-mode');
+  const conflictRow = document.getElementById('branch-merge-conflict-row');
+  const srcNameEl = document.getElementById('branch-merge-source-name');
+  const parentNameEl = document.getElementById('branch-merge-parent-name');
+
+  if (statsEl) statsEl.textContent = 'Scanning deliverables & drafting executive summary...';
+  if (delivEl) delivEl.innerHTML = '<div class="p-4 text-center text-slate-500 animate-pulse">Scanning branch deliverables...</div>';
+
+  try {
+    const res = await fetch(`/api/war-room/rooms/${encodeURIComponent(branchId)}/merge-preview?use_llm=${useLlm ? 'true' : 'false'}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    cachedMergePreviewData = data;
+
+    if (srcNameEl) srcNameEl.textContent = data.branch_name || branchId;
+    if (parentNameEl) parentNameEl.textContent = data.parent_name || data.parent_id;
+
+    const delivs = Array.isArray(data.deliverables) ? data.deliverables : [];
+    const conflicts = Number(data.conflict_count || 0);
+    if (statsEl) {
+      statsEl.textContent = `${delivs.length} Deliverable${delivs.length === 1 ? '' : 's'} · 1 Executive Summary · ${conflicts} Conflict${conflicts === 1 ? '' : 's'}`;
+    }
+    if (modeEl) {
+      modeEl.textContent = data.summary_mode === 'llm' ? 'LLM Draft (editable)' : 'Deterministic Draft (editable)';
+    }
+    if (summaryEl) summaryEl.value = data.summary || '';
+    if (conflictRow) conflictRow.classList.toggle('hidden', conflicts === 0);
+
+    if (delivEl) {
+      if (delivs.length === 0) {
+        delivEl.innerHTML = '<div class="p-4 text-center text-slate-500">No files in branch deliverables/ (only Executive Summary will be merged).</div>';
+      } else {
+        delivEl.innerHTML = delivs.map(d => `
+          <label class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-white/[0.03] cursor-pointer select-none">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" value="${escRoomHtml(d.rel_path)}" checked class="branch-merge-deliv-cb accent-emerald-500 cursor-pointer shrink-0" />
+              <span class="font-mono text-[11.5px] text-slate-200 truncate">${escRoomHtml(d.rel_path)}</span>
+              ${d.conflict ? `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 shrink-0" title="Exists in parent (${escRoomHtml(d.parent_size_str)})">conflict</span>` : ''}
+            </div>
+            <span class="text-[10.5px] font-mono text-slate-500 shrink-0">${escRoomHtml(d.size_str)}</span>
+          </label>`).join('');
+      }
+    }
+  } catch (e) {
+    if (statsEl) statsEl.textContent = `Preview failed: ${e.message}`;
+    if (delivEl) delivEl.innerHTML = `<div class="p-4 text-center text-rose-400">${escRoomHtml(e.message)}</div>`;
+  }
+};
+
+window.toggleAllMergeDeliverables = function(checked) {
+  document.querySelectorAll('.branch-merge-deliv-cb').forEach(cb => { cb.checked = Boolean(checked); });
+};
+
+window.submitMergeBranchModal = async function() {
+  const branchId = (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) ? activeWarRoomId : 'general';
+  const summaryEl = document.getElementById('branch-merge-summary-input');
+  const overwriteCb = document.getElementById('branch-merge-overwrite-cb');
+  const archiveCb = document.getElementById('branch-merge-archive-cb');
+  const confirmBtn = document.getElementById('branch-merge-confirm-btn');
+  const statusMsg = document.getElementById('branch-merge-status-msg');
+
+  const summary = (summaryEl ? summaryEl.value.trim() : '');
+  if (!summary) {
+    if (statusMsg) statusMsg.textContent = 'Please provide an executive summary before merging.';
+    return;
+  }
+  const selectedDeliverables = Array.from(document.querySelectorAll('.branch-merge-deliv-cb:checked')).map(cb => cb.value);
+
+  if (confirmBtn) confirmBtn.disabled = true;
+  if (statusMsg) statusMsg.textContent = 'Merging summary & copying deliverables...';
+
+  try {
+    const res = await fetch(`/api/war-room/rooms/${encodeURIComponent(branchId)}/merge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        summary,
+        selected_deliverables: selectedDeliverables,
+        overwrite_conflicts: Boolean(overwriteCb && overwriteCb.checked),
+        auto_archive: Boolean(!archiveCb || archiveCb.checked)
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+    if (data.room && typeof syncRoomRecordFromApi === 'function') syncRoomRecordFromApi(data.room);
+    closeMergeBranchModal();
+
+    const copiedCount = Array.isArray(data.copied_files) ? data.copied_files.length : 0;
+    if (typeof showToast === 'function') {
+      showToast(`Merged into parent (${copiedCount} deliverable${copiedCount === 1 ? '' : 's'} copied).`, 'success');
+    }
+
+    // Jump operator straight to parent room to inspect the merged summary card
+    const parentTab = consoleTabs.find(t => t.type === 'warroom' && (t.roomId || 'general') === data.parent_room_id);
+    if (parentTab) {
+      activateConsoleTab(parentTab.id);
+    } else {
+      renderConsoleTabs();
+    }
+  } catch (e) {
+    if (statusMsg) statusMsg.textContent = `Merge failed: ${e.message}`;
+  } finally {
+    if (confirmBtn) confirmBtn.disabled = false;
+  }
+};
+
+// ==============================================================
+// --- BL-WAR-62: AGENT-PROPOSED BRANCH APPROVAL (HUMAN-IN-LOOP) ---
+// ==============================================================
+window.approveProposedBranch = async function(proposal, inquiryId = null, agentName = null, btnEl = null) {
+  if (!proposal || !proposal.name) return;
+  const parentId = proposal.parent_room_id || (typeof activeWarRoomId !== 'undefined' && activeWarRoomId) || 'general';
+  const prevText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Creating branch...';
+  }
+  try {
+    const res = await fetch(`/api/war-room/rooms/${encodeURIComponent(parentId)}/branch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: proposal.name,
+        topic: proposal.topic || proposal.reason || proposal.name,
+        branch_from_msg_id: proposal.branch_from_msg_id || null,
+        participants: Array.isArray(proposal.agents) && proposal.agents.length > 0 ? proposal.agents : null
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+    if (inquiryId && typeof resolveInquiry === 'function') {
+      await resolveInquiry(inquiryId, agentName || proposal.proposed_by || '');
+    }
+    const created = data.room;
+    if (created && created.id) {
+      if (typeof syncRoomRecordFromApi === 'function') syncRoomRecordFromApi(created);
+      activateConsoleTab('tab-warroom-' + created.id);
+      if (typeof showToast === 'function') {
+        showToast(`Approved & created sub-room branch "${created.name}".`, 'success');
+      }
+    }
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(`Branch creation failed: ${e.message}`, 'error');
+    else alert(`Branch creation failed: ${e.message}`);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevText || 'Approve & Create Branch';
+    }
+  }
+};
+
+window.customizeProposedBranch = async function(proposal) {
+  if (!proposal) return;
+  await openCreateBranchModal(proposal.branch_from_msg_id || null, proposal.reason || proposal.topic || '');
+  const nameInput = document.getElementById('branch-create-name-input');
+  const topicInput = document.getElementById('branch-create-topic-input');
+  if (nameInput && proposal.name) nameInput.value = proposal.name;
+  if (topicInput && (proposal.topic || proposal.reason)) topicInput.value = proposal.topic || proposal.reason;
+  if (Array.isArray(proposal.agents) && proposal.agents.length > 0) {
+    const wanted = new Set(proposal.agents.map(a => String(a).toLowerCase()));
+    document.querySelectorAll('.branch-create-cb').forEach(cb => {
+      cb.checked = wanted.has(String(cb.value || '').toLowerCase());
+    });
+    updateBranchCreateAgentCount();
+  }
+};
+
+window.approveProposedBranchByKey = function(key, btnEl = null) {
+  const payload = window._branchProposalPayloads && window._branchProposalPayloads[key];
+  if (!payload) return;
+  let matchedInqId = null;
+  if (typeof activeRoomInquiries !== 'undefined' && Array.isArray(activeRoomInquiries)) {
+    const found = activeRoomInquiries.find(i =>
+      i && i.branch_proposal && (
+        (payload.branch_from_msg_id && i.branch_proposal.branch_from_msg_id === payload.branch_from_msg_id) ||
+        String(i.branch_proposal.name || '').toLowerCase() === String(payload.name || '').toLowerCase()
+      )
+    );
+    if (found) matchedInqId = found.id;
+  }
+  approveProposedBranch(payload, matchedInqId, payload.proposed_by || null, btnEl);
+};
+
+window.customizeProposedBranchByKey = function(key) {
+  const payload = window._branchProposalPayloads && window._branchProposalPayloads[key];
+  if (!payload) return;
+  customizeProposedBranch(payload);
 };

@@ -579,7 +579,8 @@ def _run_llm_compaction_sync(
     room_id: str,
     older_messages: List[Dict[str, Any]],
     existing_summary: str,
-    user_requests: List[Dict[str, Any]]
+    user_requests: List[Dict[str, Any]],
+    focus_hint: Optional[str] = None,
 ) -> Optional[str]:
     """
     Synchronously calls the configured fast LLM provider (in a worker thread) to produce
@@ -634,9 +635,11 @@ def _run_llm_compaction_sync(
             "### 3. Settled Technical Decisions & Data Schemas\n"
             "### 4. Resolved Blockers & Pending Next Steps"
         )
+        focus_block = f"\nOperator Compaction Focus (prioritize preserving these details): {focus_hint.strip()}\n" if focus_hint and focus_hint.strip() else ""
         user_prompt = (
             f"Operator Chronological Requests:\n{reqs_txt}\n\n"
-            f"Previous Compacted Summary (if any):\n{existing_summary or '(None)'}\n\n"
+            f"Previous Compacted Summary (if any):\n{existing_summary or '(None)'}\n"
+            f"{focus_block}\n"
             f"Earlier War Room Turns to Compact:\n{transcript_chunk}\n\n"
             f"Produce the updated, consolidated 4-section Context Summary:"
         )
@@ -671,7 +674,12 @@ def _run_llm_compaction_sync(
     return None
 
 
-async def maybe_trigger_async_compaction(room_id: str, messages: List[Dict[str, Any]], force: bool = False) -> Optional[Dict[str, Any]]:
+async def maybe_trigger_async_compaction(
+    room_id: str,
+    messages: List[Dict[str, Any]],
+    force: bool = False,
+    focus_hint: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     """
     Asynchronously updates the room's <CONTEXT_SUMMARY> using the LLM compactor in a background thread
     when enough older turns have accumulated, never blocking live agent turns.
@@ -701,7 +709,8 @@ async def maybe_trigger_async_compaction(room_id: str, messages: List[Dict[str, 
                 room_id,
                 target_msgs,
                 state.get("compacted_summary", ""),
-                user_reqs
+                user_reqs,
+                focus_hint,
             )
             curr_state = load_room_context_state(room_id)
             if llm_summary:
@@ -840,11 +849,21 @@ def build_war_room_context_prompt_block(
     # -------------------------------------------------------------------------
     # Block 2: <DELIVERABLES_AND_ARTIFACTS>
     # -------------------------------------------------------------------------
-    if artifacts:
+    parent_link = get_room_sandbox_path(room_id) / "parent_sandbox"
+    parent_sandbox_hint = ""
+    if parent_link.is_symlink():
+        parent_sandbox_hint = (
+            f"- [PARENT_SANDBOX READ-ONLY] `{parent_link}` "
+            "(Sub-Room Branch: read parent deliverables/scratch here; write all new branch outputs to your own `deliverables/` or `scratch/`)\n"
+        )
+
+    if artifacts or parent_sandbox_hint:
         art_lines = [
             "<DELIVERABLES_AND_ARTIFACTS>",
             "Live Sandbox File Inventory (Auto-Scanned by NexusDesk — Do NOT guess filenames; use exact paths below):"
         ]
+        if parent_sandbox_hint:
+            art_lines.append(parent_sandbox_hint.rstrip("\n"))
         for a in artifacts:
             tag = "FOLDER" if a["category"] == "folder" else ("DELIVERABLE" if a["category"] == "deliverable" else "SCRATCH")
             schema_part = f" • {a['schema_hint']}" if a.get("schema_hint") else ""
@@ -921,12 +940,17 @@ def get_room_context_inspector_payload(room_id: str, full_messages: List[Dict[st
         save_room_context_state(room_id, state)
 
     mirror_path = sync_transcript_mirror_to_sandbox(room_id, room_jsonl_file)
+    recent_slice = substantive[-RECENT_SUBSTANTIVE_WINDOW:] if substantive else []
+    recent_chars = sum(min(len(m.get("text") or ""), PER_MESSAGE_CHAR_LIMIT) for m in recent_slice)
+    uncompacted_overflow = max(0, len(older_substantive) - int(state.get("compacted_substantive_count") or 0))
+    context_pct = min(100, int(round((recent_chars / max(1, TOTAL_RECENT_CHAR_BUDGET)) * 80 + min(20, uncompacted_overflow * 4))))
 
     return {
         "room_id": (room_id or "general").strip(),
         "pinned_notes": state.get("pinned_notes", ""),
         "compacted_summary": state.get("compacted_summary", ""),
         "compaction_mode": state.get("compaction_mode", "none"),
+        "context_pct": context_pct,
         "total_messages": len(full_messages),
         "substantive_messages": len(substantive),
         "older_compacted_count": len(older_substantive),

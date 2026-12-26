@@ -838,7 +838,7 @@ def detect_user_engines(username: str) -> Dict[str, Dict[str, Any]]:
 
 ENGINE_DEFAULTS = {
     "hermes": {"color": "#10b981", "theme": "orchestrator", "default_model": "nvidia/nemotron-3-ultra-550b-a55b"},
-    "agy": {"color": "#38bdf8", "theme": "developer", "default_model": "gemini-3.8-flash-medium"},
+    "agy": {"color": "#38bdf8", "theme": "developer", "default_model": "Gemini Helium (Medium)"},
     "claude": {"color": "#f59e0b", "theme": "developer", "default_model": "claude-sonnet-5-5"},
     "opencode": {"color": "#a855f7", "theme": "developer", "default_model": "opencode/deepseek-v4.1-flash-free"},
     "codex": {"color": "#14b8a6", "theme": "developer", "default_model": "gpt-6-luna"}
@@ -951,69 +951,94 @@ def get_agent_override_model(agent_name: Optional[str], username: Optional[str] 
     return None
 
 def normalize_agy_model_slug(raw_model: str) -> str:
+    """Maps legacy/slug Agy model IDs to exact valid `agy` CLI model display names (BL-WAR-63)."""
     if not raw_model:
-        return "gemini-3.8-flash-medium"
+        return "Gemini Helium (Medium)"
     m_str = str(raw_model).strip()
     lower = m_str.lower()
-    # Already a valid CLI slug
-    valid_prefixes = (
-        "gemini-4-neon-",
-        "gemini-4-hydrogen-",
-        "gemini-4-argon-",
-        "gemini-pro-orchestrator-",
-        "gemini-3.8-flash-",
-        "claude-opus-5-5-",
-        "claude-sonnet-5-5-",
-        "gpt-oss-",
-    )
-    if lower.startswith(valid_prefixes):
-        return lower
-    tier = "medium"
+
+    known_exact = {
+        "gemini neon (high)": "Gemini Neon (High)",
+        "gemini neon (xhigh)": "Gemini Neon (XHigh)",
+        "gemini neon (medium)": "Gemini Neon (Medium)",
+        "gemini neon (low)": "Gemini Neon (Low)",
+        "gemini carbon (medium)": "Gemini Carbon (Medium)",
+        "gemini carbon (high)": "Gemini Carbon (High)",
+        "gemini carbon (low)": "Gemini Carbon (Low)",
+        "gemini helium (high)": "Gemini Helium (High)",
+        "gemini helium (xhigh)": "Gemini Helium (XHigh)",
+        "gemini helium (medium)": "Gemini Helium (Medium)",
+        "gemini helium (low)": "Gemini Helium (Low)",
+        "gemini hydrogen (high)": "Gemini Hydrogen (High)",
+        "gemini hydrogen (xhigh)": "Gemini Hydrogen (XHigh)",
+        "gemini hydrogen (medium)": "Gemini Hydrogen (Medium)",
+        "gemini hydrogen (low)": "Gemini Hydrogen (Low)",
+        "orchestrator (neon)": "Orchestrator (Neon)",
+        "orchestrator (carbon)": "Orchestrator (Carbon)",
+        "claude opus 5.5 (low)": "Claude Opus 5.5 (Low)",
+        "claude opus 5.5 (medium)": "Claude Opus 5.5 (Medium)",
+        "claude opus 5.5 (high)": "Claude Opus 5.5 (High)",
+        "claude sonnet 5.5 (low)": "Claude Sonnet 5.5 (Low)",
+        "claude sonnet 5.5 (medium)": "Claude Sonnet 5.5 (Medium)",
+        "claude sonnet 5.5 (high)": "Claude Sonnet 5.5 (High)",
+    }
+    if lower in known_exact:
+        return known_exact[lower]
+
+    tier = "Medium"
     if "xhigh" in lower:
-        tier = "xhigh"
+        tier = "XHigh"
     elif "high" in lower:
-        tier = "high"
+        tier = "High"
     elif "low" in lower:
-        tier = "low"
+        tier = "Low"
+    tier_no_xhigh = "High" if tier == "XHigh" else tier
+
+    if "orchestrator" in lower:
+        return "Orchestrator (Carbon)" if "carbon" in lower else "Orchestrator (Neon)"
     if "neon" in lower:
-        return f"gemini-4-neon-{tier}"
+        return f"Gemini Neon ({tier})"
+    if "carbon" in lower:
+        return f"Gemini Carbon ({tier_no_xhigh})"
+    if "helium" in lower or "3.8" in lower or "flash" in lower:
+        return f"Gemini Helium ({tier})"
     if "hydrogen" in lower:
-        return f"gemini-4-hydrogen-{tier}"
-    if "4" in lower or "argon" in lower:
-        return f"gemini-4-argon-{tier}"
-    if "3.8" in lower or "flash" in lower:
-        return f"gemini-3.8-flash-{tier}"
+        return f"Gemini Hydrogen ({tier})"
+    if "argon" in lower or "gemini-4" in lower:
+        return f"Gemini Neon ({tier})"
     if "opus" in lower:
-        return f"claude-opus-5-5-{tier}"
+        return f"Claude Opus 5.5 ({tier_no_xhigh})"
     if "sonnet" in lower:
-        return f"claude-sonnet-5-5-{tier}"
+        return f"Claude Sonnet 5.5 ({tier_no_xhigh})"
     if "gpt-oss" in lower or "120b" in lower:
-        return "gpt-oss-120b-medium"
-    if lower == "gemini-3.8-flash":
-        return "gemini-3.8-flash-medium"
-    if lower in ("gemini-4.0", "gemini-4-argon"):
-        return "gemini-4-argon-medium"
+        return "Gemini Helium (Medium)"
     return m_str
 
 _ENGINE_CATALOG_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 
 ENGINE_MODEL_CATALOG_STATIC: Dict[str, List[Dict[str, str]]] = {
     "agy": [
-        {"id": "gemini-3.8-flash-medium", "label": "Gemini 3.8 Flash (Medium) — Fast & Balanced", "provider": "Google DeepMind", "badge": "DEFAULT"},
-        {"id": "gemini-3.8-flash-high", "label": "Gemini 3.8 Flash (High) — Deep Thinking", "provider": "Google DeepMind", "badge": "REASONING"},
-        {"id": "gemini-3.8-flash-low", "label": "Gemini 3.8 Flash (Low) — Ultra Low Latency", "provider": "Google DeepMind", "badge": "SPEED"},
-        {"id": "gemini-4-argon-medium", "label": "Gemini 4 Argon (Medium) — Frontier Flagship", "provider": "Google DeepMind", "badge": "FRONTIER"},
-        {"id": "gemini-4-argon-high", "label": "Gemini 4 Argon (High) — Max Reasoning", "provider": "Google DeepMind", "badge": "FRONTIER"},
-        {"id": "gemini-4-argon-low", "label": "Gemini 4 Argon (Low) — Fast Flagship", "provider": "Google DeepMind", "badge": "FAST"},
-        {"id": "gemini-4-hydrogen-medium", "label": "Gemini 4 Hydrogen (Medium)", "provider": "Google DeepMind", "badge": "FRONTIER"},
-        {"id": "gemini-4-hydrogen-high", "label": "Gemini 4 Hydrogen (High)", "provider": "Google DeepMind", "badge": "REASONING"},
-        {"id": "gemini-4-hydrogen-xhigh", "label": "Gemini 4 Hydrogen (XHigh)", "provider": "Google DeepMind", "badge": "HEAVY"},
-        {"id": "gemini-4-hydrogen-low", "label": "Gemini 4 Hydrogen (Low)", "provider": "Google DeepMind", "badge": "FAST"},
-        {"id": "claude-sonnet-5-5-medium", "label": "Claude Sonnet 5.5 (Medium via AGY)", "provider": "Anthropic (Vertex)", "badge": "CODING"},
-        {"id": "claude-sonnet-5-5-high", "label": "Claude Sonnet 5.5 (High via AGY)", "provider": "Anthropic (Vertex)", "badge": "REASONING"},
-        {"id": "claude-opus-5-5-medium", "label": "Claude Opus 5.5 (Medium via AGY)", "provider": "Anthropic (Vertex)", "badge": "HEAVY"},
-        {"id": "claude-opus-5-5-high", "label": "Claude Opus 5.5 (High via AGY)", "provider": "Anthropic (Vertex)", "badge": "HEAVY"},
-        {"id": "gpt-oss-120b-medium", "label": "GPT-OSS 120B (Medium)", "provider": "Open-Weights", "badge": "OPEN"},
+        {"id": "Gemini Helium (Medium)", "label": "Gemini Helium (Medium) — Fast & Balanced", "provider": "Google DeepMind", "badge": "DEFAULT"},
+        {"id": "Gemini Helium (High)", "label": "Gemini Helium (High) — Deep Thinking", "provider": "Google DeepMind", "badge": "REASONING"},
+        {"id": "Gemini Helium (XHigh)", "label": "Gemini Helium (XHigh) — Max Reasoning", "provider": "Google DeepMind", "badge": "HEAVY"},
+        {"id": "Gemini Helium (Low)", "label": "Gemini Helium (Low) — Ultra Low Latency", "provider": "Google DeepMind", "badge": "SPEED"},
+        {"id": "Gemini Neon (Medium)", "label": "Gemini Neon (Medium) — Frontier Flagship", "provider": "Google DeepMind", "badge": "FRONTIER"},
+        {"id": "Gemini Neon (High)", "label": "Gemini Neon (High) — Frontier Reasoning", "provider": "Google DeepMind", "badge": "FRONTIER"},
+        {"id": "Gemini Neon (XHigh)", "label": "Gemini Neon (XHigh) — Max Frontier", "provider": "Google DeepMind", "badge": "HEAVY"},
+        {"id": "Gemini Neon (Low)", "label": "Gemini Neon (Low) — Fast Frontier", "provider": "Google DeepMind", "badge": "FAST"},
+        {"id": "Gemini Carbon (Medium)", "label": "Gemini Carbon (Medium)", "provider": "Google DeepMind", "badge": "BALANCED"},
+        {"id": "Gemini Carbon (High)", "label": "Gemini Carbon (High)", "provider": "Google DeepMind", "badge": "REASONING"},
+        {"id": "Gemini Carbon (Low)", "label": "Gemini Carbon (Low)", "provider": "Google DeepMind", "badge": "SPEED"},
+        {"id": "Gemini Hydrogen (Medium)", "label": "Gemini Hydrogen (Medium)", "provider": "Google DeepMind", "badge": "FRONTIER"},
+        {"id": "Gemini Hydrogen (High)", "label": "Gemini Hydrogen (High)", "provider": "Google DeepMind", "badge": "REASONING"},
+        {"id": "Gemini Hydrogen (XHigh)", "label": "Gemini Hydrogen (XHigh)", "provider": "Google DeepMind", "badge": "HEAVY"},
+        {"id": "Gemini Hydrogen (Low)", "label": "Gemini Hydrogen (Low)", "provider": "Google DeepMind", "badge": "FAST"},
+        {"id": "Orchestrator (Neon)", "label": "Orchestrator (Neon)", "provider": "Google DeepMind", "badge": "ORCH"},
+        {"id": "Orchestrator (Carbon)", "label": "Orchestrator (Carbon)", "provider": "Google DeepMind", "badge": "ORCH"},
+        {"id": "Claude Sonnet 5.5 (Medium)", "label": "Claude Sonnet 5.5 (Medium via AGY)", "provider": "Anthropic (Vertex)", "badge": "CODING"},
+        {"id": "Claude Sonnet 5.5 (High)", "label": "Claude Sonnet 5.5 (High via AGY)", "provider": "Anthropic (Vertex)", "badge": "REASONING"},
+        {"id": "Claude Opus 5.5 (Medium)", "label": "Claude Opus 5.5 (Medium via AGY)", "provider": "Anthropic (Vertex)", "badge": "HEAVY"},
+        {"id": "Claude Opus 5.5 (High)", "label": "Claude Opus 5.5 (High via AGY)", "provider": "Anthropic (Vertex)", "badge": "HEAVY"},
     ],
     "claude": [
         {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5 — Primary Coding & Architecture", "provider": "Anthropic", "badge": "DEFAULT"},
@@ -1433,7 +1458,7 @@ def get_engine_active_model(eng_id: str, username: str, agent_name: Optional[str
                         return normalize_agy_model_slug(str(m))
             except Exception:
                 pass
-        return ENGINE_DEFAULTS.get("agy", {}).get("default_model", "gemini-3.8-flash-medium")
+        return ENGINE_DEFAULTS.get("agy", {}).get("default_model", "Gemini Helium (Medium)")
 
     elif eng_id == "opencode":
         return ENGINE_DEFAULTS.get("opencode", {}).get("default_model", "opencode/mimo-v2.6-flash-free")

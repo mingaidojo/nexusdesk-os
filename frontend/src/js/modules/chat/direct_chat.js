@@ -552,6 +552,9 @@ function renderConsoleAgentCards() {
       `;
     });
   }
+  // Keep 1-on-1 Left Rail & top breadcrumb synced with live agent list/status
+  if (typeof renderWarRoomRail === 'function') renderWarRoomRail();
+  if (typeof renderConsoleTabs === 'function') renderConsoleTabs();
 }
 
 let currentChatHistory = [];
