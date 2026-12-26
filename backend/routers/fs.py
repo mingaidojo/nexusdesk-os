@@ -30,11 +30,12 @@ ALLOWED_ROOTS = [
 
 
 def _get_allowed_roots() -> list[Path]:
+    from core.platform_compat import is_abs_path
     roots = list(ALLOWED_ROOTS)
     try:
         locs = get_workspace_locations()
         for k, v in locs.items():
-            if v and str(v).startswith("/"):
+            if v and is_abs_path(str(v)):
                 roots.append(Path(v))
     except Exception:
         pass
@@ -62,7 +63,8 @@ def validate_and_resolve_path(raw_path: str, room_id: Optional[str] = None) -> P
         clean_path = clean_path[7:]
 
     # BL-EVO-12: Automatically resolve relative deliverable/scratch paths to room sandbox
-    if not clean_path.startswith("/"):
+    from core.platform_compat import is_abs_path
+    if not is_abs_path(clean_path):
         safe_rid = re.sub(r'[^a-zA-Z0-9_\-]', '_', (room_id or "").strip()) if room_id else ""
         if safe_rid:
             candidate = (SANDBOXES_DIR / safe_rid / clean_path).resolve()
@@ -653,7 +655,8 @@ def _validate_creatable_target(folder_path: str, filename: str, room_id: Optiona
         raw_dir = str(SANDBOXES_DIR / safe_rid / "scratch")
     if raw_dir.startswith("file://"):
         raw_dir = raw_dir[7:]
-    if not raw_dir.startswith("/"):
+    from core.platform_compat import is_abs_path
+    if not is_abs_path(raw_dir):
         safe_rid = re.sub(r"[^a-zA-Z0-9_\-]", "_", (room_id or "general").strip())
         raw_dir = str(SANDBOXES_DIR / safe_rid / raw_dir)
 

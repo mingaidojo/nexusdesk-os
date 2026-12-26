@@ -8,8 +8,8 @@ Part of BL-ARCH-32 modularization.
 import asyncio
 import json
 import os
-import pwd
 import re
+from core.platform_compat import get_user_uid_gid
 import threading
 import time
 import uuid
@@ -455,7 +455,8 @@ def resolve_agent_linux_uid(agent: Optional[Dict[str, Any]]) -> Optional[int]:
         ctx = get_instance_user_context(agent.get("fleet") or get_default_instance_key())
         uname = (ctx or {}).get("user")
         if uname:
-            return pwd.getpwnam(uname).pw_uid
+            uid, _ = get_user_uid_gid(uname)
+            return uid
     except Exception:
         pass
     return None

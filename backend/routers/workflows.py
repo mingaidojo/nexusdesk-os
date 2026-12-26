@@ -184,10 +184,21 @@ async def trigger_cron_job(job_id: str, request: Request, instance: Optional[str
 
         # Otherwise run asynchronously via hermes cron run <job_id> followed by immediate tick
         async def _run():
-            cmd = f"sudo -u {ctx['user']} XDG_RUNTIME_DIR={ctx['xdg_runtime']} /usr/local/bin/hermes cron run --accept-hooks {job_id} && sudo -u {ctx['user']} XDG_RUNTIME_DIR={ctx['xdg_runtime']} /usr/local/bin/hermes cron tick --accept-hooks"
-            proc = await asyncio.create_subprocess_shell(cmd)
-            await proc.wait()
-            await broadcast_event("cron_complete", {"job_id": job_id, "name": job_name, "returncode": proc.returncode, "instance": inst_key})
+            from core.platform_compat import build_user_exec_cmd, find_executable
+            hermes_bin = find_executable("hermes", extra_candidates=[Path("/usr/local/bin/hermes")]) or "hermes"
+            env_ov = {"XDG_RUNTIME_DIR": str(ctx["xdg_runtime"])}
+            rc_final = 1
+            for sub_args in (
+                [hermes_bin, "cron", "run", "--accept-hooks", str(job_id)],
+                [hermes_bin, "cron", "tick", "--accept-hooks"],
+            ):
+                argv, p_env = build_user_exec_cmd(ctx["user"], sub_args, env_ov)
+                proc = await asyncio.create_subprocess_exec(*argv, env=p_env)
+                await proc.wait()
+                rc_final = proc.returncode or 0
+                if rc_final != 0:
+                    break
+            await broadcast_event("cron_complete", {"job_id": job_id, "name": job_name, "returncode": rc_final, "instance": inst_key})
 
         asyncio.create_task(_run())
         return {"status": "triggered", "job_id": job_id, "name": job_name, "instance": inst_key}

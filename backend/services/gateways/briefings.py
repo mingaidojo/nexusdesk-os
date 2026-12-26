@@ -184,7 +184,8 @@ def generate_global_briefing() -> str:
     import psutil
     cpu = psutil.cpu_percent(interval=0.1)
     mem = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+    from core.platform_compat import get_disk_usage_path
+    disk = psutil.disk_usage(get_disk_usage_path(DATA_DIR))
 
     rooms_file = DATA_DIR / "war_room_rooms.json"
     room_count = 0

@@ -13,6 +13,14 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+# Ensure UTF-8 stdout/stderr on Windows (prevents cp1252 crashes on emoji status prints)
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 SRC_DIR = Path(__file__).resolve().parent / "src"
 DIST_DIR = Path(__file__).resolve().parent / "dist"
 DIST_HTML = DIST_DIR / "index.html"

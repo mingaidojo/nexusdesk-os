@@ -735,18 +735,16 @@ def clear_chat_history(req: ChatClearRequest, request: Request):
     purged_sessions = []
     session_title = f"nexusdesk_{agent_name}"
     try:
-        # 1. Standard hermes prune
-        subprocess.run(
-            [
-                "sudo", "-u", ctx["user"],
-                f"XDG_RUNTIME_DIR={ctx['xdg_runtime']}",
-                "hermes", "sessions", "prune",
-                "--title", session_title,
-                "--yes"
-            ],
-            capture_output=True,
-            timeout=10
-        )
+        # 1. Standard hermes prune (cross-platform)
+        from core.platform_compat import build_user_exec_cmd, find_executable
+        hermes_bin = find_executable("hermes")
+        if hermes_bin:
+            prune_cmd, prune_env = build_user_exec_cmd(
+                ctx["user"],
+                [hermes_bin, "sessions", "prune", "--title", session_title, "--yes"],
+                {"XDG_RUNTIME_DIR": str(ctx["xdg_runtime"])},
+            )
+            subprocess.run(prune_cmd, capture_output=True, timeout=10, env=prune_env)
     except Exception:
         pass
 
@@ -754,46 +752,45 @@ def clear_chat_history(req: ChatClearRequest, request: Request):
     if getattr(req, "reset_memory", False):
         try:
             # BL-EVO-01: Increased timeout for deep audit/hard reset operations
-            # The original timeout of 5 seconds for querying and 10 seconds for deleting
-            # was insufficient for deep audit operations across multiple user contexts.
-            # Increasing to 30 seconds for query and 60 seconds for delete to
-            # gracefully handle extended execution times.
             QUERY_TIMEOUT = 30
             DELETE_TIMEOUT = 60
 
-            db_candidates = []
+            import sqlite3
+            from core.platform_compat import build_user_exec_cmd, find_executable, is_linux_multiuser
+            hermes_bin = find_executable("hermes")
+
             for inst_info in discover_instances().values():
-                cand_db = str(get_user_home_dir(inst_info["user"]) / ".hermes" / "state.db")
-                if cand_db not in db_candidates:
-                    db_candidates.append(cand_db)
-            for db in db_candidates:
-                if not Path(db).exists():
+                u = inst_info["user"]
+                cand_db = get_user_home_dir(u) / ".hermes" / "state.db"
+                if not cand_db.exists():
                     continue
-                query_cmd = [
-                    "sudo", "python3", "-c",
-                    f'''
-import sqlite3
-try:
-    conn = sqlite3.connect("{db}", timeout={QUERY_TIMEOUT})
-    c = conn.cursor()
-    rows = [r[0] for r in c.execute("SELECT id FROM sessions WHERE title LIKE ?", ("%{session_title}%",)).fetchall()]
-    print(" ".join(rows))
-except Exception:
-    pass
-'''
-                ]
-                res = subprocess.run(query_cmd, capture_output=True, text=True, timeout=QUERY_TIMEOUT)
-                sids = [s.strip() for s in res.stdout.strip().split() if s.strip()]
-                for sid in sids:
-                    del_cmd = [
-                        "sudo", "-u", u,
-                        "XDG_RUNTIME_DIR=/run/user/1001",
-                        "hermes", "sessions", "delete",
-                        "--yes", sid
-                    ]
-                    del_res = subprocess.run(del_cmd, capture_output=True, text=True, timeout=DELETE_TIMEOUT)
-                    if del_res.returncode == 0:
-                        purged_sessions.append(f"{u}:{sid}")
+                sids = []
+                try:
+                    conn = sqlite3.connect(str(cand_db), timeout=QUERY_TIMEOUT)
+                    c = conn.cursor()
+                    sids = [r[0] for r in c.execute("SELECT id FROM sessions WHERE title LIKE ?", (f"%{session_title}%",)).fetchall()]
+                    conn.close()
+                except PermissionError:
+                    if is_linux_multiuser():
+                        query_cmd = [
+                            "sudo", "-n", "python3", "-c",
+                            f"import sqlite3; conn=sqlite3.connect({str(cand_db)!r}, timeout={QUERY_TIMEOUT}); "
+                            f"print(' '.join(r[0] for r in conn.execute('SELECT id FROM sessions WHERE title LIKE ?', ({f'%{session_title}%'!r},)).fetchall()))"
+                        ]
+                        res = subprocess.run(query_cmd, capture_output=True, text=True, timeout=QUERY_TIMEOUT)
+                        sids = [s.strip() for s in res.stdout.strip().split() if s.strip()]
+                except Exception:
+                    pass
+                if hermes_bin:
+                    for sid in sids:
+                        del_cmd, del_env = build_user_exec_cmd(
+                            u,
+                            [hermes_bin, "sessions", "delete", "--yes", sid],
+                            {"XDG_RUNTIME_DIR": str(ctx["xdg_runtime"])},
+                        )
+                        del_res = subprocess.run(del_cmd, capture_output=True, text=True, timeout=DELETE_TIMEOUT, env=del_env)
+                        if del_res.returncode == 0:
+                            purged_sessions.append(f"{u}:{sid}")
         except Exception as e:
             print(f"[CHAT] Error hard purging session for {agent_name}: {e}")
 
@@ -1047,7 +1044,8 @@ async def chat_with_agent(req: ChatRequest, request: Request):
         om_recip = (om.group(2) or "").strip() or None
         om_file = (om.group(3) or "").strip() or None
         om_body = om.group(4).strip()
-        if not om_file and om_body.startswith("/") and os.path.isfile(om_body.split("\n")[0].strip()):
+        from core.platform_compat import is_abs_path
+        if not om_file and is_abs_path(om_body.split("\n")[0].strip()) and os.path.isfile(om_body.split("\n")[0].strip()):
             lines = om_body.split("\n")
             om_file = lines[0].strip()
             om_body = "\n".join(lines[1:]).strip()

@@ -219,6 +219,8 @@ async def _exec_run_bash(
     env.update({k: str(v) for k, v in (extra_env or {}).items()})
     env["PYTHONUNBUFFERED"] = "1"
 
+    from core.platform_compat import IS_WINDOWS, subprocess_new_group_kwargs, terminate_process_tree
+
     if sandbox_mode == "docker" and shutil.which("docker"):
         docker_cmd = [
             "docker", "run", "--rm",
@@ -234,28 +236,23 @@ async def _exec_run_bash(
             *docker_cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            start_new_session=True,
+            **subprocess_new_group_kwargs(),
         )
     else:
+        shell_cmd = cmd_str if IS_WINDOWS else f"umask 000 && {cmd_str}"
         proc = await asyncio.create_subprocess_shell(
-            f"umask 000 && {cmd_str}",
+            shell_cmd,
             cwd=workspace_dir,
             env=env,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            start_new_session=True,
+            **subprocess_new_group_kwargs(),
         )
 
     try:
         stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except asyncio.TimeoutError:
-        try:
-            os.killpg(os.getpgid(proc.pid), 9)
-        except Exception:
-            try:
-                proc.kill()
-            except Exception:
-                pass
+        terminate_process_tree(proc, force=True)
         return f"ERROR: Command timed out after {timeout}s: {cmd_str[:160]}"
 
     out = stdout_b.decode("utf-8", errors="replace").strip()

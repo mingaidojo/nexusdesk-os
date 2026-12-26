@@ -351,7 +351,8 @@ async def _process_agent_outbound_messages(
         om_file = (om.group(3) or "").strip() or None
         om_body = om.group(4).strip()
 
-        if not om_file and om_body.startswith("/") and os.path.isfile(om_body.split("\n")[0].strip()):
+        from core.platform_compat import is_abs_path
+        if not om_file and is_abs_path(om_body.split("\n")[0].strip()) and os.path.isfile(om_body.split("\n")[0].strip()):
             lines = om_body.split("\n")
             om_file = lines[0].strip()
             om_body = "\n".join(lines[1:]).strip()

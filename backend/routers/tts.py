@@ -167,12 +167,13 @@ def ensure_kokoro_worker_running() -> None:
         runtime_tmp.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         env["TMPDIR"] = str(runtime_tmp)
+        from core.platform_compat import subprocess_detached_kwargs
         _KOKORO_WORKER_PROC = subprocess.Popen(
             [sys.executable, str(worker_script)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             env=env,
-            start_new_session=True,
+            **subprocess_detached_kwargs(),
         )
         for _ in range(30):
             if _kokoro_worker_healthy(timeout=0.5):

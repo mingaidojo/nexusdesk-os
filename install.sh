@@ -15,8 +15,14 @@ DEFAULT_PORT="${NEXUSDESK_PORT:-9200}"
 MODE="single"
 ACTION="install"
 PURGE=0
+NO_SERVICE=0
 CUSTOM_DIR=""
 PORT="$DEFAULT_PORT"
+OS_UNAME="$(uname -s 2>/dev/null || echo Linux)"
+IS_MACOS=0
+[ "$OS_UNAME" = "Darwin" ] && IS_MACOS=1
+LAUNCHD_LABEL="com.nexusdesk.os"
+LAUNCHD_PLIST="$HOME/Library/LaunchAgents/${LAUNCHD_LABEL}.plist"
 
 GREEN='\033[0;32m'
 CYAN='\033[0;36m'
@@ -38,6 +44,7 @@ Usage:
 
 Options:
   --multi-user        Install as system-wide multi-fleet daemon (/etc/systemd/system/nexusdesk.service, requires sudo)
+  --no-service        Set up .venv, .env, and frontend bundle only (used by start.command)
   --port <PORT>       Listening port (default: 9200)
   --dir <PATH>        Installation directory (default: current repo or $HOME/nexusdesk-os)
   --update            Pull latest code, refresh dependencies, rebuild frontend, and restart
@@ -51,6 +58,7 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --multi-user) MODE="multi" ;;
+    --no-service) NO_SERVICE=1 ;;
     --update)     ACTION="update" ;;
     --status)     ACTION="status" ;;
     --uninstall)  ACTION="uninstall" ;;
@@ -86,6 +94,43 @@ has_systemd_user() {
   command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1
 }
 
+write_launchd_plist() {
+  local py_bin="$1"
+  mkdir -p "$(dirname "$LAUNCHD_PLIST")"
+  cat > "$LAUNCHD_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${LAUNCHD_LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${py_bin}</string>
+    <string>${INSTALL_DIR}/backend/server.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>${INSTALL_DIR}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+    <key>NEXUSDESK_SINGLE_USER</key>
+    <string>true</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>${INSTALL_DIR}/nexusdesk.log</string>
+  <key>StandardErrorPath</key>
+  <string>${INSTALL_DIR}/nexusdesk.log</string>
+</dict>
+</plist>
+PLIST
+}
+
 render_unit_template() {
   local tpl="$1"
   local dest="$2"
@@ -116,6 +161,10 @@ do_status() {
     echo "Systemd     : $(systemctl is-active "$SERVICE_NAME" 2>/dev/null || echo inactive)"
   elif [ -f "$USER_UNIT_FILE" ] && has_systemd_user; then
     echo "Systemd User: $(systemctl --user is-active "$SERVICE_NAME" 2>/dev/null || echo inactive)"
+  elif [ "$IS_MACOS" -eq 1 ] && [ -f "$LAUNCHD_PLIST" ]; then
+    local ld_state
+    ld_state="$(launchctl list "$LAUNCHD_LABEL" >/dev/null 2>&1 && echo active || echo inactive)"
+    echo "LaunchAgent : $ld_state ($LAUNCHD_PLIST)"
   else
     local pid
     pid="$(pgrep -f "$INSTALL_DIR/backend/server.py" | head -n 1 || true)"
@@ -152,6 +201,11 @@ do_uninstall() {
     rm -f "$USER_UNIT_FILE"
     log_ok "Removed user unit $USER_UNIT_FILE"
   fi
+  if [ "$IS_MACOS" -eq 1 ] && [ -f "$LAUNCHD_PLIST" ]; then
+    launchctl unload "$LAUNCHD_PLIST" 2>/dev/null || true
+    rm -f "$LAUNCHD_PLIST"
+    log_ok "Removed macOS LaunchAgent $LAUNCHD_PLIST"
+  fi
   pkill -f "$INSTALL_DIR/backend/server.py" 2>/dev/null || true
   if [ "$PURGE" -eq 1 ]; then
     rm -rf "$INSTALL_DIR/.venv"
@@ -178,6 +232,10 @@ do_update() {
   elif [ -f "$USER_UNIT_FILE" ] && has_systemd_user; then
     systemctl --user restart "$SERVICE_NAME"
     log_ok "Updated and restarted user service $SERVICE_NAME."
+  elif [ "$IS_MACOS" -eq 1 ] && [ -f "$LAUNCHD_PLIST" ]; then
+    launchctl unload "$LAUNCHD_PLIST" 2>/dev/null || true
+    launchctl load "$LAUNCHD_PLIST"
+    log_ok "Updated and restarted macOS LaunchAgent ($LAUNCHD_LABEL)."
   else
     "$INSTALL_DIR/manage.sh" bg-run
     log_ok "Updated and restarted background process."
@@ -185,6 +243,10 @@ do_update() {
 }
 
 do_install() {
+  if [ "$IS_MACOS" -eq 1 ] && [ "$MODE" = "multi" ]; then
+    log_warn "Multi-user systemd mode is Linux-only; using single-user macOS mode."
+    MODE="single"
+  fi
   if [ "$MODE" = "multi" ] && [ "$(id -u)" -ne 0 ]; then
     log_err "Multi-user mode requires root. Re-run with: sudo $0 --multi-user"
     exit 1
@@ -199,7 +261,7 @@ do_install() {
   fi
 
   cd "$INSTALL_DIR"
-  chmod +x "$INSTALL_DIR/manage.sh" "$INSTALL_DIR/install.sh" 2>/dev/null || true
+  chmod +x "$INSTALL_DIR/manage.sh" "$INSTALL_DIR/install.sh" "$INSTALL_DIR/start.command" 2>/dev/null || true
 
   if [ ! -d "$INSTALL_DIR/.venv" ]; then
     log_info "Creating isolated Python virtual environment (.venv)..."
@@ -236,6 +298,11 @@ do_install() {
   log_info "Compiling zero-dependency frontend bundle..."
   "$py_bin" "$INSTALL_DIR/frontend/build.py"
 
+  if [ "$NO_SERVICE" -eq 1 ]; then
+    log_ok "Dependencies and frontend bundle ready."
+    return 0
+  fi
+
   if [ "$MODE" = "multi" ]; then
     local tpl="$INSTALL_DIR/scripts/nexusdesk-system.service.tpl"
     if [ -f "$tpl" ]; then
@@ -246,6 +313,12 @@ do_install() {
     else
       log_warn "Systemd template not found at $tpl — start manually via ./manage.sh bg-run"
     fi
+  elif [ "$IS_MACOS" -eq 1 ]; then
+    write_launchd_plist "$py_bin"
+    launchctl unload "$LAUNCHD_PLIST" 2>/dev/null || true
+    launchctl load "$LAUNCHD_PLIST"
+    log_ok "macOS LaunchAgent enabled and started (${LAUNCHD_LABEL})."
+    log_info "Tip: You can also launch anytime by double-clicking start.command."
   else
     local tpl="$INSTALL_DIR/scripts/nexusdesk-user.service.tpl"
     if [ -f "$tpl" ] && has_systemd_user; then
@@ -260,6 +333,10 @@ do_install() {
   fi
 
   log_ok "NexusDesk OS is ready at http://127.0.0.1:${PORT}"
+  if [ "$IS_MACOS" -eq 1 ] && [ -t 1 ] && command -v open >/dev/null 2>&1; then
+    sleep 1
+    open "http://127.0.0.1:${PORT}" >/dev/null 2>&1 || true
+  fi
 }
 
 case "$ACTION" in

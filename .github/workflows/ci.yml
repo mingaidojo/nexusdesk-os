@@ -1,0 +1,129 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-test:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build frontend bundle
+        run: python frontend/build.py
+
+      - name: Syntax-check backend and nexus_cli Python modules
+        shell: python
+        run: |
+          import pathlib, py_compile
+          checked = 0
+          for root_name in ("backend", "nexus_cli"):
+              root = pathlib.Path(root_name)
+              if not root.exists():
+                  continue
+              for fp in root.rglob("*.py"):
+                  parts = set(fp.parts)
+                  if "data" in parts or "__pycache__" in parts or ".venv" in parts:
+                      continue
+                  py_compile.compile(str(fp), doraise=True)
+                  checked += 1
+          print(f"py_compile OK ({checked} files)")
+
+      - name: Run cross-platform unit tests
+        run: python -m unittest backend/tests/test_platform_compat.py -v
+
+      - name: Boot server and smoke-test /api/system & /api/version
+        shell: python
+        env:
+          NEXUSDESK_HOST: 127.0.0.1
+          NEXUSDESK_PORT: "19200"
+          NEXUSDESK_AUTH_ENABLED: "false"
+          NEXUSDESK_SINGLE_USER: "true"
+          PYTHONUNBUFFERED: "1"
+        run: |
+          import json, os, subprocess, sys, time, urllib.request
+          from pathlib import Path
+
+          sys.path.insert(0, str(Path("backend").resolve()))
+          from core.platform_compat import (
+              get_os_name,
+              subprocess_new_group_kwargs,
+              terminate_process_tree,
+          )
+
+          env = os.environ.copy()
+          proc = subprocess.Popen(
+              [sys.executable, "backend/server.py"],
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              env=env,
+              **subprocess_new_group_kwargs(),
+          )
+
+          try:
+              expected_os = get_os_name()
+              sys_data = None
+              ver_data = None
+              for _ in range(40):
+                  if proc.poll() is not None:
+                      out = (proc.stdout.read() or b"").decode("utf-8", errors="replace")
+                      raise RuntimeError(f"Server exited early (rc={proc.returncode}):\n{out}")
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:19200/api/system", timeout=2) as r:
+                          if r.status == 200:
+                              sys_data = json.loads(r.read().decode("utf-8"))
+                      with urllib.request.urlopen("http://127.0.0.1:19200/api/version", timeout=2) as r:
+                          if r.status == 200:
+                              ver_data = json.loads(r.read().decode("utf-8"))
+                      if sys_data and ver_data:
+                          break
+                  except Exception:
+                      time.sleep(0.5)
+
+              if not sys_data or not ver_data:
+                  terminate_process_tree(proc, force=True)
+                  out = (proc.stdout.read() or b"").decode("utf-8", errors="replace")
+                  raise RuntimeError(f"Timed out waiting for NexusDesk health endpoints.\n{out}")
+
+              print("GET /api/system:", json.dumps(sys_data))
+              print("GET /api/version:", json.dumps(ver_data))
+              assert sys_data.get("platform") == expected_os, (
+                  f"Expected platform={expected_os}, got {sys_data.get('platform')}"
+              )
+              if expected_os in ("windows", "macos"):
+                  assert sys_data.get("multi_user_mode") is False, "Desktop OS must run in single-user mode"
+              print(f"Smoke test PASSED on {expected_os}")
+          finally:
+              terminate_process_tree(proc, force=False)
+              try:
+                  proc.wait(timeout=5)
+              except Exception:
+                  terminate_process_tree(proc, force=True)

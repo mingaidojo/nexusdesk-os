@@ -35,6 +35,20 @@ from core.config import (
 
 BACKGROUND_TASKS_FILE = DATA_DIR / "war_room_bg_tasks.json"
 WAR_ROOM_SANDBOX_SETTINGS_FILE = DATA_DIR / "war_room_sandbox_settings.json"
+from core.platform_compat import (
+    IS_LINUX,
+    IS_WINDOWS,
+    build_shell_exec_argv,
+    build_user_exec_cmd,
+    get_username_by_uid,
+    is_abs_path,
+    is_linux_multiuser,
+    is_pid_running,
+    is_protected_system_dir,
+    subprocess_new_group_kwargs,
+    terminate_process_tree,
+)
+
 SANDBOX_BASE = SANDBOXES_DIR
 
 DEFAULT_ROOM_SANDBOX_SETTINGS: Dict[str, Any] = {
@@ -48,33 +62,21 @@ ACTIVE_BG_TASK_PROCS: Dict[str, Any] = {}  # task_id -> asyncio.subprocess.Proce
 ADOPTED_BG_WATCHERS: Dict[str, asyncio.Task] = {}  # task_id -> asyncio.Task
 
 def _kill_bg_proc(proc: Any) -> bool:
-    """Safely terminates a background task process and its process group."""
+    """Safely terminates a background task process and its process tree (cross-platform)."""
     if not proc or proc.returncode is not None:
         return False
-    try:
-        os.killpg(os.getpgid(proc.pid), 15)
-    except Exception:
-        try:
-            proc.terminate()
-        except Exception:
-            pass
+    terminate_process_tree(proc, force=False)
     try:
         def _force(p):
             if p.returncode is None:
-                try:
-                    os.killpg(os.getpgid(p.pid), 9)
-                except Exception:
-                    try:
-                        p.kill()
-                    except Exception:
-                        pass
+                terminate_process_tree(p, force=True)
         asyncio.get_running_loop().call_later(2.0, _force, proc)
     except Exception:
         pass
     return True
 
 async def cancel_room_background_task(room_id: str, task_id: str) -> Dict[str, Any]:
-    """Cancels a running background task, terminates its subprocess group (or adopted PID), and updates state."""
+    """Cancels a running background task, terminates its subprocess tree (or adopted PID), and updates state."""
     rid = (room_id or "general").strip()
     proc = ACTIVE_BG_TASK_PROCS.pop(task_id, None)
     if proc:
@@ -89,11 +91,8 @@ async def cancel_room_background_task(room_id: str, task_id: str) -> Dict[str, A
         if raw_pid and not proc:
             try:
                 pid_int = int(raw_pid)
-                if os.path.exists(f"/proc/{pid_int}"):
-                    try:
-                        os.killpg(os.getpgid(pid_int), 15)
-                    except Exception:
-                        os.kill(pid_int, 15)
+                if is_pid_running(pid_int):
+                    terminate_process_tree(pid_int, force=False)
             except Exception:
                 pass
         target["status"] = "cancelled"
@@ -366,7 +365,7 @@ def get_room_sandbox_path(room_id: str) -> Path:
     rid = (room_id or "general").strip()
     cfg = get_room_sandbox_settings(rid)
     custom_p = str(cfg.get("custom_path") or "").strip()
-    if custom_p and custom_p.startswith("/") and ".." not in Path(custom_p).parts:
+    if custom_p and is_abs_path(custom_p) and ".." not in Path(custom_p).parts:
         s_path = Path(custom_p)
     else:
         locs = get_workspace_locations()
@@ -453,11 +452,10 @@ def save_room_sandbox_settings(
     if "custom_path" in updates:
         cp = str(updates.get("custom_path") or "").strip()
         if cp:
-            if not cp.startswith("/") or ".." in Path(cp).parts:
+            if not is_abs_path(cp) or ".." in Path(cp).parts:
                 raise ValueError("custom_path must be an absolute path without '..'")
-            norm = str(Path(cp).resolve())
-            if norm in ("/", "/etc", "/bin", "/sbin", "/usr", "/var", "/proc", "/sys", "/dev", "/boot"):
-                raise ValueError(f"custom_path cannot point to protected system directory {norm}")
+            if is_protected_system_dir(cp):
+                raise ValueError(f"custom_path cannot point to protected system directory {cp}")
         new_cfg["custom_path"] = cp
 
     if "quota_mb" in updates:
@@ -1048,22 +1046,24 @@ async def launch_two_phase_background_task(
                 pass
 
             if command and command.strip():
-                # Enforce umask 000 + low CPU/IO priority (nice 15, ionice idle) so heavy background jobs
-                # never starve NexusDesk UI or interactive War Room agent turns
-                shared_cmd = f"umask 000 && {command}"
+                bg_env_overrides = {
+                    "PYTHONUNBUFFERED": "1",
+                    "WARROOM_SANDBOX": str(s_path),
+                    "WARROOM_SCRATCH": str(scratch_dir),
+                    "WARROOM_DELIVERABLES": str(deliverables_dir),
+                }
+                shell_argv = build_shell_exec_argv(command, use_umask=not IS_WINDOWS)
+                if IS_LINUX and shutil.which("nice") and shutil.which("ionice"):
+                    shell_argv = ["nice", "-n", "15", "ionice", "-c", "3"] + shell_argv
+                bg_argv, bg_env = build_user_exec_cmd(ctx["user"], shell_argv, bg_env_overrides)
                 log_fd = open(log_path, "a", encoding="utf-8", buffering=1)
                 proc = await asyncio.create_subprocess_exec(
-                    "sudo", "-u", ctx["user"], "-H",
-                    "PYTHONUNBUFFERED=1",
-                    f"WARROOM_SANDBOX={s_path}",
-                    f"WARROOM_SCRATCH={scratch_dir}",
-                    f"WARROOM_DELIVERABLES={deliverables_dir}",
-                    "nice", "-n", "15", "ionice", "-c", "3",
-                    "bash", "-c", shared_cmd,
+                    *bg_argv,
                     stdout=log_fd,
                     stderr=log_fd,
                     cwd=ws_dir,
-                    start_new_session=True
+                    env=bg_env,
+                    **subprocess_new_group_kwargs(),
                 )
                 ACTIVE_BG_TASK_PROCS[task_id] = proc
                 task_rec["pid"] = proc.pid
@@ -1718,18 +1718,7 @@ async def _monitor_adopted_bg_process(rid: str, task_rec: Dict[str, Any]) -> Non
     last_reported = ""
 
     try:
-        while os.path.exists(f"/proc/{pid}"):
-            # Check zombie state ('Z') in /proc/<pid>/stat
-            try:
-                stat_txt = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
-                rparen = stat_txt.rfind(")")
-                if rparen != -1:
-                    state_char = stat_txt[rparen + 2:rparen + 3]
-                    if state_char == "Z":
-                        break
-            except Exception:
-                break
-
+        while is_pid_running(pid):
             elapsed_now = round(time.time() - start_t, 1)
             latest_line = ""
             if log_path.exists() and log_path.is_file():
@@ -1943,8 +1932,6 @@ def discover_and_adopt_sandbox_bg_processes_sync(
     (e.g., via `nohup python3 -u .../scratch/script.py > .../scratch/job.log 2>&1 &`),
     adopts them into `war_room_bg_tasks.json`, and reconciles stale 'running' records whose PID exited.
     """
-    import pwd
-
     rid = (room_id or "general").strip()
     s_path = str(SANDBOX_BASE / rid)
     scratch_path = Path(s_path) / "scratch"
@@ -1959,7 +1946,7 @@ def discover_and_adopt_sandbox_bg_processes_sync(
             tid = t.get("id")
             if t_pid:
                 t_pid_int = int(t_pid)
-                if os.path.exists(f"/proc/{t_pid_int}"):
+                if is_pid_running(t_pid_int):
                     tracked_pids.add(t_pid_int)
                     # Refresh latest_progress from log file on read
                     lp = Path(t.get("log_file") or "")
@@ -1994,6 +1981,9 @@ def discover_and_adopt_sandbox_bg_processes_sync(
         st = load_bg_tasks_state()
         st[rid] = tasks[-50:]
         save_bg_tasks_state(st)
+
+    if not IS_LINUX or not Path("/proc").is_dir():
+        return tasks
 
     # Collect active interactive CLI turn PIDs + build /proc ppid map so we never adopt a live Swarm peer's child process
     active_cli_pids: set = set()
@@ -2073,10 +2063,7 @@ def discover_and_adopt_sandbox_bg_processes_sync(
 
             # Determine process owner and start time
             st_info = proc_dir.stat()
-            try:
-                os_user = pwd.getpwuid(st_info.st_uid).pw_name
-            except Exception:
-                os_user = ""
+            os_user = get_username_by_uid(st_info.st_uid) or ""
             created_at = float(st_info.st_mtime)
 
             # Determine log file

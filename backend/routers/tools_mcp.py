@@ -120,9 +120,10 @@ def toggle_agent_tool(req: ToolToggleRequest, request: Request):
 
 @router.get("/api/mcp")
 def get_mcp_overview(request: Request, instance: Optional[str] = Query(None)):
+    from core.config import get_user_home_dir
     inst_key = resolve_instance_key(request, instance)
     ctx = get_instance_user_context(inst_key)
-    user_home = Path(f"/home/{ctx['user']}")
+    user_home = get_user_home_dir(ctx["user"])
     
     servers = {}
     

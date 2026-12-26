@@ -3,12 +3,28 @@ import secrets
 from pathlib import Path
 from typing import Tuple, List, Dict, Any, Optional
 import shutil
-import pwd
 import json
 import time
 import subprocess
 import re
 from fastapi import WebSocket, Request
+
+from core.platform_compat import (
+    IS_LINUX,
+    IS_MACOS,
+    IS_WINDOWS,
+    find_executable,
+    get_current_username,
+    get_home_dir,
+    get_user_uid_gid,
+    get_xdg_runtime_dir,
+    is_abs_path,
+    is_linux_multiuser,
+    is_root,
+    iter_system_users,
+    safe_chmod,
+    safe_chown,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -77,9 +93,10 @@ def resolve_shared_root() -> Path:
         except Exception:
             pass
         return p
-    host_shared = Path("/home") / "nexus_shared"
-    if host_shared.is_dir() and (os.geteuid() == 0 or os.access(host_shared, os.W_OK)):
-        return host_shared
+    if IS_LINUX:
+        host_shared = Path("/home") / "nexus_shared"
+        if host_shared.is_dir() and (is_root() or os.access(host_shared, os.W_OK)):
+            return host_shared
     fallback = DATA_DIR / "shared"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
@@ -147,7 +164,7 @@ def get_workspace_locations() -> Dict[str, str]:
             if isinstance(raw, dict):
                 for k in DEFAULT_WORKSPACE_LOCATIONS:
                     val = str(raw.get(k, "") or "").strip()
-                    if val and val.startswith("/"):
+                    if val and is_abs_path(val):
                         cfg[k] = val
     except Exception:
         pass
@@ -513,21 +530,13 @@ AGENT_SUBPROCESS_TIMEOUT = int(os.environ.get("AGENT_SUBPROCESS_TIMEOUT", 3600))
 
 
 def get_current_os_user() -> str:
-    """Return the Linux/POSIX username running this NexusDesk process."""
-    try:
-        return pwd.getpwuid(os.getuid()).pw_name
-    except Exception:
-        return os.environ.get("USER") or "root"
+    """Return the active OS username running this NexusDesk process (Linux, macOS, Windows)."""
+    return get_current_username()
 
 
 def get_user_home_dir(username: str) -> Path:
-    """Resolve the home directory of a POSIX username via passwd, falling back to /home/<user>."""
-    if not username:
-        return Path.home()
-    try:
-        return Path(pwd.getpwnam(username).pw_dir)
-    except KeyError:
-        return Path("/home") / username
+    """Resolve the home directory of an OS username cross-platform."""
+    return get_home_dir(username)
 
 
 def load_fleet_profiles() -> Dict[str, Any]:
@@ -560,18 +569,19 @@ BASE_INSTANCES = {
 
 def _iter_host_candidate_users(preferred_user: Optional[str] = None) -> List[str]:
     """Return ordered list of real OS usernames to inspect for locally installed CLI engines."""
+    if not is_linux_multiuser():
+        return [_CURRENT_USER]
+
     ordered: List[str] = []
     seen: set = set()
+    sys_users = dict(iter_system_users(min_uid=1000))
 
     def _add(uname: Optional[str]):
         u = (uname or "").strip()
         if not u or u in seen or u == "nobody":
             return
-        try:
-            pw = pwd.getpwnam(u)
-            if not Path(pw.pw_dir).is_dir():
-                return
-        except KeyError:
+        hdir = sys_users.get(u) or get_home_dir(u)
+        if not hdir.is_dir():
             return
         seen.add(u)
         ordered.append(u)
@@ -583,15 +593,9 @@ def _iter_host_candidate_users(preferred_user: Optional[str] = None) -> List[str
         _add(fk)
     if _CURRENT_USER != "root":
         _add(_CURRENT_USER)
-    try:
-        for entry in sorted(pwd.getpwall(), key=lambda e: e.pw_uid):
-            if entry.pw_uid < 1000 or entry.pw_name == "nobody":
-                continue
-            if Path(entry.pw_dir).is_dir():
-                _add(entry.pw_name)
-    except Exception:
-        pass
-    return ordered
+    for uname in sys_users.keys():
+        _add(uname)
+    return ordered or [_CURRENT_USER]
 
 
 def _engine_user_binary_candidates(engine: str, user_home: Path) -> List[Path]:
@@ -705,6 +709,8 @@ def safe_path_exists(p: Any) -> bool:
     try:
         return path_obj.exists()
     except PermissionError:
+        if not is_linux_multiuser():
+            return False
         try:
             parts = path_obj.parts
             target_user = parts[2] if len(parts) > 2 and parts[1] == "home" else None
@@ -1092,7 +1098,7 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
         try:
             cmd = (
                 ["su", "-", agy_user, "-c", f"{agy_bin_str} models"]
-                if (os.geteuid() == 0 and agy_user and agy_user != "root")
+                if (is_linux_multiuser() and is_root() and agy_user and agy_user != "root")
                 else [agy_bin_str, "models"]
             )
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
@@ -1126,7 +1132,7 @@ def get_engine_models_catalog(force_refresh: bool = False) -> Dict[str, Any]:
         try:
             cmd = (
                 ["su", "-", oc_user, "-c", f"{oc_bin_str} models"]
-                if (os.geteuid() == 0 and oc_user and oc_user != "root")
+                if (is_linux_multiuser() and is_root() and oc_user and oc_user != "root")
                 else [oc_bin_str, "models"]
             )
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
@@ -1552,12 +1558,8 @@ def discover_instances() -> Dict[str, Dict[str, Any]]:
             _register_user_fleet(fk, hdir, custom_meta=fleet_meta.get(fk))
 
     try:
-        for entry in pwd.getpwall():
-            uname = entry.pw_name
-            if entry.pw_uid < 1000 or uname == "nobody" or uname in instances:
-                continue
-            home_dir = Path(entry.pw_dir)
-            if not home_dir.is_dir():
+        for uname, home_dir in iter_system_users(min_uid=1000):
+            if uname in instances or not home_dir.is_dir():
                 continue
 
             has_hermes = safe_path_exists(home_dir / ".hermes")
@@ -1616,14 +1618,8 @@ def get_instance_user_context(inst_key: Optional[str] = None, all_instances: Opt
         inst_key = get_default_instance_key(all_instances)
     inst = all_instances[inst_key]
     user = inst["user"]
-    try:
-        pw = pwd.getpwnam(user)
-        uid = pw.pw_uid
-        gid = pw.pw_gid
-    except KeyError:
-        uid, gid = os.getuid(), os.getgid()
-
-    xdg_runtime = f"/run/user/{uid}" if Path(f"/run/user/{uid}").exists() else "/tmp"
+    uid, gid = get_user_uid_gid(user)
+    xdg_runtime = get_xdg_runtime_dir(uid)
 
     return {
         "key": inst_key,

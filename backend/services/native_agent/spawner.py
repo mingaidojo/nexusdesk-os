@@ -212,6 +212,9 @@ def _safe_read_file_text(path: Path) -> str:
         pass
     except Exception:
         return ""
+    from core.platform_compat import is_linux_multiuser
+    if not is_linux_multiuser():
+        return ""
     try:
         res = subprocess.run(
             ["sudo", "-n", "cat", str(path)],

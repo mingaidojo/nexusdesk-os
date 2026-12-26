@@ -33,10 +33,12 @@ def safe_read_yaml_file(path: Path, user: Optional[str] = None) -> dict:
             with open(path, "r", encoding="utf-8") as f:
                 return yaml.safe_load(f) or {}
     except PermissionError:
-        cmd = ["sudo", "cat", str(path)]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=1.5)
-        if res.returncode == 0 and res.stdout.strip():
-            return yaml.safe_load(res.stdout) or {}
+        from core.platform_compat import is_linux_multiuser
+        if is_linux_multiuser():
+            cmd = ["sudo", "-n", "cat", str(path)]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=1.5)
+            if res.returncode == 0 and res.stdout.strip():
+                return yaml.safe_load(res.stdout) or {}
     except Exception:
         pass
     return {}

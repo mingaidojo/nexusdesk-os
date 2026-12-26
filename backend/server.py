@@ -4,10 +4,25 @@ from pathlib import Path
 from typing import Optional
 from contextlib import asynccontextmanager
 
+# Ensure UTF-8 stdout/stderr on Windows (prevents cp1252 crashes on emoji log banners)
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 # Auto-relaunch using local .venv if present and not already active
 _ROOT_DIR = Path(__file__).resolve().parent.parent
-_VENV_PY = _ROOT_DIR / ".venv" / "bin" / "python"
+_VENV_PY = (
+    _ROOT_DIR / ".venv" / "Scripts" / "python.exe"
+    if (sys.platform.startswith("win") or os.name == "nt")
+    else _ROOT_DIR / ".venv" / "bin" / "python"
+)
 if _VENV_PY.is_file() and Path(sys.prefix).resolve() != (_ROOT_DIR / ".venv").resolve():
+    if sys.platform.startswith("win") or os.name == "nt":
+        import subprocess
+        raise SystemExit(subprocess.call([str(_VENV_PY), *sys.argv]))
     os.execv(str(_VENV_PY), [str(_VENV_PY), *sys.argv])
 
 from fastapi import FastAPI, Request, status

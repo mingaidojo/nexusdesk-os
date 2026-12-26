@@ -11,8 +11,8 @@ import asyncio
 import csv
 import json
 import os
-import pwd
 import re
+from core.platform_compat import get_username_by_uid
 import time
 import urllib.request
 from pathlib import Path
@@ -452,9 +452,12 @@ def scan_room_artifacts_registry(room_id: str = "general", messages: Optional[Li
                 owner_handle = uid_cache[st.st_uid]
             else:
                 try:
-                    pw_name = pwd.getpwuid(st.st_uid).pw_name
-                    user_map = LINUX_USER_TO_AGENT or _build_linux_user_to_agent_map()
-                    owner_handle = user_map.get(pw_name, pw_name)
+                    pw_name = get_username_by_uid(st.st_uid)
+                    if pw_name:
+                        user_map = LINUX_USER_TO_AGENT or _build_linux_user_to_agent_map()
+                        owner_handle = user_map.get(pw_name, pw_name)
+                    else:
+                        owner_handle = "agent"
                 except Exception:
                     owner_handle = "agent"
                 uid_cache[st.st_uid] = owner_handle

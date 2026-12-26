@@ -28,6 +28,14 @@ from core.config import (
     broadcast_event
 )
 
+from core.platform_compat import (
+    get_disk_usage_path,
+    get_os_name,
+    has_systemd,
+    is_linux_multiuser,
+    schedule_self_restart,
+)
+
 router = APIRouter(tags=["fleet"])
 
 @router.get("/api/version")
@@ -42,10 +50,12 @@ async def get_version_info():
 @router.get("/api/system")
 async def get_system_health():
     vm = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+    disk = psutil.disk_usage(get_disk_usage_path(SHARED_ROOT))
     return {
         "version": get_app_version(),
         "build": get_build_id(),
+        "platform": get_os_name(),
+        "multi_user_mode": is_linux_multiuser(),
         "cpu_percent": psutil.cpu_percent(interval=None),
         "ram_used_mb": round(vm.used / (1024 * 1024), 1),
         "ram_total_mb": round(vm.total / (1024 * 1024), 1),
@@ -91,6 +101,23 @@ def get_daemon_status():
             "pid": str(os.getpid()),
             "started_at": None,
             "memory_mb": None,
+            "host": NEXUSDESK_HOST,
+            "hosts": NEXUSDESK_HOSTS,
+            "port": NEXUSDESK_PORT,
+            "available_interfaces": _detect_network_interfaces(),
+        }
+    if not has_systemd():
+        import datetime
+        p = psutil.Process(os.getpid())
+        mem_mb = round(p.memory_info().rss / (1024 * 1024), 1)
+        started_str = datetime.datetime.fromtimestamp(p.create_time()).strftime("%Y-%m-%d %H:%M:%S")
+        return {
+            "service": f"nexusdesk ({get_os_name()})",
+            "active": True,
+            "status": "running",
+            "pid": str(os.getpid()),
+            "started_at": started_str,
+            "memory_mb": mem_mb,
             "host": NEXUSDESK_HOST,
             "hosts": NEXUSDESK_HOSTS,
             "port": NEXUSDESK_PORT,
@@ -221,8 +248,18 @@ def update_daemon_network(payload: DaemonNetworkUpdate):
 
 @router.get("/api/system/daemon/logs")
 def get_daemon_logs(lines: int = 40):
-    """Fetch recent systemd journal logs for the nexusdesk daemon."""
+    """Fetch recent systemd journal logs (Linux) or local nexusdesk.log (Windows/macOS)."""
     num_lines = min(max(lines, 10), 200)
+    if not has_systemd():
+        from core.config import BASE_DIR
+        log_file = BASE_DIR / "nexusdesk.log"
+        if log_file.is_file():
+            try:
+                content = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                return {"service": f"nexusdesk ({get_os_name()})", "logs": "\n".join(content[-num_lines:]) or "No logs yet."}
+            except Exception as e:
+                return {"service": f"nexusdesk ({get_os_name()})", "logs": f"Failed to read nexusdesk.log: {e}"}
+        return {"service": f"nexusdesk ({get_os_name()})", "logs": "Running in foreground mode (logs printed to console)."}
     try:
         proc = subprocess.run(
             ["sudo", "-n", "journalctl", "-u", "nexusdesk", "-n", str(num_lines), "--no-pager"],
@@ -249,39 +286,8 @@ async def restart_nexusdesk_daemon():
         "service": "nexusdesk.service"
     })
 
-    # Spawn background restart script: use systemd if active, else self-restart Python process
-    import sys, shlex
     from core.config import BASE_DIR
-    has_systemd = False
-    try:
-        chk = subprocess.run(["systemctl", "is-active", "nexusdesk"], capture_output=True, text=True, timeout=3)
-        has_systemd = (chk.stdout.strip() == "active")
-    except Exception:
-        pass
-
-    if has_systemd:
-        restart_script = (
-            "sleep 0.6 && "
-            "(sudo -n systemctl restart --no-block nexusdesk || "
-            "systemctl restart --no-block nexusdesk || "
-            "sudo -n /etc/init.d/nexusdesk restart)"
-        )
-    else:
-        py_bin = shlex.quote(sys.executable)
-        srv_py = shlex.quote(str(BASE_DIR / "backend" / "server.py"))
-        log_f = shlex.quote(str(BASE_DIR / "nexusdesk.log"))
-        cur_pid = os.getpid()
-        restart_script = (
-            f"sleep 0.6 && kill {cur_pid} && sleep 0.5 && "
-            f"nohup {py_bin} {srv_py} >> {log_f} 2>&1 &"
-        )
-
-    subprocess.Popen(
-        ["nohup", "bash", "-c", restart_script],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        preexec_fn=getattr(subprocess, "setpgrp", None)
-    )
+    schedule_self_restart(BASE_DIR, service_name="nexusdesk")
 
     return {
         "status": "restarting",

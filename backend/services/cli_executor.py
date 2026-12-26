@@ -25,34 +25,35 @@ from core.config import (
     safe_path_exists,
 )
 
+from core.platform_compat import (
+    IS_WINDOWS,
+    build_user_exec_cmd,
+    find_executable,
+    inspect_process_tree_cmds,
+    inspect_process_tree_io_rchar,
+    is_linux_multiuser,
+    is_root,
+    send_soft_interrupt,
+    subprocess_new_group_kwargs,
+    terminate_process_tree,
+)
+
 # Registry of active child subprocesses by room/session key for real-time operator interruption (BL-WAR-38)
 ACTIVE_AGENT_PROCS: Dict[str, asyncio.subprocess.Process] = {}
 
 _PROC_SEQ = 0
 
 def _force_kill_proc(proc: asyncio.subprocess.Process) -> None:
-    """SIGKILL escalation for children that ignored SIGTERM."""
+    """SIGKILL escalation for children that ignored SIGTERM (cross-platform)."""
     if proc.returncode is not None:
         return
-    try:
-        os.killpg(os.getpgid(proc.pid), 9)
-    except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
+    terminate_process_tree(proc, force=True)
 
 def _terminate_proc(proc: asyncio.subprocess.Process) -> bool:
-    """SIGTERM the child's process group, then escalate to SIGKILL after a short grace period."""
+    """Terminate the child's process tree, then escalate to force-kill after a short grace period."""
     if proc.returncode is not None:
         return False
-    try:
-        os.killpg(os.getpgid(proc.pid), 15)
-    except Exception:
-        try:
-            proc.terminate()
-        except Exception:
-            pass
+    terminate_process_tree(proc, force=False)
     try:
         asyncio.get_running_loop().call_later(3.0, _force_kill_proc, proc)
     except RuntimeError:
@@ -138,28 +139,7 @@ def _inspect_proc_group_activity(pgid: int, room_id: Optional[str], start_ts: fl
                 except Exception:
                     pass
 
-    child_cmds = []
-    try:
-        for entry in os.listdir("/proc"):
-            if not entry.isdigit():
-                continue
-            pid = int(entry)
-            if pid == pgid:
-                continue
-            try:
-                with open(f"/proc/{pid}/stat", "r") as sf:
-                    stat_str = sf.read()
-                rpar = stat_str.rfind(")")
-                fields = stat_str[rpar+2:].split()
-                if len(fields) >= 3 and int(fields[2]) == pgid:
-                    with open(f"/proc/{pid}/cmdline", "rb") as cf:
-                        raw = cf.read().replace(b"\x00", b" ").decode("utf-8", errors="replace").strip()
-                    if raw:
-                        child_cmds.append((pid, raw))
-            except Exception:
-                continue
-    except Exception:
-        pass
+    child_cmds = inspect_process_tree_cmds(pgid)
 
     # Filter out wrapper commands (sudo, hermes chat, claude -p, codex exec, agy -p, opencode run)
     tool_cmds = []
@@ -189,31 +169,10 @@ def _inspect_proc_group_activity(pgid: int, room_id: Optional[str], start_ts: fl
 
 def _inspect_proc_group_io_rchar(pgid: int) -> int:
     """
-    BL-EVO-28: Sums /proc/<pid>/io 'rchar' (read character bytes) across all processes
-    belonging to the agent's process group (pgid) to detect live network socket or file read throughput.
+    BL-EVO-28: Sums read character/byte counters across all processes in the agent's
+    process tree to detect live network socket or file read throughput (cross-platform).
     """
-    total_rchar = 0
-    try:
-        for entry in os.listdir("/proc"):
-            if not entry.isdigit():
-                continue
-            pid = int(entry)
-            try:
-                with open(f"/proc/{pid}/stat", "r") as sf:
-                    stat_str = sf.read()
-                rpar = stat_str.rfind(")")
-                fields = stat_str[rpar+2:].split()
-                if len(fields) >= 3 and int(fields[2]) == pgid:
-                    with open(f"/proc/{pid}/io", "r") as iof:
-                        for line in iof:
-                            if line.startswith("rchar:"):
-                                total_rchar += int(line.split(":")[1].strip())
-                                break
-            except Exception:
-                continue
-    except Exception:
-        pass
-    return total_rchar
+    return inspect_process_tree_io_rchar(pgid)
 
 async def _run_tracked_proc(
     cmd: List[str],
@@ -224,14 +183,15 @@ async def _run_tracked_proc(
     room_id: Optional[str] = None,
     agent_name: Optional[str] = None,
     agent_engine: Optional[str] = None,
-    agent_model: Optional[str] = None
+    agent_model: Optional[str] = None,
+    env: Optional[Dict[str, str]] = None,
 ) -> Tuple[bytes, bytes, bool]:
     """
     Spawns a child, registers it under a unique per-process key (so concurrent agents in the same room
-    never overwrite each other), waits for completion and kills the whole process group on timeout or
+    never overwrite each other), waits for completion and kills the whole process tree on timeout or
     cancellation.
-    BL-WAR-47 Pillar 3: Supports graceful soft-timeout interception (sends SIGINT at soft_timeout_seconds
-    to allow child CLI processes to flush stdout/stderr buffers before hard termination).
+    BL-WAR-47 Pillar 3: Supports graceful soft-timeout interception (sends SIGINT/CTRL_BREAK at
+    soft_timeout_seconds to allow child CLI processes to flush stdout/stderr buffers before hard kill).
     BL-EVO-25: Streams live agent subprocess telemetry (`war_room_speaker_activity`) every 2.5s and
     aborts dead upstream LLM streams after 75s of zero activity.
     Returns: (stdout_bytes, stderr_bytes, was_soft_intercepted)
@@ -245,7 +205,8 @@ async def _run_tracked_proc(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=cwd,
-        start_new_session=True
+        env=env,
+        **subprocess_new_group_kwargs(),
     )
     ACTIVE_AGENT_PROCS[reg_key] = proc
 
@@ -279,11 +240,8 @@ async def _run_tracked_proc(
             await asyncio.sleep(soft_limit)
             if proc.returncode is None:
                 was_soft_intercepted = True
-                print(f"[CLI_EXECUTOR] 🛡️ BL-WAR-47 Soft-Timeout Interceptor triggered at {int(soft_limit)}s for {reg_key} (PID {proc.pid}). Sending SIGINT to flush buffers...")
-                try:
-                    os.killpg(os.getpgid(proc.pid), 2)  # SIGINT (Ctrl+C)
-                except Exception:
-                    pass
+                print(f"[CLI_EXECUTOR] 🛡️ BL-WAR-47 Soft-Timeout Interceptor triggered at {int(soft_limit)}s for {reg_key} (PID {proc.pid}). Sending soft interrupt to flush buffers...")
+                send_soft_interrupt(proc)
                 await asyncio.sleep(5.0)
                 if proc.returncode is None:
                     _terminate_proc(proc)
@@ -466,8 +424,10 @@ def _resolve_engine_exec_user(engine: str, requested_user: str) -> str:
 
 
 def _build_exec_prefix(exec_user: str, env_args: List[str]) -> List[str]:
-    """Build sudo prefix for cross-user execution, or direct env execution on single-user hosts."""
-    if os.geteuid() != 0 and exec_user == get_current_os_user():
+    """Build sudo prefix for cross-user execution, or direct execution on single-user hosts."""
+    if not is_linux_multiuser() or (not is_root() and exec_user == get_current_os_user()):
+        if IS_WINDOWS:
+            return []
         return (["env"] + env_args) if env_args else []
     return ["sudo", "-u", exec_user, "-H"] + env_args + ["--"]
 
@@ -645,11 +605,14 @@ async def run_agent_cli(
         from core.config import DATA_DIR
 
         nx_candidates = [
-            Path("/usr/local/lib/hermes-agent/venv/bin/nexus-cli"),
-            Path("/usr/local/bin/nexus-cli"),
             Path(sys.executable).parent / "nexus-cli",
         ]
-        nx_bin = next((str(p) for p in nx_candidates if safe_path_exists(p)), None) or shutil.which("nexus-cli")
+        if not IS_WINDOWS:
+            nx_candidates = [
+                Path("/usr/local/lib/hermes-agent/venv/bin/nexus-cli"),
+                Path("/usr/local/bin/nexus-cli"),
+            ] + nx_candidates
+        nx_bin = find_executable("nexus-cli", extra_candidates=nx_candidates)
         nexus_cli_pkg_dir = Path(__file__).resolve().parent.parent.parent / "nexus_cli"
 
         # Fallback to in-process loop ONLY if neither binary nor package exists
@@ -676,18 +639,15 @@ async def run_agent_cli(
             tf.close()
             tmp_prompt_file = tf.name
 
-            base_cmd: List[str] = ["env", "PYTHONUNBUFFERED=1"]
+            proc_env = os.environ.copy()
+            proc_env["PYTHONUNBUFFERED"] = "1"
             if not nx_bin:
-                cur_pypath = os.environ.get("PYTHONPATH", "")
-                merged_pypath = f"{nexus_cli_pkg_dir}:{cur_pypath}" if cur_pypath else str(nexus_cli_pkg_dir)
-                base_cmd.append(f"PYTHONPATH={merged_pypath}")
+                cur_pypath = proc_env.get("PYTHONPATH", "")
+                proc_env["PYTHONPATH"] = f"{nexus_cli_pkg_dir}{os.pathsep}{cur_pypath}" if cur_pypath else str(nexus_cli_pkg_dir)
             for k, v in extra_env.items():
-                base_cmd.append(f"{k}={v}")
+                proc_env[str(k)] = str(v)
 
-            if nx_bin:
-                base_cmd.append(nx_bin)
-            else:
-                base_cmd.extend([sys.executable, "-m", "nexus_cli.cli"])
+            base_cmd: List[str] = [nx_bin] if nx_bin else [sys.executable, "-m", "nexus_cli.cli"]
 
             base_cmd.extend([
                 "run",
@@ -713,6 +673,7 @@ async def run_agent_cli(
                 agent_name=agent_name,
                 agent_engine="native",
                 agent_model=agent_model,
+                env=proc_env,
             )
             stdout_text = stdout_b.decode("utf-8", errors="replace").strip()
             stderr_text = stderr_b.decode("utf-8", errors="replace").strip()
@@ -843,6 +804,10 @@ async def run_agent_cli(
 
     proc_key = str(room_id or session_name or f"{agent_name}_{ctx['user']}").strip()
     effective_soft_timeout = soft_timeout_seconds if (soft_timeout_seconds and soft_timeout_seconds < timeout_seconds) else None
+    cli_proc_env: Optional[Dict[str, str]] = None
+    if IS_WINDOWS and extra_env:
+        cli_proc_env = os.environ.copy()
+        cli_proc_env.update({str(k): str(v) for k, v in extra_env.items()})
     try:
         stdout_bytes, stderr_bytes, was_soft_intercepted = await _run_tracked_proc(
             cmd, exec_cwd, proc_key, timeout_seconds,
@@ -850,7 +815,8 @@ async def run_agent_cli(
             room_id=room_id,
             agent_name=agent_name,
             agent_engine=agent_engine,
-            agent_model=agent_model
+            agent_model=agent_model,
+            env=cli_proc_env,
         )
 
         stdout_text = stdout_bytes.decode("utf-8", errors="replace")
@@ -893,7 +859,7 @@ async def run_agent_cli(
                 ]
                 try:
                     stdout_bytes_r, stderr_bytes_r, _ = await _run_tracked_proc(
-                        retry_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout
+                        retry_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout, env=cli_proc_env
                     )
                     stdout_clean = stdout_bytes_r.decode("utf-8", errors="replace").strip()
                     stderr_clean = stderr_bytes_r.decode("utf-8", errors="replace").strip()
@@ -918,11 +884,9 @@ async def run_agent_cli(
         # Resilient fallback retry if Hermes reports SESSION_NOT_OWNED
         if agent_engine == "hermes" and "SESSION_NOT_OWNED" in stderr_text:
             fresh_sname = f"{s_name}_{int(time.time())}"
-            fb_hermes_cmd = [
-                "sudo", "-u", ctx["user"], "-H",
-                f"XDG_RUNTIME_DIR={ctx['xdg_runtime']}"
-            ] + env_args + [
-                "hermes", "chat",
+            fb_hermes_env = {"XDG_RUNTIME_DIR": str(ctx["xdg_runtime"]), **{str(k): str(v) for k, v in extra_env.items()}}
+            fb_hermes_raw = [
+                find_engine_binary("hermes", exec_user) or "hermes", "chat",
                 "--in", workspace_dir,
                 "-c", fresh_sname,
                 "--create-if-missing",
@@ -939,13 +903,14 @@ async def run_agent_cli(
                 if not _h_prov and _h_model.startswith("nvidia/"):
                     _h_prov = "nvidia"
                 if _h_prov:
-                    fb_hermes_cmd.extend(["--provider", _h_prov])
-                fb_hermes_cmd.extend(["-m", _h_model])
-            fb_hermes_cmd.extend(["-q", prompt])
+                    fb_hermes_raw.extend(["--provider", _h_prov])
+                fb_hermes_raw.extend(["-m", _h_model])
+            fb_hermes_raw.extend(["-q", prompt])
+            fb_hermes_cmd, fb_hermes_env_dict = build_user_exec_cmd(ctx["user"], fb_hermes_raw, fb_hermes_env)
 
             try:
                 stdout_bytes_h, stderr_bytes_h, _ = await _run_tracked_proc(
-                    fb_hermes_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout
+                    fb_hermes_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout, env=fb_hermes_env_dict
                 )
                 raw_output = stdout_bytes_h.decode("utf-8", errors="replace").strip() or stderr_bytes_h.decode("utf-8", errors="replace").strip()
             except (asyncio.TimeoutError, subprocess.TimeoutExpired):
@@ -954,8 +919,7 @@ async def run_agent_cli(
         # Resilient fallback retry if Claude CLI reports model access or existence error
         if agent_engine == "claude" and ("issue with the selected model" in raw_output or "may not exist or you may not have access" in raw_output):
             fb_model = "sonnet" if agent_model == "claude-sonnet-5-5" else (fallback_claude_model or "claude-sonnet-5-5")
-            fb_cmd = ["sudo", "-u", exec_user, "-H"] + env_args + [
-                "--",
+            fb_raw = [
                 find_engine_binary("claude", exec_user),
                 "-p", prompt,
                 "--dangerously-skip-permissions",
@@ -965,10 +929,11 @@ async def run_agent_cli(
             if disallowed_tools:
                 clean_disallowed = [str(t).strip() for t in disallowed_tools if str(t).strip()]
                 if clean_disallowed:
-                    fb_cmd.extend(["--disallowedTools", ",".join(clean_disallowed)])
+                    fb_raw.extend(["--disallowedTools", ",".join(clean_disallowed)])
+            fb_cmd, fb_env_dict = build_user_exec_cmd(exec_user, fb_raw, extra_env)
             try:
                 stdout_bytes_c, stderr_bytes_c, _ = await _run_tracked_proc(
-                    fb_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout
+                    fb_cmd, exec_cwd, proc_key, timeout_seconds, soft_timeout_seconds=effective_soft_timeout, env=fb_env_dict
                 )
                 raw_output = stdout_bytes_c.decode("utf-8", errors="replace").strip() or stderr_bytes_c.decode("utf-8", errors="replace").strip()
             except (asyncio.TimeoutError, subprocess.TimeoutExpired):
